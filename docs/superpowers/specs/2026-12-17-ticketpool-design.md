@@ -70,7 +70,7 @@ Bù trừ:
 - Booking kẹt ở `PAYMENT_PENDING` quá hạn tự bù trừ; job đối soát đưa booking kẹt về trạng thái cuối hợp lệ.
 
 ### 4.5 Độ tin cậy thông điệp
-- Mỗi service dùng transactional outbox; relay đẩy sang Kafka (at-least-once).
+- Mỗi service dùng transactional outbox; **relay tự viết** (vòng lặp `SELECT … FOR UPDATE SKIP LOCKED` theo lô, gửi Kafka, đánh dấu đã gửi) đẩy sang Kafka (at-least-once). Debezium/CDC là bài tập nâng cao sau, không thuộc phạm vi đầu.
 - Consumer idempotent: bảng `processed_messages` ghi `messageId` trong cùng transaction với xử lý.
 - Khóa partition theo `eventId` hoặc `bookingId`; retry topic cho lỗi tạm, DLQ cho lỗi vĩnh viễn.
 
@@ -129,4 +129,3 @@ docs/{adr,superpowers/specs,runbooks}/
 7. Helm, kind, Terraform.
 
 ## 13. Câu hỏi còn mở (chốt ở bước lập kế hoạch)
-- Có dùng Debezium cho outbox hay relay tự viết (khuyến nghị tự viết trước để hiểu cơ chế).
