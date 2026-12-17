@@ -20,7 +20,7 @@ Ngày: 2026-12-17 · Trạng thái: thiết kế đã được người dùng du
 | Resilience | Resilience4j |
 | Quan sát | OpenTelemetry, Micrometer/Prometheus, Grafana, Loki, Tempo |
 | UI | React + TypeScript (Vite), SSE cho realtime |
-| Test | JUnit 5, Testcontainers, ArchUnit, Pact hoặc Spring Cloud Contract, Playwright, k6 |
+| Test | JUnit 5, Testcontainers, ArchUnit, **Pact** (consumer-driven, gồm UI React và Kafka message pact), Playwright, k6 |
 | Đóng gói / triển khai | Docker, Helm, kind, Terraform (EKS, MSK, RDS, ElastiCache), GitHub Actions |
 
 JVM trong container: `-XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=75`, GC cấu hình qua `JAVA_OPTS`; chọn cuối cùng dựa trên số đo (pod nhỏ có thể hợp G1).
@@ -95,7 +95,7 @@ Bù trừ:
 - Integration: Testcontainers (Postgres, Kafka, Redis thật), không mock DB.
 - Đồng thời: nhiều luồng giữ chung ghế hoặc nhóm ghế chồng lấn; đúng một người thắng, không bán trùng.
 - Saga: từng nhánh bù trừ, gồm ca hold hết hạn sau khi thanh toán; `payment` giả cấu hình được lỗi.
-- Contract test giữa các cặp service; ArchUnit ép ranh giới.
+- Contract test bằng Pact giữa các cặp service, gồm UI React (Pact JS) và message pact cho Kafka. Giai đoạn đầu chia sẻ file pact trong monorepo; sau đó thêm Pact Broker (Docker, profile `full`) và `can-i-deploy`; ArchUnit ép ranh giới.
 - E2E: Playwright trên Compose profile `core`.
 - Tải: k6 ở mức rút gọn cho máy 16 GB; đo p95/p99, số lần bán trùng (phải bằng 0), tốc độ phục hồi. Số tuyệt đối trên máy dev không đại diện production và phải được ghi rõ như vậy.
 
@@ -129,5 +129,4 @@ docs/{adr,superpowers/specs,runbooks}/
 7. Helm, kind, Terraform.
 
 ## 13. Câu hỏi còn mở (chốt ở bước lập kế hoạch)
-- Pact hay Spring Cloud Contract cho contract test.
 - Có dùng Debezium cho outbox hay relay tự viết (khuyến nghị tự viết trước để hiểu cơ chế).
