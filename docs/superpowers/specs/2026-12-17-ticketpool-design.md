@@ -128,4 +128,5 @@ docs/{adr,superpowers/specs,runbooks}/
 6. Quan sát, test tải, chỉnh hiệu năng bằng số đo.
 7. Helm, kind, Terraform.
 
-## 13. Câu hỏi còn mở (chốt ở bước lập kế hoạch)
+## 13. Câu hỏi còn mở
+Không còn. Cần kiểm tra khi bắt đầu triển khai: phiên bản jOOQ, Pact, Resilience4j và các thư viện khác tương thích Spring Boot 4 và Java 25.
