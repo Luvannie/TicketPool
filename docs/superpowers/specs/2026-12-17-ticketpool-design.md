@@ -16,7 +16,7 @@ Ngày: 2026-12-17 · Trạng thái: thiết kế đã được người dùng du
 | Giao tiếp bất đồng bộ | Kafka (KRaft, 1 broker khi dev) |
 | Dữ liệu | Postgres (database + user riêng cho mỗi service, dùng chung 1 instance khi dev), Redis |
 | Định danh | Keycloak (OIDC, Authorization Code + PKCE) |
-| Truy cập DB | jOOQ hoặc Spring Data JDBC (chốt ở kế hoạch), Flyway cho migration |
+| Truy cập DB | **jOOQ** cho mọi service có DB, trừ `event-catalog` dùng **JPA/Hibernate** (mục tiêu học và tuyển dụng); Flyway cho migration |
 | Resilience | Resilience4j |
 | Quan sát | OpenTelemetry, Micrometer/Prometheus, Grafana, Loki, Tempo |
 | UI | React + TypeScript (Vite), SSE cho realtime |
@@ -42,6 +42,12 @@ Nguyên tắc:
 - Mỗi service sở hữu dữ liệu riêng; không join chéo, không đọc DB của nhau. Ép bằng ArchUnit và contract test.
 - Giao tiếp qua Kafka (bất đồng bộ) hoặc REST/gRPC qua gateway.
 - Saga kiểu **orchestration**, `booking` điều phối.
+
+### Truy cập dữ liệu
+- jOOQ sinh code từ migration Flyway; chạy ở mọi service có DB trừ `event-catalog`.
+- `event-catalog` dùng JPA/Hibernate cho dữ liệu có quan hệ (sự kiện, địa điểm, khu, hàng). Chỉ lưu **bố cục** (khu, hàng, số ghế mỗi hàng), không map từng ghế thành entity; trạng thái từng ghế thuộc `seat-inventory`.
+- Có test cố ý phát hiện N+1 bằng thống kê Hibernate, để bài học có chứng cứ.
+- Thư viện outbox viết bằng `JdbcClient` thuần để dùng được ở cả hai nơi.
 
 ## 4. Nghiệp vụ cốt lõi
 ### 4.1 Trạng thái ghế
@@ -123,6 +129,5 @@ docs/{adr,superpowers/specs,runbooks}/
 7. Helm, kind, Terraform.
 
 ## 13. Câu hỏi còn mở (chốt ở bước lập kế hoạch)
-- jOOQ hay Spring Data JDBC cho truy cập dữ liệu.
 - Pact hay Spring Cloud Contract cho contract test.
 - Có dùng Debezium cho outbox hay relay tự viết (khuyến nghị tự viết trước để hiểu cơ chế).
