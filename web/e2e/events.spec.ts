@@ -27,6 +27,16 @@ test('customer browses events and sees the seat map', async ({ page }) => {
   await expect(page.locator('[data-seat="A:1:1"]')).toHaveCount(1);
 });
 
+test('a 401 from the API ends the session and offers sign-in again', async ({ page }) => {
+  await loginAs(page, 'alice', 'alice-dev');
+  await page.route('**/api/events?*', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
+
+  await page.reload();
+
+  await expect(page.getByText('Vui lòng đăng nhập để xem sự kiện.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Đăng nhập' })).toBeVisible();
+});
+
 test('signing out returns to the anonymous state', async ({ page }) => {
   await loginAs(page, 'alice', 'alice-dev');
   await page.getByRole('button', { name: /Đăng xuất/ }).click();

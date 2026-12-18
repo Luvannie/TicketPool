@@ -1,9 +1,10 @@
 import { useParams } from 'react-router';
 import { eventsApi } from '../api/events';
-import { ApiError } from '../api/client';
+import { describeApiError } from '../api/errors';
 import { useAuth } from '../auth/AuthContext';
 import { SeatMap } from '../components/SeatMap';
 import { useAsync } from '../hooks/useAsync';
+import { useSessionGuard } from '../hooks/useSessionGuard';
 
 export function EventDetailPage() {
   const { id = '' } = useParams();
@@ -19,11 +20,15 @@ export function EventDetailPage() {
     },
     [token, id],
   );
+  useSessionGuard(state);
 
   if (state.status === 'loading') return <p>Đang tải…</p>;
   if (state.status === 'error') {
-    const notFound = state.error instanceof ApiError && state.error.status === 404;
-    return <p role="alert">{notFound ? 'Không tìm thấy sự kiện.' : 'Không tải được sự kiện.'}</p>;
+    return (
+      <p role="alert">
+        {describeApiError(state.error, { notFound: 'Không tìm thấy sự kiện.', fallback: 'Không tải được sự kiện.' })}
+      </p>
+    );
   }
 
   const { event, layout } = state.data;

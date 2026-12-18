@@ -7,6 +7,8 @@ interface AuthState {
   user: User | null | undefined;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  /** Xóa phiên cục bộ (không gọi Keycloak), dùng khi API trả 401. */
+  signOutLocally: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -37,6 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       login: () => userManager.signinRedirect({ state: window.location.pathname }),
       logout: () => userManager.signoutRedirect(),
+      signOutLocally: async () => {
+        await userManager.removeUser();
+        setUser(null);
+      },
     }),
     [user],
   );
