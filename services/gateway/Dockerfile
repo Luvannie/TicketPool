@@ -1,0 +1,14 @@
+FROM maven:3.9-eclipse-temurin-25 AS build
+WORKDIR /src
+COPY pom.xml .
+COPY services/gateway services/gateway
+RUN mvn -q -B -pl services/gateway -am package -DskipTests
+
+FROM eclipse-temurin:25-jre
+RUN useradd --system --uid 10001 app
+USER app
+WORKDIR /app
+COPY --from=build /src/services/gateway/target/gateway-*.jar app.jar
+ENV JAVA_OPTS="-XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=75"
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
