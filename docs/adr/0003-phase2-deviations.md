@@ -20,5 +20,6 @@ Spring Security 7 adds `FACTOR_BEARER` (FactorGrantedAuthority) to bearer-authen
 
 ## Checked "unverified" items (no change needed)
 
+- `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc` (spring-boot-starter-webmvc-test 4.2.1) compiled and worked as in the plan.
 - Boot 4.2.1 / Testcontainers 2.0.5 imports used by the Task 3 tests (`org.testcontainers.postgresql.PostgreSQLContainer`,
   `org.springframework.boot.testcontainers.service.connection.ServiceConnection`) compiled as written.
