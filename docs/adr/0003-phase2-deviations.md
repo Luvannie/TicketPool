@@ -4,14 +4,14 @@
 
 The host JVM default timezone is `Asia/Saigon`. The `postgres:17` Testcontainers image rejects it at connect time
 (`FATAL: invalid value for parameter "TimeZone": "Asia/Saigon"`), so every Spring context failed to start.
-Fix: `<argLine>-Duser.timezone=UTC</argLine>` on maven-surefire-plugin in services/event-catalog/pom.xml.
+Fix: `<argLine>-Duser.timezone=UTC</argLine>` property in the root pom.xml (applies to every service; moved up from services/event-catalog/pom.xml).
 Production containers already run in UTC.
 
 ## Task 4: compiler -parameters
 
 The parent pom does not use spring-boot-starter-parent, so javac does not emit parameter names and
 `@PathVariable UUID id` / `@RequestParam int page` fail with 500 ("parameter name information not available").
-Fix: `<maven.compiler.parameters>true</maven.compiler.parameters>` in services/event-catalog/pom.xml.
+Fix: `<maven.compiler.parameters>true</maven.compiler.parameters>` property in the root pom.xml (moved up from services/event-catalog/pom.xml).
 
 ## Task 4: FACTOR_BEARER authority
 
