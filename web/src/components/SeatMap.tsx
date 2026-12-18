@@ -1,8 +1,5 @@
 import type { EventLayout } from '../api/types';
-
-export function seatKey(sectionCode: string, rowLabel: string, seatNumber: number): string {
-  return sectionCode + ':' + rowLabel + ':' + seatNumber;
-}
+import { seatKey } from './seatKey';
 
 export function SeatMap({ layout }: { layout: EventLayout }) {
   return (

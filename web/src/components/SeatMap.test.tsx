@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { EventLayout } from '../api/types';
-import { SeatMap, seatKey } from './SeatMap';
+import { SeatMap } from './SeatMap';
+import { seatKey } from './seatKey';
 
 const layout: EventLayout = {
   eventId: 'e1',

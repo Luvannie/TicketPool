@@ -5,19 +5,18 @@ export type AsyncState<T> =
   | { status: 'error'; error: unknown }
   | { status: 'ready'; data: T };
 
-export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: unknown[]): AsyncState<T> {
-  const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
+/** `load` must be stable (useCallback): a new identity starts a new request and shows 'loading' until it settles. */
+export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>): AsyncState<T> {
+  const [settled, setSettled] = useState<{ load: typeof load; result: AsyncState<T> } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: 'loading' });
     load(controller.signal).then(
-      (data) => setState({ status: 'ready', data }),
+      (data) => setSettled({ load, result: { status: 'ready', data } }),
       (error: unknown) => {
-        if (!controller.signal.aborted) setState({ status: 'error', error });
+        if (!controller.signal.aborted) setSettled({ load, result: { status: 'error', error } });
       },
     );
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return state;
+  }, [load]);
+  return settled?.load === load ? settled.result : { status: 'loading' };
 }

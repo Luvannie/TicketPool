@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { isUnauthorized } from '../api/errors';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import type { AsyncState } from './useAsync';
 
 /** A 401 from the API means the stored session is no longer valid: drop it so the UI offers sign-in. */

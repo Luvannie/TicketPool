@@ -1,7 +1,8 @@
+import { useCallback } from 'react';
 import { useParams } from 'react-router';
 import { eventsApi } from '../api/events';
 import { describeApiError } from '../api/errors';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { SeatMap } from '../components/SeatMap';
 import { useAsync } from '../hooks/useAsync';
 import { useSessionGuard } from '../hooks/useSessionGuard';
@@ -10,8 +11,8 @@ export function EventDetailPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const token = user?.access_token ?? '';
-  const state = useAsync(
-    async (signal) => {
+  const load = useCallback(
+    async (signal: AbortSignal) => {
       const [event, layout] = await Promise.all([
         eventsApi.get(token, id, signal),
         eventsApi.layout(token, id, signal),
@@ -20,6 +21,7 @@ export function EventDetailPage() {
     },
     [token, id],
   );
+  const state = useAsync(load);
   useSessionGuard(state);
 
   if (state.status === 'loading') return <p>Đang tải…</p>;

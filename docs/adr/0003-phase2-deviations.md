@@ -66,3 +66,9 @@ The repo's real default branch is `master` (there is no `main`). gateway.yml, ev
 ### Pact check in web.yml
 
 `git diff --exit-code -- ../pacts` ignores untracked files, so a new pact file passed CI. Replaced by `git status --porcelain -- ../pacts` and failing on any output (checked locally: an extra `pacts/stray.json` made the step exit 1, removing it made it exit 0).
+
+### Lint (oxlint)
+
+`web/.oxlintrc.json` existed with no script; `npm run lint` (oxlint) now runs in web.yml. All four warnings were real, none suppressed:
+- `only-export-components` in SeatMap.tsx and AuthContext.tsx: `seatKey` moved to `components/seatKey.ts`; the context and `useAuth` moved to `auth/useAuth.ts`.
+- `set-state-in-effect` and `exhaustive-deps` in useAsync.ts: the hook is now `useAsync(load)` with a stable `load` (callers wrap it in `useCallback`), the effect only sets state asynchronously, and a result belonging to an older `load` is shown as loading. The `eslint-disable` comment and the `deps` array are gone.

@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
 import { eventsApi } from '../api/events';
 import type { EventSummary } from '../api/types';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { describeApiError } from '../api/errors';
+import { useCallback } from 'react';
 import { useAsync } from '../hooks/useAsync';
 import { useSessionGuard } from '../hooks/useSessionGuard';
 
@@ -31,7 +32,8 @@ export function EventListView({ events }: { events: EventSummary[] }) {
 export function EventListPage() {
   const { user } = useAuth();
   const token = user?.access_token ?? '';
-  const state = useAsync((signal) => eventsApi.list(token, 0, 20, signal), [token]);
+  const load = useCallback((signal: AbortSignal) => eventsApi.list(token, 0, 20, signal), [token]);
+  const state = useAsync(load);
   useSessionGuard(state);
 
   return (

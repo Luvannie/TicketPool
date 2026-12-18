@@ -21,7 +21,8 @@ vi.mock('../auth/userManager', () => ({
   },
 }));
 
-import { AuthProvider, useAuth } from '../auth/AuthContext';
+import { AuthProvider } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { EventListPage } from './EventListPage';
 
 function Session() {

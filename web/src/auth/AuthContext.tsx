@@ -1,17 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from 'oidc-client-ts';
+import { AuthContext, type AuthState } from './useAuth';
 import { userManager } from './userManager';
-
-interface AuthState {
-  /** undefined: đang kiểm tra; null: chưa đăng nhập */
-  user: User | null | undefined;
-  login: () => Promise<void>;
-  logout: () => Promise<void>;
-  /** Xóa phiên cục bộ (không gọi Keycloak), dùng khi API trả 401. */
-  signOutLocally: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -48,10 +38,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthState {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
-  return ctx;
 }

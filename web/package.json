@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "lint": "oxlint",
     "typecheck": "tsc -b --noEmit",
     "build": "tsc -b && vite build",
     "test": "vitest run",
