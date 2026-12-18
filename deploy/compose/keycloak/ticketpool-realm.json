@@ -1,0 +1,29 @@
+{
+  "realm": "ticketpool",
+  "enabled": true,
+  "registrationAllowed": false,
+  "roles": { "realm": [ {"name": "customer"}, {"name": "organizer"}, {"name": "admin"} ] },
+  "clients": [
+    {
+      "clientId": "ticketpool-web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice", "enabled": true, "firstName": "Alice", "lastName": "Dev", "email": "alice@example.test",
+      "credentials": [ {"type": "password", "value": "alice-dev", "temporary": false} ],
+      "realmRoles": ["customer"]
+    },
+    {
+      "username": "olivia", "enabled": true, "firstName": "Olivia", "lastName": "Dev", "email": "olivia@example.test",
+      "credentials": [ {"type": "password", "value": "olivia-dev", "temporary": false} ],
+      "realmRoles": ["organizer"]
+    }
+  ]
+}
