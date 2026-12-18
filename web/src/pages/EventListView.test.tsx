@@ -23,6 +23,15 @@ describe('EventListView', () => {
     expect(screen.getAllByText('Nhà hát Lớn')).toHaveLength(2);
   });
 
+  it('does not throw when startsAt is not a valid date', () => {
+    const bad: EventSummary[] = [{ id: 'e3', title: 'Lạ', startsAt: 'garbage', venueName: 'Nhà hát Lớn' }];
+
+    render(<MemoryRouter><EventListView events={bad} /></MemoryRouter>);
+
+    expect(screen.getByRole('link', { name: /Lạ/ })).toBeInTheDocument();
+    expect(screen.getByText('Không rõ thời gian')).toBeInTheDocument();
+  });
+
   it('says so when there are no events', () => {
     render(<MemoryRouter><EventListView events={[]} /></MemoryRouter>);
 

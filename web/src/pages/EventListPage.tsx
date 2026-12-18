@@ -6,6 +6,11 @@ import { useAsync } from '../hooks/useAsync';
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long', timeStyle: 'short' });
 
+function formatStart(startsAt: string): string {
+  const date = new Date(startsAt);
+  return Number.isNaN(date.getTime()) ? 'Không rõ thời gian' : dateFormat.format(date);
+}
+
 export function EventListView({ events }: { events: EventSummary[] }) {
   if (events.length === 0) return <p>Chưa có sự kiện nào.</p>;
   return (
@@ -13,7 +18,7 @@ export function EventListView({ events }: { events: EventSummary[] }) {
       {events.map((e) => (
         <li key={e.id}>
           <Link to={'/events/' + e.id}>{e.title}</Link>
-          <div>{dateFormat.format(new Date(e.startsAt))}</div>
+          <div>{formatStart(e.startsAt)}</div>
           <div>{e.venueName}</div>
         </li>
       ))}

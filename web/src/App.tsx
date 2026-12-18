@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { CallbackPage } from './auth/CallbackPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventDetailPage } from './pages/EventDetailPage';
 import { EventListPage } from './pages/EventListPage';
 
@@ -18,10 +19,12 @@ function Shell() {
         )}
       </header>
       <main>
-        <Routes>
-          <Route path="/callback" element={<CallbackPage />} />
-          <Route path="*" element={<Protected />} />
-        </Routes>
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/callback" element={<CallbackPage />} />
+            <Route path="*" element={<Protected />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
     </>
   );
