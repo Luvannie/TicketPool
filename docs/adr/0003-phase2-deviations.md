@@ -40,3 +40,14 @@ the second SeatMap test then found two "Khu B" regions (rendered DOM from the fi
 
 The Vite 8 template enables `erasableSyntaxOnly`, which rejects constructor parameter properties (`readonly status: number` in the constructor,
 TS1294). ApiError declares `status` and `body` as fields and assigns them in the constructor; behaviour is identical.
+
+## Task 15: workflow branch filter
+
+The plan lists `branches: [main, master]`; its own note says to align with gateway.yml, which uses `[main]`. Both new workflows use `[main]`.
+`git diff --exit-code -- ../pacts` is kept: running `npm run test:pact` twice leaves the pact file byte-identical (md5 unchanged), so it is deterministic.
+
+## Task 16: Pact
+
+- Pact JS 17.1.5 `PactV4` API (`addInteraction().given().uponReceiving().withRequest(method, path, cb).willRespondWith(status, cb).executeTest`) works as written.
+- Pact JVM 4.7.7 (`au.com.dius.pact.provider:junit5`) runs on Boot 4.2.1 / Java 25 with the plan's `PactVerificationTest` unchanged (JVM prints a dynamic-agent-loading warning only).
+- Consumer change: the 404 interaction declares `Content-Type: application/problem+json`. Provider returns Spring `ProblemDetail` as `application/problem+json`, while `jsonBody` alone makes the pact expect `application/json`, and verification failed on the header and body content type.
