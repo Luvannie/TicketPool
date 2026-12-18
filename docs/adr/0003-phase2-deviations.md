@@ -72,3 +72,18 @@ The repo's real default branch is `master` (there is no `main`). gateway.yml, ev
 `web/.oxlintrc.json` existed with no script; `npm run lint` (oxlint) now runs in web.yml. All four warnings were real, none suppressed:
 - `only-export-components` in SeatMap.tsx and AuthContext.tsx: `seatKey` moved to `components/seatKey.ts`; the context and `useAuth` moved to `auth/useAuth.ts`.
 - `set-state-in-effect` and `exhaustive-deps` in useAsync.ts: the hook is now `useAsync(load)` with a stable `load` (callers wrap it in `useCallback`), the effect only sets state asynchronously, and a result belonging to an older `load` is shown as loading. The `eslint-disable` comment and the `deps` array are gone.
+
+### Other review fixes (no deviation from the plan)
+
+- `GET /api/events?page=` is capped at 10000 (`@Max`): Spring Data throws above Integer.MAX_VALUE offset and that surfaced as 500. Tests cover 999999999 and 2147483647 (500 before the fix, 400 after).
+- JwtRoleWiringTest sends real Bearer headers through a fake `JwtDecoder`; it fails when SecurityConfig uses `o.jwt(j -> {})` (measured: organizer POST got 403).
+- 401 from the API calls `signOutLocally()` (`removeUser` plus `user = null`); Playwright test fails without the guard (measured).
+
+## Hoãn có chủ ý sau review
+
+- Kiểm audience/azp của JWT: làm khi có client credentials cho service, giai đoạn 4.
+- Healthcheck cho event-catalog: image JRE không có curl; xử lý cùng probe ở giai đoạn 7 (Helm).
+- Phân trang trên UI: chỉ có trang 0, tới khi có hơn 20 sự kiện.
+- Thông báo 404 "No static resource" và dấu / cuối đường dẫn (nit).
+- verify-phase2.sh không chạy lại được: đã có runbook reset (docs/runbooks/reset-catalog.md).
+- Nghi ngờ nhấp nháy khi silent renew và đua trong useAsync: chưa chứng minh.
