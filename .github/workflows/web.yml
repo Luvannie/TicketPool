@@ -1,7 +1,7 @@
 name: web
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     paths: ['web/**', 'pacts/**', '.github/workflows/web.yml']
   pull_request:
     paths: ['web/**', 'pacts/**', '.github/workflows/web.yml']

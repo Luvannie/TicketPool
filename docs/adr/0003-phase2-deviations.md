@@ -43,7 +43,11 @@ TS1294). ApiError declares `status` and `body` as fields and assigns them in the
 
 ## Task 15: workflow branch filter
 
-The plan lists `branches: [main, master]`; its own note says to align with gateway.yml, which uses `[main]`. Both new workflows use `[main]`.
+The plan lists `branches: [main, master]`; its own note says to align with gateway.yml, which uses `[main]`. Both new workflows initially used `[main]`.
+
+## Workflow branch filter: master
+
+The repo's real default branch is `master` (there is no `main`). gateway.yml, event-catalog.yml and web.yml now trigger push on `branches: [main, master]` (secrets.yml already did). actionlint (Docker) exits 0.
 `git diff --exit-code -- ../pacts` is kept: running `npm run test:pact` twice leaves the pact file byte-identical (md5 unchanged), so it is deterministic.
 
 ## Task 16: Pact
