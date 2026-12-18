@@ -1,0 +1,37 @@
+import { Link } from 'react-router';
+import { eventsApi } from '../api/events';
+import type { EventSummary } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { useAsync } from '../hooks/useAsync';
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long', timeStyle: 'short' });
+
+export function EventListView({ events }: { events: EventSummary[] }) {
+  if (events.length === 0) return <p>Chưa có sự kiện nào.</p>;
+  return (
+    <ul className="event-list">
+      {events.map((e) => (
+        <li key={e.id}>
+          <Link to={'/events/' + e.id}>{e.title}</Link>
+          <div>{dateFormat.format(new Date(e.startsAt))}</div>
+          <div>{e.venueName}</div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function EventListPage() {
+  const { user } = useAuth();
+  const token = user?.access_token ?? '';
+  const state = useAsync((signal) => eventsApi.list(token, 0, 20, signal), [token]);
+
+  return (
+    <>
+      <h1>Sự kiện</h1>
+      {state.status === 'loading' && <p>Đang tải…</p>}
+      {state.status === 'error' && <p role="alert">Không tải được danh sách sự kiện.</p>}
+      {state.status === 'ready' && <EventListView events={state.data.items} />}
+    </>
+  );
+}

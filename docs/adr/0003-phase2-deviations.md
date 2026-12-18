@@ -35,3 +35,8 @@ Spring Security 7 adds `FACTOR_BEARER` (FactorGrantedAuthority) to bearer-authen
 
 The plan's vitest config has no `globals: true`, so @testing-library/react does not auto-register its `afterEach(cleanup)`;
 the second SeatMap test then found two "Khu B" regions (rendered DOM from the first test). Fix: `afterEach(cleanup)` in web/src/test/setup.ts.
+
+## Task 12: ApiError without parameter properties
+
+The Vite 8 template enables `erasableSyntaxOnly`, which rejects constructor parameter properties (`readonly status: number` in the constructor,
+TS1294). ApiError declares `status` and `body` as fields and assigns them in the constructor; behaviour is identical.
