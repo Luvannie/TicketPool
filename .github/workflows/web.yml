@@ -21,5 +21,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:pact
-      - run: git diff --exit-code -- ../pacts
+      - name: Pact files unchanged and tracked
+        run: |
+          changes="$(git status --porcelain -- ../pacts)"
+          if [ -n "$changes" ]; then echo "$changes"; exit 1; fi
       - run: npm run build

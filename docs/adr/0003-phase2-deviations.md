@@ -60,3 +60,9 @@ The repo's real default branch is `master` (there is no `main`). gateway.yml, ev
 - Pact JS 17.1.5 `PactV4` API (`addInteraction().given().uponReceiving().withRequest(method, path, cb).willRespondWith(status, cb).executeTest`) works as written.
 - Pact JVM 4.7.7 (`au.com.dius.pact.provider:junit5`) runs on Boot 4.2.1 / Java 25 with the plan's `PactVerificationTest` unchanged (JVM prints a dynamic-agent-loading warning only).
 - Consumer change: the 404 interaction declares `Content-Type: application/problem+json`. Provider returns Spring `ProblemDetail` as `application/problem+json`, while `jsonBody` alone makes the pact expect `application/json`, and verification failed on the header and body content type.
+
+## Review fixes
+
+### Pact check in web.yml
+
+`git diff --exit-code -- ../pacts` ignores untracked files, so a new pact file passed CI. Replaced by `git status --porcelain -- ../pacts` and failing on any output (checked locally: an extra `pacts/stray.json` made the step exit 1, removing it made it exit 0).
