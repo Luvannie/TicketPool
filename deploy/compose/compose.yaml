@@ -81,7 +81,7 @@ services:
       SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
       KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
       KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
-      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx256m -XX:MaxDirectMemorySize=64m
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
     depends_on:
       postgres: { condition: service_healthy }
     ports: ["127.0.0.1:8081:8081"]

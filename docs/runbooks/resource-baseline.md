@@ -17,3 +17,19 @@ Notes:
 - Compare against the memory budget in spec section 10.
 
 Reproduce: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --build`, wait 60 s, `bash scripts/verify-phase1.sh`, `docker stats --no-stream`.
+
+## event-catalog memory (phase 2)
+
+Measured 2026-12-18 on one dev machine (16 GB, Docker Desktop), one sample per row. Method: drop and recreate the catalog DB, recreate event-catalog, wait 35 s, `docker stats --no-stream`, then 150 iterations of `GET /api/events` plus `GET /api/events/{id}/layout` through the gateway with alice's token (300 requests, all 200), stats again after the load. Script: a one-off bash loop, not kept in the repo.
+
+| event-catalog | after start (35 s) | after 300 requests | limit | peak / limit |
+|---|---|---|---|---|
+| before: `-Xmx256m` | 471.3 MiB | 493.9 MiB | 512 MiB | 96.5% (measured) |
+| after: `-Xmx128m` | 350.9 MiB | 374.5 MiB | 512 MiB | 73.1% (measured) |
+
+Gateway in the same runs: 308.9 MiB to 312.4 MiB (before), 312.4 MiB to 315.7 MiB (after), about 62% of 512 MiB. No change needed (measured).
+
+Findings:
+- cgroup `memory.stat` of the 256m run (measured): anon 267 MiB, shmem 224 MiB, file_mapped 204 MiB. ZGC backs its heap with shmem, so the whole committed heap counts against the container limit.
+- Lowering the heap cap is therefore the cheapest lever (inferred from the two runs; NMT was not run). Cap changed to `-Xmx128m`; the limit stays 512m. The catalog dataset is tiny, 300 requests did not hit OutOfMemoryError (measured), but it is a single sample at this data size: re-measure when data grows.
+- Single sample, dev machine; not a production figure.
