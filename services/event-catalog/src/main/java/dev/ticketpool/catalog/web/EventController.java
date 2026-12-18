@@ -32,7 +32,8 @@ class EventController {
 
   @GetMapping
   PageResult<EventSummary> list(
-      @RequestParam(defaultValue = "0") @Min(0) int page,
+      // 10000 pages x max 100 per page = 1M rows; keeps page*size far below Integer.MAX_VALUE (Spring Data offset limit).
+      @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return service.listPublished(page, size);
   }

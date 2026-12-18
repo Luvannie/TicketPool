@@ -61,6 +61,14 @@ class EventApiTest extends IntegrationTest {
   }
 
   @Test
+  void hugePageNumberIsRejectedNotServerError() throws Exception {
+    for (String page : new String[] {"999999999", "2147483647"}) {
+      mvc.perform(get("/api/events").param("page", page).with(customer()))
+          .andExpect(status().isBadRequest());
+    }
+  }
+
+  @Test
   void draftEventLayoutIsNotFound() throws Exception {
     var venue = saveVenueWithLayout("Nhà hát Lớn");
     var draft = saveEvent(venue, "Nháp", Instant.parse("2027-04-01T19:00:00Z"), EventStatus.DRAFT);
