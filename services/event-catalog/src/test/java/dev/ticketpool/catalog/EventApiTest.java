@@ -61,6 +61,16 @@ class EventApiTest extends IntegrationTest {
   }
 
   @Test
+  void draftEventLayoutIsNotFound() throws Exception {
+    var venue = saveVenueWithLayout("Nhà hát Lớn");
+    var draft = saveEvent(venue, "Nháp", Instant.parse("2027-04-01T19:00:00Z"), EventStatus.DRAFT);
+
+    mvc.perform(get("/api/events/" + draft.getId() + "/layout").with(customer()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("EVENT_NOT_FOUND"));
+  }
+
+  @Test
   void unknownEventReturnsProblemDetailWithBusinessCode() throws Exception {
     mvc.perform(get("/api/events/" + UUID.randomUUID()).with(customer()))
         .andExpect(status().isNotFound())

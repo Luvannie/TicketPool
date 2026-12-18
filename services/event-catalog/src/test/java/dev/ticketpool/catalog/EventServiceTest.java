@@ -43,6 +43,16 @@ class EventServiceTest extends IntegrationTest {
   }
 
   @Test
+  void draftEventLayoutIsNotFound() {
+    var venue = saveVenueWithLayout("Nhà hát Lớn");
+    var draft = saveEvent(venue, "Nháp", Instant.parse("2027-04-01T19:00:00Z"), EventStatus.DRAFT);
+
+    assertThatThrownBy(() -> service.layout(draft.getId()))
+        .isInstanceOf(NotFoundException.class)
+        .extracting("code").isEqualTo("EVENT_NOT_FOUND");
+  }
+
+  @Test
   void unknownEventIsNotFound() {
     assertThatThrownBy(() -> service.get(UUID.randomUUID()))
         .isInstanceOf(NotFoundException.class)
