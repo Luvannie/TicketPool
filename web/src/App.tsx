@@ -1,3 +1,51 @@
-export default function App() {
-  return <h1>TicketPool</h1>
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { CallbackPage } from './auth/CallbackPage';
+import { EventDetailPage } from './pages/EventDetailPage';
+import { EventListPage } from './pages/EventListPage';
+
+function Shell() {
+  const { user, login, logout } = useAuth();
+
+  return (
+    <>
+      <header className="app-header">
+        <Link to="/">TicketPool</Link>
+        {user ? (
+          <button onClick={() => void logout()}>Đăng xuất ({user.profile.preferred_username})</button>
+        ) : (
+          <button onClick={() => void login()}>Đăng nhập</button>
+        )}
+      </header>
+      <main>
+        <Routes>
+          <Route path="/callback" element={<CallbackPage />} />
+          <Route path="*" element={<Protected />} />
+        </Routes>
+      </main>
+    </>
+  );
+}
+
+function Protected() {
+  const { user } = useAuth();
+  if (user === undefined) return <p>Đang kiểm tra phiên…</p>;
+  if (user === null) return <p>Vui lòng đăng nhập để xem sự kiện.</p>;
+  return (
+    <Routes>
+      <Route path="/" element={<EventListPage />} />
+      <Route path="/events/:id" element={<EventDetailPage />} />
+      <Route path="*" element={<p>Không tìm thấy trang.</p>} />
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Shell />
+      </AuthProvider>
+    </BrowserRouter>
+  );
 }
