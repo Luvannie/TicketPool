@@ -23,3 +23,10 @@ Spring Security 7 adds `FACTOR_BEARER` (FactorGrantedAuthority) to bearer-authen
 - `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc` (spring-boot-starter-webmvc-test 4.2.1) compiled and worked as in the plan.
 - Boot 4.2.1 / Testcontainers 2.0.5 imports used by the Task 3 tests (`org.testcontainers.postgresql.PostgreSQLContainer`,
   `org.springframework.boot.testcontainers.service.connection.ServiceConnection`) compiled as written.
+
+## Task 9: web scaffold
+
+- `npm create vite@latest web -- --template react-ts` (create-vite 9.4.1) pins `typescript ~7.0.2`; the plan table lists 7.1. Installed: typescript 7.0.2, vite 8.4.4, react 19.3.1, react-router 8.5.5, oidc-client-ts 3.5.0, vitest 5.1.2, @playwright/test 1.66.1, @pact-foundation/pact 17.1.5, jsdom 31.3.0, @testing-library/jest-dom 8.0.0.
+- `tsc -b --noEmit` is accepted by the template tsconfig (solution-style tsconfig.json with tsconfig.app.json / tsconfig.node.json), so the plan's `typecheck` script is used unchanged.
+- The template's `lint` and `preview` scripts (oxlint) were dropped, as the plan replaces the whole "scripts" block. App.tsx is a one-line placeholder until Task 13.
+- Template assets (App.css, src/assets/, public/vite.svg) removed; public/favicon.svg and icons.svg kept (index.html still references favicon.svg).
