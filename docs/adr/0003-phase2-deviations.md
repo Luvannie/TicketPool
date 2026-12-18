@@ -45,6 +45,10 @@ TS1294). ApiError declares `status` and `body` as fields and assigns them in the
 
 The plan lists `branches: [main, master]`; its own note says to align with gateway.yml, which uses `[main]`. Both new workflows initially used `[main]`.
 
+## Task 17: event-catalog heap cap
+
+The plan's compose gave event-catalog `-Xmx256m` with a 512 MiB limit; it used 96.5% of the limit (measured, see docs/runbooks/resource-baseline.md). Heap cap lowered to `-Xmx128m` (73% peak).
+
 ## Workflow branch filter: master
 
 The repo's real default branch is `master` (there is no `main`). gateway.yml, event-catalog.yml and web.yml now trigger push on `branches: [main, master]` (secrets.yml already did). actionlint (Docker) exits 0.

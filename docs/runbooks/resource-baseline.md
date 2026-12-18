@@ -33,3 +33,19 @@ Findings:
 - cgroup `memory.stat` of the 256m run (measured): anon 267 MiB, shmem 224 MiB, file_mapped 204 MiB. ZGC backs its heap with shmem, so the whole committed heap counts against the container limit.
 - Lowering the heap cap is therefore the cheapest lever (inferred from the two runs; NMT was not run). Cap changed to `-Xmx128m`; the limit stays 512m. The catalog dataset is tiny, 300 requests did not hit OutOfMemoryError (measured), but it is a single sample at this data size: re-measure when data grows.
 - Single sample, dev machine; not a production figure.
+
+## Full core stack after phase 2 (measured)
+
+Single sample, 2026-12-18, same dev machine (16 GB, Docker Desktop), taken right after verify-phase1, verify-phase2 and the Playwright e2e run (3 tests), so the figures include post-activity memory, not a clean idle.
+
+| Container | Memory used / limit | Mem % |
+|---|---|---|
+| gateway | 379.8 MiB / 512 MiB | 74.2% |
+| event-catalog | 358.9 MiB / 512 MiB | 70.1% |
+| keycloak | 593.6 MiB / 900 MiB | 66.0% |
+| kafka | 346.4 MiB / 768 MiB | 45.1% |
+| postgres | 70.71 MiB / 384 MiB | 18.4% |
+| redis | 4.453 MiB / 128 MiB | 3.5% |
+| **Total** | **1753.4 MiB** | |
+
+All containers are under 80% of their limit. The gateway reached 74% after the e2e run (it was 62% in the 300-request test), so it is the next one to watch.
