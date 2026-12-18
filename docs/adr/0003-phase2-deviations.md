@@ -30,3 +30,8 @@ Spring Security 7 adds `FACTOR_BEARER` (FactorGrantedAuthority) to bearer-authen
 - `tsc -b --noEmit` is accepted by the template tsconfig (solution-style tsconfig.json with tsconfig.app.json / tsconfig.node.json), so the plan's `typecheck` script is used unchanged.
 - The template's `lint` and `preview` scripts (oxlint) were dropped, as the plan replaces the whole "scripts" block. App.tsx is a one-line placeholder until Task 13.
 - Template assets (App.css, src/assets/, public/vite.svg) removed; public/favicon.svg and icons.svg kept (index.html still references favicon.svg).
+
+## Task 10: testing-library cleanup
+
+The plan's vitest config has no `globals: true`, so @testing-library/react does not auto-register its `afterEach(cleanup)`;
+the second SeatMap test then found two "Khu B" regions (rendered DOM from the first test). Fix: `afterEach(cleanup)` in web/src/test/setup.ts.
