@@ -69,6 +69,24 @@ services:
     ports: ["127.0.0.1:8180:8080"]
     mem_limit: 900m
 
+  event-catalog:
+    build:
+      context: ../..
+      dockerfile: services/event-catalog/Dockerfile
+    profiles: [core, full]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/catalog
+      DB_USER: catalog
+      DB_PASSWORD: catalog-dev
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["127.0.0.1:8081:8081"]
+    mem_limit: 512m
+
   gateway:
     build:
       context: ../..
@@ -77,9 +95,11 @@ services:
     environment:
       KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
       KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
+      CATALOG_URI: http://event-catalog:8081
       JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx256m -XX:MaxDirectMemorySize=64m
     depends_on:
       keycloak: { condition: service_started }
+      event-catalog: { condition: service_started }
     ports: ["127.0.0.1:8080:8080"]
     mem_limit: 512m
 

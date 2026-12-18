@@ -1,6 +1,8 @@
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY pom.xml .
+COPY services/gateway/pom.xml services/gateway/pom.xml
+COPY services/event-catalog/pom.xml services/event-catalog/pom.xml
 COPY services/gateway services/gateway
 RUN mvn -q -B -pl services/gateway -am package -DskipTests
 

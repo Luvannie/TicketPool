@@ -27,11 +27,11 @@ class SecurityTest {
 
   @Test
   void apiWithoutTokenIsUnauthorized() {
-    client().get().uri("/api/events").exchange().expectStatus().isUnauthorized();
+    client().get().uri("/api/unrouted").exchange().expectStatus().isUnauthorized();
   }
 
   @Test
   void apiWithValidJwtPassesSecurity() {
-    client().mutateWith(mockJwt()).get().uri("/api/events").exchange().expectStatus().isNotFound();
+    client().mutateWith(mockJwt()).get().uri("/api/unrouted").exchange().expectStatus().isNotFound();
   }
 }

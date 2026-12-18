@@ -1,0 +1,602 @@
+{
+  ".github/workflows/event-catalog.yml": {
+    "mtime": 1797608891.7925608,
+    "seen": 1797610472.7250855,
+    "ast_hash": "19acd52b75fad960186a06c598d0c7ea",
+    "semantic_hash": ""
+  },
+  ".github/workflows/gateway.yml": {
+    "mtime": 1797608891.777403,
+    "seen": 1797610472.725092,
+    "ast_hash": "ef5f2be0ed22b1248ef43aeb4da2541e",
+    "semantic_hash": ""
+  },
+  ".github/workflows/web.yml": {
+    "mtime": 1797610300.8271,
+    "seen": 1797610472.7250948,
+    "ast_hash": "c4e8c938fdd7ed2d4c34a75d9b5293d1",
+    "semantic_hash": ""
+  },
+  "deploy/compose/compose.yaml": {
+    "mtime": 1797609076.4150622,
+    "seen": 1797610472.7250972,
+    "ast_hash": "317c76f46b2ed06d7ef9090239f71fe0",
+    "semantic_hash": ""
+  },
+  "deploy/compose/keycloak/ticketpool-realm.json": {
+    "mtime": 1797607503.4801562,
+    "seen": 1797610472.7250986,
+    "ast_hash": "99077bf5e6ae8cb5015ead68060d34c7",
+    "semantic_hash": ""
+  },
+  "pacts/ticketpool-web-event-catalog.json": {
+    "mtime": 1797610449.9251251,
+    "seen": 1797610472.7250996,
+    "ast_hash": "ccf2511e271a5a2e657603093761a723",
+    "semantic_hash": ""
+  },
+  "pom.xml": {
+    "mtime": 1797607946.627139,
+    "seen": 1797610472.7251008,
+    "ast_hash": "4222650a3a5fd9321be6a4309dc6ff1f",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase1.sh": {
+    "mtime": 1797608018.647251,
+    "seen": 1797610472.7251022,
+    "ast_hash": "971a80cc89d1796ae44d31f178e67629",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase2.sh": {
+    "mtime": 1797608174.366145,
+    "seen": 1797610472.7251031,
+    "ast_hash": "f9177fb89af17cf5f6a00dee18c71ca6",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/pom.xml": {
+    "mtime": 1797607946.3357978,
+    "seen": 1797610472.7251046,
+    "ast_hash": "290d5782e8f8fc6fc1dd5768a637f857",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/EventCatalogApplication.java": {
+    "mtime": 1797607551.418105,
+    "seen": 1797610472.725106,
+    "ast_hash": "6c53646e5c716f3ac026a7eee9e93fb3",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/CreateEventCommand.java": {
+    "mtime": 1797607600.5537958,
+    "seen": 1797610472.7251072,
+    "ast_hash": "9f6507873d42ff195e3839c38e64cd5e",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/EventDetail.java": {
+    "mtime": 1797607598.670614,
+    "seen": 1797610472.725109,
+    "ast_hash": "580947fac1e5be7b2a641e4582778912",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/EventLayout.java": {
+    "mtime": 1797607599.3225057,
+    "seen": 1797610472.72511,
+    "ast_hash": "38fac056d2ff12df01d6c0181b3f34dc",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/EventService.java": {
+    "mtime": 1797607601.4295154,
+    "seen": 1797610472.7251112,
+    "ast_hash": "78227bf66712e2e3bbb6ae2d14591a1e",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/EventSummary.java": {
+    "mtime": 1797607598.3624823,
+    "seen": 1797610472.7251124,
+    "ast_hash": "aeec4a5a9061c0817ae9caee81b2474e",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/InvalidReferenceException.java": {
+    "mtime": 1797607601.1458528,
+    "seen": 1797610472.7251134,
+    "ast_hash": "d15aa2731eea8ee27a4053632e2c40b5",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/NotFoundException.java": {
+    "mtime": 1797607600.8431964,
+    "seen": 1797610472.7251143,
+    "ast_hash": "4111ee133f5c28719824fcac0ca4779b",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/PageResult.java": {
+    "mtime": 1797607600.243724,
+    "seen": 1797610472.7251155,
+    "ast_hash": "3dadf5c29c48dd79225faf8369725b35",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/RowLayout.java": {
+    "mtime": 1797608779.1468127,
+    "seen": 1797610472.725117,
+    "ast_hash": "3d5ec1d22942ee2ba25d37667867451d",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/SectionLayout.java": {
+    "mtime": 1797607599.6233718,
+    "seen": 1797610472.7251177,
+    "ast_hash": "5e998bb07113bab31954baddb45c033f",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/app/VenueRef.java": {
+    "mtime": 1797607598.9871716,
+    "seen": 1797610472.7251189,
+    "ast_hash": "196baa1db26885be4fc6b83875c03a62",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/config/SecurityConfig.java": {
+    "mtime": 1797610102.6089246,
+    "seen": 1797610472.7251205,
+    "ast_hash": "30cf200e4df70e7136af52bf95111b16",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/Event.java": {
+    "mtime": 1797607597.0988846,
+    "seen": 1797610472.7251215,
+    "ast_hash": "671f5bb71db5d073619fbf5ab960827e",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/EventRepository.java": {
+    "mtime": 1797607675.544276,
+    "seen": 1797610472.725123,
+    "ast_hash": "fb161263899128b82b50b2cd943e01e7",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/EventStatus.java": {
+    "mtime": 1797607595.8895428,
+    "seen": 1797610472.725124,
+    "ast_hash": "88a739b47a9630dea607cdeb65e3c8cf",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/SeatRow.java": {
+    "mtime": 1797607596.4972923,
+    "seen": 1797610472.725125,
+    "ast_hash": "0795d24c9c312183f20be704dd948447",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/Section.java": {
+    "mtime": 1797607596.802425,
+    "seen": 1797610472.7251265,
+    "ast_hash": "bb1c3a9b882aab7afe117865498e5986",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/SectionRepository.java": {
+    "mtime": 1797607597.7075665,
+    "seen": 1797610472.7251277,
+    "ast_hash": "d2e242892df8a688c32cb967314aec2d",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/Venue.java": {
+    "mtime": 1797607596.1795843,
+    "seen": 1797610472.7251287,
+    "ast_hash": "7c3105a82daab17afd37743fefc9fd1a",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/domain/VenueRepository.java": {
+    "mtime": 1797607597.395115,
+    "seen": 1797610472.72513,
+    "ast_hash": "410a8daf65ac1ad253a28c1fc10fb1d3",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/web/CreateEventRequest.java": {
+    "mtime": 1797607765.2935698,
+    "seen": 1797610472.725131,
+    "ast_hash": "c1b79d475ea1f724c2eb7f50586072e3",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/web/EventController.java": {
+    "mtime": 1797610020.5746727,
+    "seen": 1797610472.7251322,
+    "ast_hash": "7458ee562f824cb19841696b49c7ca2f",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/java/dev/ticketpool/catalog/web/ProblemAdvice.java": {
+    "mtime": 1797607766.0041847,
+    "seen": 1797610472.7251334,
+    "ast_hash": "ad0fcdc9f70716fb54bc0472fa0f0d6d",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/main/resources/application.yaml": {
+    "mtime": 1797607551.722896,
+    "seen": 1797610472.7251346,
+    "ast_hash": "3e014f50e3c7d227dc0742805ba29487",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/ArchitectureTest.java": {
+    "mtime": 1797607874.43156,
+    "seen": 1797610472.7251356,
+    "ast_hash": "1c5de61c4dcfe41a7db763dc5a4758f8",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/EventApiTest.java": {
+    "mtime": 1797610051.3800876,
+    "seen": 1797610472.725137,
+    "ast_hash": "2474b3b7bdf123f446dfa496399f3e09",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/EventServiceTest.java": {
+    "mtime": 1797609986.6967833,
+    "seen": 1797610472.7251382,
+    "ast_hash": "fd17b325dcf2404563702b005ec6a0b1",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/IntegrationTest.java": {
+    "mtime": 1797607552.7633345,
+    "seen": 1797610472.7251391,
+    "ast_hash": "cf3247660c149a7127bdd20cd04ce4d5",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/JwtRoleWiringTest.java": {
+    "mtime": 1797610109.052536,
+    "seen": 1797610472.7251406,
+    "ast_hash": "b8833544069798e261e3fdfe393fd5c8",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/PactVerificationTest.java": {
+    "mtime": 1797608690.8646524,
+    "seen": 1797610472.7251415,
+    "ast_hash": "92d9e99863ddd4dccf47ba1966ea8cca",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/QueryCountTest.java": {
+    "mtime": 1797607553.3857212,
+    "seen": 1797610472.7251425,
+    "ast_hash": "71c2552623bf87488ead9d91f8c20b40",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/TestcontainersConfig.java": {
+    "mtime": 1797607552.3959846,
+    "seen": 1797610472.725144,
+    "ast_hash": "6515afc487f8b7662c6f986fc47bb3b6",
+    "semantic_hash": ""
+  },
+  "services/event-catalog/src/test/java/dev/ticketpool/catalog/config/RealmRoleConverterTest.java": {
+    "mtime": 1797607808.668448,
+    "seen": 1797610472.7251453,
+    "ast_hash": "dec3a7e84475c17afdd60b5cfe6a8fdb",
+    "semantic_hash": ""
+  },
+  "services/gateway/pom.xml": {
+    "mtime": 1797605749.5704584,
+    "seen": 1797610472.7251465,
+    "ast_hash": "d684ab00a7ea096117e70521ec9a3cf1",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/main/java/dev/ticketpool/gateway/GatewayApplication.java": {
+    "mtime": 1797605786.4846034,
+    "seen": 1797610472.725148,
+    "ast_hash": "6bc701b273ef2885e3c7dd4197f6e31e",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/main/java/dev/ticketpool/gateway/SecurityConfig.java": {
+    "mtime": 1797605786.7625673,
+    "seen": 1797610472.725149,
+    "ast_hash": "19aa4b765ae1359af63001123fe2a440",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/main/resources/application.yaml": {
+    "mtime": 1797608018.0203204,
+    "seen": 1797610472.72515,
+    "ast_hash": "c3c43a6515c8dd60c7e72d794b07605c",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/ArchitectureTest.java": {
+    "mtime": 1797605815.8411922,
+    "seen": 1797610472.7251515,
+    "ast_hash": "83bd0e45f089c8c8ead412267bbc674c",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/SecurityTest.java": {
+    "mtime": 1797608018.3072572,
+    "seen": 1797610472.7251527,
+    "ast_hash": "a351c9ea74cf731edff39dd894a39075",
+    "semantic_hash": ""
+  },
+  "web/.oxlintrc.json": {
+    "mtime": 1797608291.7938347,
+    "seen": 1797610472.7251537,
+    "ast_hash": "029f4905006c1fffd96bc863e2d98d3e",
+    "semantic_hash": ""
+  },
+  "web/e2e/events.spec.ts": {
+    "mtime": 1797610204.3799963,
+    "seen": 1797610472.7251549,
+    "ast_hash": "139d9e1052ebeb4eee13ffaca8183711",
+    "semantic_hash": ""
+  },
+  "web/package.json": {
+    "mtime": 1797610260.525274,
+    "seen": 1797610472.725156,
+    "ast_hash": "59af82ea1619eff105034d128f85d7b7",
+    "semantic_hash": ""
+  },
+  "web/playwright.config.ts": {
+    "mtime": 1797608482.0283673,
+    "seen": 1797610472.725157,
+    "ast_hash": "5ce6692cf7ff8cf1abf983ad9ecd26b1",
+    "semantic_hash": ""
+  },
+  "web/src/App.tsx": {
+    "mtime": 1797610256.7757273,
+    "seen": 1797610472.7251582,
+    "ast_hash": "177932733db8b068fdaaa74de0d950fe",
+    "semantic_hash": ""
+  },
+  "web/src/api/client.ts": {
+    "mtime": 1797608434.609213,
+    "seen": 1797610472.7251592,
+    "ast_hash": "a4da67ce9d1dbbbf9f09ebac2eefc3a0",
+    "semantic_hash": ""
+  },
+  "web/src/api/errors.test.ts": {
+    "mtime": 1797610179.6304097,
+    "seen": 1797610472.7251601,
+    "ast_hash": "c5cae869768c4326010655c9bbaa0e21",
+    "semantic_hash": ""
+  },
+  "web/src/api/errors.ts": {
+    "mtime": 1797610191.8861425,
+    "seen": 1797610472.7251616,
+    "ast_hash": "9717fb590e0c7229e850cac7594e646a",
+    "semantic_hash": ""
+  },
+  "web/src/api/events.pact.test.ts": {
+    "mtime": 1797608732.655609,
+    "seen": 1797610472.7251627,
+    "ast_hash": "ed3f05a76b9286ef2db32d313081a347",
+    "semantic_hash": ""
+  },
+  "web/src/api/events.ts": {
+    "mtime": 1797608423.6535406,
+    "seen": 1797610472.7251637,
+    "ast_hash": "b5784487c35fc87b83b118a1c26a279c",
+    "semantic_hash": ""
+  },
+  "web/src/api/types.ts": {
+    "mtime": 1797608363.2546332,
+    "seen": 1797610472.725165,
+    "ast_hash": "17c8512f77eab3c218b65ce78a988d70",
+    "semantic_hash": ""
+  },
+  "web/src/auth/AuthContext.tsx": {
+    "mtime": 1797610256.5101492,
+    "seen": 1797610472.725166,
+    "ast_hash": "12b57fde918ccc7bbbfea7607046e551",
+    "semantic_hash": ""
+  },
+  "web/src/auth/CallbackPage.tsx": {
+    "mtime": 1797608396.600017,
+    "seen": 1797610472.725167,
+    "ast_hash": "89901b6afd8d71c1da9a296cd16fd9a0",
+    "semantic_hash": ""
+  },
+  "web/src/auth/useAuth.ts": {
+    "mtime": 1797610255.28364,
+    "seen": 1797610472.7251685,
+    "ast_hash": "edf56ed6e542cc2ef833c88d7d5ddbb7",
+    "semantic_hash": ""
+  },
+  "web/src/auth/userManager.ts": {
+    "mtime": 1797608396.0570538,
+    "seen": 1797610472.7251694,
+    "ast_hash": "7adb9cbbc1f1bf1342ecaebbe604ac98",
+    "semantic_hash": ""
+  },
+  "web/src/components/ErrorBoundary.test.tsx": {
+    "mtime": 1797610145.4506097,
+    "seen": 1797610472.7251704,
+    "ast_hash": "bf26986e8034b971cf184e54606fee43",
+    "semantic_hash": ""
+  },
+  "web/src/components/ErrorBoundary.tsx": {
+    "mtime": 1797610155.604956,
+    "seen": 1797610472.7251718,
+    "ast_hash": "9915081775ceae758d8796e783451d55",
+    "semantic_hash": ""
+  },
+  "web/src/components/SeatMap.test.tsx": {
+    "mtime": 1797610254.583728,
+    "seen": 1797610472.725173,
+    "ast_hash": "23ff0feb63eaab53c7f2af834964c5b8",
+    "semantic_hash": ""
+  },
+  "web/src/components/SeatMap.tsx": {
+    "mtime": 1797610254.2998235,
+    "seen": 1797610472.725174,
+    "ast_hash": "c98e6b49a927bf6e79263adcf39acd0c",
+    "semantic_hash": ""
+  },
+  "web/src/components/seatKey.ts": {
+    "mtime": 1797610254.0211215,
+    "seen": 1797610472.725176,
+    "ast_hash": "8b4cf606d9ce9d5b0d8800dcb205bbd9",
+    "semantic_hash": ""
+  },
+  "web/src/config.ts": {
+    "mtime": 1797608395.7926185,
+    "seen": 1797610472.7251785,
+    "ast_hash": "75bc5cbee114d50df2f833ec1909d7a6",
+    "semantic_hash": ""
+  },
+  "web/src/hooks/useAsync.ts": {
+    "mtime": 1797610258.3127058,
+    "seen": 1797610472.7251804,
+    "ast_hash": "9c84f5a11eca2ecc678ba2e7be2addef",
+    "semantic_hash": ""
+  },
+  "web/src/hooks/useSessionGuard.ts": {
+    "mtime": 1797610257.0436676,
+    "seen": 1797610472.725183,
+    "ast_hash": "aaba5ed24d060098a8bd82df52098b6a",
+    "semantic_hash": ""
+  },
+  "web/src/index.css": {
+    "mtime": 1797608370.9730728,
+    "seen": 1797610472.7251854,
+    "ast_hash": "d3f44c5646845a42a2ebc3bbd6a00735",
+    "semantic_hash": ""
+  },
+  "web/src/main.tsx": {
+    "mtime": 1797608481.7515576,
+    "seen": 1797610472.725188,
+    "ast_hash": "bb725a82a33e0ce434e2f019a82a7b49",
+    "semantic_hash": ""
+  },
+  "web/src/pages/EventDetailPage.tsx": {
+    "mtime": 1797610260.2358105,
+    "seen": 1797610472.7251909,
+    "ast_hash": "2525434ffbc5a755e1e23fb82530facd",
+    "semantic_hash": ""
+  },
+  "web/src/pages/EventListPage.tsx": {
+    "mtime": 1797610259.300995,
+    "seen": 1797610472.7251928,
+    "ast_hash": "ebc7715a593c86a2260e057ddb9afc5f",
+    "semantic_hash": ""
+  },
+  "web/src/pages/EventListView.test.tsx": {
+    "mtime": 1797610145.7249222,
+    "seen": 1797610472.7251945,
+    "ast_hash": "b1340c7e1e31189f47c00e14b07f6e4b",
+    "semantic_hash": ""
+  },
+  "web/src/pages/sessionExpiry.test.tsx": {
+    "mtime": 1797610257.955361,
+    "seen": 1797610472.7251961,
+    "ast_hash": "73541267e7fc18c7de983b9437814925",
+    "semantic_hash": ""
+  },
+  "web/src/test/setup.ts": {
+    "mtime": 1797608383.958179,
+    "seen": 1797610472.7251978,
+    "ast_hash": "6d094cffd5c9d58842cb1bf2e77a436c",
+    "semantic_hash": ""
+  },
+  "web/tsconfig.app.json": {
+    "mtime": 1797608844.5323536,
+    "seen": 1797610472.7251995,
+    "ast_hash": "9227017cdc119b670fb937323846d4fa",
+    "semantic_hash": ""
+  },
+  "web/tsconfig.json": {
+    "mtime": 1797608291.8528607,
+    "seen": 1797610472.725201,
+    "ast_hash": "a3d39fa780ebff65444de257f291ce6c",
+    "semantic_hash": ""
+  },
+  "web/tsconfig.node.json": {
+    "mtime": 1797608844.1803966,
+    "seen": 1797610472.7252028,
+    "ast_hash": "f9cb81ddcea69ffdab672fc8c48dca66",
+    "semantic_hash": ""
+  },
+  "web/vite.config.ts": {
+    "mtime": 1797608336.7109704,
+    "seen": 1797610472.725204,
+    "ast_hash": "1dc7ea9d259f038ee26d13d22f4479c8",
+    "semantic_hash": ""
+  },
+  "web/vitest.pact.config.ts": {
+    "mtime": 1797608336.993274,
+    "seen": 1797610472.725205,
+    "ast_hash": "d52975d916b43973f88adbe8ef956b10",
+    "semantic_hash": ""
+  },
+  "MEMO.md": {
+    "mtime": 1797610311.0832105,
+    "seen": 1797610472.7252066,
+    "ast_hash": "dcbec9d2206f6087b95945c83b03516c",
+    "semantic_hash": ""
+  },
+  "docs/adr/0002-seat-key.md": {
+    "mtime": 1797608221.8100674,
+    "seen": 1797610472.7252085,
+    "ast_hash": "a13b22d3ff9753e8e1c43e44db86f691",
+    "semantic_hash": ""
+  },
+  "docs/adr/0003-phase2-deviations.md": {
+    "mtime": 1797610310.33568,
+    "seen": 1797610472.72521,
+    "ast_hash": "2a3442bb16ef6daa9820becde88e2420",
+    "semantic_hash": ""
+  },
+  "docs/feature-map/web.md": {
+    "mtime": 1797608482.650216,
+    "seen": 1797610472.725211,
+    "ast_hash": "55cb0c0b00db87d82936bbc406ab7fde",
+    "semantic_hash": ""
+  },
+  "docs/runbooks/reset-catalog.md": {
+    "mtime": 1797608186.190425,
+    "seen": 1797610472.7252119,
+    "ast_hash": "f9b8193114dc54d58d73bbb303c1eead",
+    "semantic_hash": ""
+  },
+  "docs/runbooks/resource-baseline.md": {
+    "mtime": 1797609512.3342278,
+    "seen": 1797610472.7252133,
+    "ast_hash": "4906e03615281e7b8b0c69a63b8136b5",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
+    "mtime": 1797605189.1957233,
+    "seen": 1797610472.7252147,
+    "ast_hash": "2647bd1686d9b283618972d502ea3639",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-18-phase2-catalog-ui.md": {
+    "mtime": 1797607468.8219657,
+    "seen": 1797610472.7252157,
+    "ast_hash": "a8028088b83d6ac9e60b738eb4ef9cbb",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-12-17-ticketpool-design.md": {
+    "mtime": 1797523864.1192484,
+    "seen": 1797610472.7252214,
+    "ast_hash": "e294a965d9a0d037c394f1fedbe5bc5d",
+    "semantic_hash": ""
+  },
+  "web/README.md": {
+    "mtime": 1797608291.8862386,
+    "seen": 1797610472.7252226,
+    "ast_hash": "c0634625300325f8c7519a47b24f01c7",
+    "semantic_hash": ""
+  },
+  "web/index.html": {
+    "mtime": 1797608292.2660701,
+    "seen": 1797610472.725224,
+    "ast_hash": "c6b1f4abf65354674c35bfeba85f8ea4",
+    "semantic_hash": ""
+  },
+  "docs/evidence/phase2-event-detail.png": {
+    "mtime": 1797608569.9810524,
+    "seen": 1797610472.725225,
+    "ast_hash": "db01a5ca8407a6d09165d3c238183209",
+    "semantic_hash": ""
+  },
+  "web/public/favicon.svg": {
+    "mtime": 1797608291.9565125,
+    "seen": 1797610472.7252262,
+    "ast_hash": "7e840862161341271697daa99a40d76b",
+    "semantic_hash": ""
+  },
+  "web/public/icons.svg": {
+    "mtime": 1797608291.9902053,
+    "seen": 1797610472.7252274,
+    "ast_hash": "3b4fcfcf393eca4d264dca4a4663bc37",
+    "semantic_hash": ""
+  },
+  "web/package-lock.json": {
+    "mtime": 1797608325.2339876,
+    "seen": 1797610472.7252283,
+    "ast_hash": "5abdbff9d0aeacdd4ab715fffb3f119f",
+    "semantic_hash": ""
+  }
+}

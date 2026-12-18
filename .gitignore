@@ -4,3 +4,7 @@ target/
 .idea/
 .vscode/
 node_modules/
+dist/
+web/test-results/
+web/playwright-report/
+graphify-out/cache/

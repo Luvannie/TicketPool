@@ -3,6 +3,15 @@ server:
 spring:
   application:
     name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: event-catalog
+              uri: ${CATALOG_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/events/**
   security:
     oauth2:
       resourceserver:

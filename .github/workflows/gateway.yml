@@ -1,7 +1,7 @@
 name: gateway
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     paths: ['services/gateway/**', 'pom.xml', '.github/workflows/gateway.yml']
   pull_request:
     paths: ['services/gateway/**', 'pom.xml', '.github/workflows/gateway.yml']
