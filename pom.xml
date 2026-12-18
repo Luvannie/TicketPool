@@ -19,6 +19,7 @@
 
   <modules>
     <module>services/gateway</module>
+    <module>services/event-catalog</module>
   </modules>
 
   <dependencyManagement>
