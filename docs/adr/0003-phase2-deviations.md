@@ -48,6 +48,7 @@ The plan lists `branches: [main, master]`; its own note says to align with gatew
 
 ## Task 16: Pact
 
+- web/tsconfig.app.json gets `"node"` in `types` so `npm run typecheck` (CI step) accepts `node:path` and `import.meta.dirname` in the pact test; the plan did not cover it.
 - Pact JS 17.1.5 `PactV4` API (`addInteraction().given().uponReceiving().withRequest(method, path, cb).willRespondWith(status, cb).executeTest`) works as written.
 - Pact JVM 4.7.7 (`au.com.dius.pact.provider:junit5`) runs on Boot 4.2.1 / Java 25 with the plan's `PactVerificationTest` unchanged (JVM prints a dynamic-agent-loading warning only).
 - Consumer change: the 404 interaction declares `Content-Type: application/problem+json`. Provider returns Spring `ProblemDetail` as `application/problem+json`, while `jsonBody` alone makes the pact expect `application/json`, and verification failed on the header and body content type.
