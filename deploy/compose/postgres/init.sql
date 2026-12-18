@@ -1,0 +1,12 @@
+CREATE USER catalog   WITH PASSWORD 'catalog-dev';
+CREATE USER inventory WITH PASSWORD 'inventory-dev';
+CREATE USER booking   WITH PASSWORD 'booking-dev';
+CREATE USER payment   WITH PASSWORD 'payment-dev';
+CREATE USER notify    WITH PASSWORD 'notify-dev';
+CREATE USER keycloak  WITH PASSWORD 'keycloak-dev';
+CREATE DATABASE catalog   OWNER catalog;
+CREATE DATABASE inventory OWNER inventory;
+CREATE DATABASE booking   OWNER booking;
+CREATE DATABASE payment   OWNER payment;
+CREATE DATABASE notify    OWNER notify;
+CREATE DATABASE keycloak  OWNER keycloak;
