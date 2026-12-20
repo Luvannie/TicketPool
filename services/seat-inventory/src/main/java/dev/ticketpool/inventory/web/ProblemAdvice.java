@@ -1,5 +1,6 @@
 package dev.ticketpool.inventory.web;
 
+import dev.ticketpool.inventory.app.CatalogUnavailableException;
 import dev.ticketpool.inventory.app.InventoryException;
 import dev.ticketpool.inventory.app.SeatAlreadyHeldException;
 import dev.ticketpool.inventory.app.SeatNotFoundException;
@@ -31,7 +32,12 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(InventoryException.class)
   ProblemDetail business(InventoryException e) {
-    ProblemDetail pd = ProblemDetail.forStatusAndDetail(STATUS_BY_CODE.getOrDefault(e.code(), HttpStatus.BAD_REQUEST), e.getMessage());
+    String detail = e.getMessage();
+    if (e instanceof CatalogUnavailableException) {
+      log.warn("Catalog unavailable: {}", e.getMessage());
+      detail = "Catalog is unavailable";
+    }
+    ProblemDetail pd = ProblemDetail.forStatusAndDetail(STATUS_BY_CODE.getOrDefault(e.code(), HttpStatus.BAD_REQUEST), detail);
     pd.setProperty("code", e.code());
     if (e instanceof SeatAlreadyHeldException held) {
       pd.setProperty("seats", held.unavailableSeats());

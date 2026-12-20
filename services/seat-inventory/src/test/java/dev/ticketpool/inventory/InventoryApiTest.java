@@ -98,6 +98,17 @@ class InventoryApiTest extends InventoryIntegrationTest {
   }
 
   @Test
+  void catalogOutageDetailDoesNotLeakInternalAddresses() throws Exception {
+    catalog.failure = new CatalogUnavailableException(
+        "Catalog request failed: I/O error on GET request for \"http://catalog.internal:8081/api/events/x/layout\": Connection refused");
+
+    mvc.perform(post("/api/inventory/events/" + UUID.randomUUID() + "/open").with(organizer()))
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.detail").value("Catalog is unavailable"))
+        .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("catalog.internal"))));
+  }
+
+  @Test
   void catalogOutageIsABadGatewayNotAnInternalError() throws Exception {
     catalog.failure = new CatalogUnavailableException("down");
 

@@ -5,11 +5,15 @@ import dev.ticketpool.inventory.app.CatalogEventNotFoundException;
 import dev.ticketpool.inventory.app.CatalogLayout;
 import dev.ticketpool.inventory.app.CatalogUnavailableException;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 public class RestCatalogClient implements CatalogClient {
+
+  private static final Logger log = LoggerFactory.getLogger(RestCatalogClient.class);
 
   private final RestClient http;
 
@@ -32,7 +36,8 @@ public class RestCatalogClient implements CatalogClient {
     } catch (CatalogEventNotFoundException | CatalogUnavailableException e) {
       throw e;
     } catch (RestClientException e) {
-      throw new CatalogUnavailableException("Catalog request failed: " + e.getMessage());
+      log.warn("Catalog request failed", e);
+      throw new CatalogUnavailableException("Catalog request failed");
     }
   }
 }
