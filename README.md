@@ -53,7 +53,7 @@ Design decisions: [ADR 0004](docs/adr/0004-seat-inventory-design.md). Deviations
 
 ## Run it
 
-Needs Docker, JDK 25, Node 22+. Create `.env` from `.env.example` first.
+Needs Docker, JDK 25, Node 24. Create `.env` from `.env.example` first.
 
 ```bash
 docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --build
