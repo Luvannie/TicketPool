@@ -25,7 +25,14 @@ Mã trong kế hoạch này **đã được biên dịch và chạy** trong mộ
 | Răng: `HoldService` dùng REQUIRED thay NESTED | 6 test của `SeatCommandHandlerTest` đỏ |
 | Dockerfile | 3 image (gateway, event-catalog, seat-inventory) build được; bỏ dòng `COPY libs/messaging/pom.xml` thì build gateway hỏng |
 
-**Chưa chạy được khi lập kế hoạch (rủi ro còn lại, mỗi mục có task xử lý):** tạo lại stack Compose với Kafka 3.9.1 và `KAFKA_AUTO_CREATE_TOPICS_ENABLE=false` (Task 8); đo bộ nhớ seat-inventory khi có client Kafka, chưa có con số nào (Task 8); `scripts/verify-phase4a.sh` chưa chạy lần nào; workflow GitHub chưa chạy (cũng như ở giai đoạn 3); ngữ nghĩa `setCommitRecovered(true)` (test chỉ chứng minh thông điệp hỏng sang DLT và không chặn thông điệp sau, không chứng minh offset được commit sau khi khởi động lại); thời gian khởi động của seat-inventory khi broker không tới được (`KafkaAdmin`, Task 8 quan sát).
+**UNVERIFIED khi lập kế hoạch (mỗi mục kèm phương án dự phòng; task xử lý ghi trong ngoặc):**
+- UNVERIFIED: tạo lại stack Compose với Kafka 3.9.1 và `KAFKA_AUTO_CREATE_TOPICS_ENABLE=false` (Task 8). Dự phòng: nếu broker không lên, đối chiếu log và giữ ảnh 3.9.1 (3.9.0 đã biết hỏng dưới Testcontainers); không quay về auto-create.
+- UNVERIFIED: bộ nhớ seat-inventory khi có client Kafka, chưa có con số nào, dư địa khoảng 41 MiB (Task 8). Dự phòng: chuỗi hạ `MaxDirectMemorySize`, `fetch.max.bytes`, `-Xss`, `relay.batch-size` rồi nói thẳng nếu vẫn vượt.
+- UNVERIFIED: `scripts/verify-phase4a.sh` chưa chạy lần nào (Task 8). Dự phòng: sửa script (cờ của công cụ console Kafka), không sửa kỳ vọng.
+- UNVERIFIED: workflow GitHub chưa chạy (như giai đoạn 3); chỉ kiểm bằng actionlint (Task 8). Dự phòng: ghi vào ADR 0007 là chưa chạy.
+- UNVERIFIED: ngữ nghĩa `setCommitRecovered(true)` sau khởi động lại; test chỉ chứng minh thông điệp hỏng sang DLT và không chặn thông điệp sau. Dự phòng: DLT có thể nhận bản trùng, chấp nhận (không ai tiêu thụ DLT).
+- UNVERIFIED: seat-inventory khởi động thế nào khi broker không tới được (`KafkaAdmin`; Task 8 Step 7). Dự phòng: `spring.kafka.admin.operation-timeout` ngắn.
+- UNVERIFIED: các context test Spring song song giữ cache (`@MockitoSpyBean` tạo context riêng, mỗi context một listener cùng group `seat-inventory` và một relay trên cùng broker): bộ test xanh một lần khi lập kế hoạch nhưng chưa có lời giải thích vì sao các context không giành partition của nhau (Task 6 Step 5 chạy ba lần). Dự phòng: thuộc tính `autoStartup` cho listener, tắt ở context phụ.
 
 **Phiên bản đã kiểm (cách kiểm):**
 - `spring-boot-starter-kafka` 4.2.1 kéo `spring-kafka` 4.2.1, `kafka-clients` 4.4.0 (`mvn dependency:tree` trên pom thử dùng BOM Boot 4.2.1).
@@ -2751,7 +2758,15 @@ Mong đợi seat-inventory `Tests run: 78` (56 + 1 lệch schema + 3 ArchUnit + 
   2. `KafkaErrorHandlingConfig`: bỏ `addNotRetryableExceptions`. Kỳ vọng `aMalformedMessage...` vẫn xanh nhưng chậm thêm 2 s (retry vô ích): chỉ là sự khác biệt về thời gian, nên **không** coi test đó là bằng chứng cho "không retry"; ghi vào ADR 0007.
   3. `SeatCommandHandler.handle`: bỏ dòng `inbox.firstDelivery` (luôn xử lý). `redeliveringTheSameMessage...` và `theSameMessageDeliveredTwice...` phải đỏ (chưa chạy khi lập kế hoạch).
   Hoàn tác từng đột biến.
-- [ ] **Step 5: Commit:**
+- [ ] **Step 5: Độ ổn định.** `SeatCommandKafkaTest` dùng `@MockitoSpyBean` nên có context Spring riêng (và Postgres riêng); các context được cache cùng sống trong JVM test, mỗi context có một listener cùng group `seat-inventory` và một relay trên cùng broker. Chạy cả bộ **ba lần liên tiếp**:
+
+```bash
+export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-25.0.5.10002-hotspot"
+for i in 1 2 3; do mvn -B -pl services/seat-inventory -am test 2>&1 | grep -E "Tests run:.*Fail.*[1-9]|BUILD"; done
+```
+
+Mong đợi ba lần `BUILD SUCCESS`. Nếu có lần nào đỏ vì thông điệp bị context khác tiêu thụ (trả lời đến chậm hoặc không đến), đó là tranh partition giữa các listener: thêm thuộc tính `inventory.messaging.listener-enabled` (mặc định true) vào `@KafkaListener(autoStartup = "${inventory.messaging.listener-enabled:true}")`, đặt `false` cho context phụ trong test, chạy lại ba lần, và ghi vào ADR 0007. Nếu xanh cả ba lần, vẫn ghi "xanh 3 lần, chưa giải thích vì sao các context không giành nhau" thay vì khẳng định an toàn.
+- [ ] **Step 6: Commit:**
 
 ```bash
 git add -A libs services deploy .github scripts docs pom.xml graphify-out 2>/dev/null; git status --short
@@ -3210,7 +3225,18 @@ Mong đợi `sent = total` (outbox đã được relay dọn hết vào Kafka, k
   - Đỉnh dưới 409,6 MiB: giữ nguyên, ghi vào resource-baseline.
   - Trên: thử lần lượt (mỗi lần đo lại cùng phương pháp, giữ cái nào giúp được, hoàn tác cái không giúp): hạ `-XX:MaxDirectMemorySize` từ 64m xuống 32m; hạ `spring.kafka.consumer.properties.fetch.max.bytes`; `-Xss512k`; giảm `messaging.relay.batch-size`. Nếu vẫn trên, nói thẳng "vượt 80 phần trăm, đo được N MiB" và quyết định riêng (tăng `mem_limit` hay bỏ mục tiêu) trong ADR 0007; không đổi con số mục tiêu cho khớp.
   - Đo cả kafka (limit 768 MiB) và tổng lõi (giai đoạn 3 đã đo khoảng 2,2 GB), ghi vào cùng bảng.
-- [ ] **Step 7: Quan sát khi broker không tới được** (chưa biết trước; `KafkaAdmin` có thể chặn khởi động): `docker compose --env-file .env -f deploy/compose/compose.yaml stop kafka && docker compose --env-file .env -f deploy/compose/compose.yaml restart seat-inventory`; sau 90 s đọc `docker compose ... logs seat-inventory | grep -E "Started|Connection to node"` và `curl -s localhost:8082/actuator/health`. Ghi: có lên không, mất bao lâu, `/actuator/health` báo gì. Nếu service không lên trong 90 s, thêm `spring.kafka.admin.fail-fast: false` và `spring.kafka.admin.properties.default.api.timeout.ms: 5000` (kiểm tên khóa thật bằng `javap` trên `KafkaProperties$Admin` trước), đo lại. Sau đó `docker compose ... start kafka` và xác nhận relay tự đẩy phần outbox còn lại (`sent = total`).
+- [ ] **Step 7: Quan sát khi broker không tới được** (chưa biết trước; `KafkaAdmin` có thể chặn khởi động): `docker compose --env-file .env -f deploy/compose/compose.yaml stop kafka && docker compose --env-file .env -f deploy/compose/compose.yaml restart seat-inventory`; sau 90 s đọc `docker compose ... logs seat-inventory | grep -E "Started|Connection to node"` và `curl -s localhost:8082/actuator/health`. Ghi: có lên không, mất bao lâu, `/actuator/health` báo gì. Nếu service không lên trong 90 s, thêm vào `application.yaml` (tên khóa đã kiểm bằng `javap` trên `KafkaProperties$SimpleAdmin`: `isFailFast`, `getOperationTimeout`, `getCloseTimeout`; `Admin` thêm `isAutoCreate`, `isModifyTopicConfigs`):
+
+```yaml
+spring:
+  kafka:
+    admin:
+      fail-fast: false
+      operation-timeout: 5s
+      close-timeout: 5s
+```
+
+rồi đo lại. Sau đó `docker compose ... start kafka` và xác nhận relay tự đẩy phần outbox còn lại (`sent = total`).
 - [ ] **Step 8: Commit:**
 
 ```bash
@@ -3316,7 +3342,43 @@ Confirm khóa dòng hold trước, sweeper bỏ qua dòng đang bị khóa, nên
 | Chạy thử bằng tay | bash scripts/verify-phase4a.sh |
 ````
 
-- [ ] **Step 2: `docs/architecture/README.md`.** Thêm hàng vào bảng đầu: `| [phase-4a-messaging.md](phase-4a-messaging.md) | libs/messaging và seat-inventory qua Kafka | Làm sao lệnh đến đúng một lần, trả lời đúng một lần? |`. Đổi tiêu đề "Hệ thống sau giai đoạn 3" thành "Hệ thống sau giai đoạn 4a"; trong sơ đồ thay hai dòng `kafka[(Kafka)]:::idle` và các cạnh liên quan: Kafka không còn nét đứt, thêm cạnh `inv <--> kafka` (commands, replies, facts); giữ `redis[(Redis)]:::idle`. Đổi câu giải thích: "Nét đứt: Redis đã chạy trong Compose nhưng chưa service nào dùng; booking, payment, realtime chưa tồn tại". Thêm vào "Bản đồ nhanh tới code": `| Outbox, relay, inbox | libs/messaging/src/main/java/dev/ticketpool/messaging/ |` và `| Lý do quyết định giai đoạn 4 | docs/adr/ (0006 hợp đồng thông điệp, 0007 lệch kế hoạch 4a) |`.
+- [ ] **Step 2: `docs/architecture/README.md`.** Thêm hàng này vào bảng đầu (sau hàng phase-3):
+
+```markdown
+| [phase-4a-messaging.md](phase-4a-messaging.md) | libs/messaging và seat-inventory qua Kafka | Làm sao lệnh đến đúng một lần, trả lời đúng một lần? |
+```
+
+Đổi tiêu đề `## Hệ thống sau giai đoạn 3` thành `## Hệ thống sau giai đoạn 4a` và thay **toàn bộ** khối mermaid dưới nó (từ `flowchart LR` đến `classDef`) và đoạn giải thích ngay sau khối bằng:
+
+````markdown
+```mermaid
+flowchart LR
+  user([Người dùng]) --> web[Web React :5173]
+  web -- OIDC PKCE --> kc[Keycloak :8180]
+  web -- Bearer JWT --> gw[Gateway :8080]
+  gw -- /api/events/** --> cat[event-catalog :8081]
+  gw -- /api/inventory/** --> inv[seat-inventory :8082]
+  inv -- REST + JWT của organizer --> cat
+  cat --> pgc[(Postgres: catalog)]
+  inv --> pgi[(Postgres: inventory<br/>seat, hold, outbox, processed_messages)]
+  inv <-->|commands, replies, facts| kafka[(Kafka)]
+  booking[booking: giai đoạn 4b]:::idle -.-> kafka
+  gw -. kiểm chữ ký .-> kc
+  cat -. kiểm chữ ký .-> kc
+  inv -. kiểm chữ ký .-> kc
+  redis[(Redis)]:::idle
+  classDef idle stroke-dasharray: 5 5,color:#888
+```
+
+Nét đứt: Redis đã chạy trong Compose nhưng chưa service nào dùng; booking (giai đoạn 4b) chưa tồn tại. Kafka chỉ có seat-inventory dùng.
+````
+
+Thêm hai hàng vào bảng "Bản đồ nhanh tới code":
+
+```markdown
+| Outbox, relay, inbox | libs/messaging/src/main/java/dev/ticketpool/messaging/ |
+| Lý do quyết định giai đoạn 4 | docs/adr/ (0006 hợp đồng thông điệp, 0007 lệch kế hoạch 4a) |
+```
 - [ ] **Step 3: `README.md`.** Bảng Status: thay hàng `| 4 | booking and payment (saga, outbox, Kafka) | next |` bằng ba hàng:
 
 ```markdown
@@ -3343,7 +3405,7 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
   2. **Lệch kế hoạch**: mọi chỗ mã trong kế hoạch này phải sửa để chạy (kèm lý do), hoặc "không lệch" cho từng task.
   3. **Bảng răng** (đột biến, test đỏ nào, hoặc **không test nào đỏ**): advisory lock; `ORDER BY id` của relay; NESTED sang REQUIRED; sweeper không SKIP LOCKED; `Inbox` luôn true; bỏ `firstDelivery` ở handler; `addNotRetryableExceptions`. Giá trị đã đo khi lập kế hoạch nằm ở đầu kế hoạch này; ghi giá trị của lần thực hiện, và nếu khác thì nói khác ở đâu.
   4. **Số đo bộ nhớ** từ Task 8 và quyết định kèm theo; thời gian khởi động khi broker chết; `docker stats` kafka.
-  5. **Đã biết, hoãn có chủ ý** (nguyên văn): dọn bảng outbox và `processed_messages`; `ORDER BY id` của relay chưa được test chứng minh; thiếu test cho lỗi `id <= max` (id commit không theo thứ tự); `commitRecovered` chưa kiểm sau khởi động lại; facts theo eventId chỉ có thứ tự "tải lại khi nghi ngờ" qua `version`; sweeper trễ tối đa một chu kỳ; relay giữ một kết nối DB tối đa `max.block.ms` khi broker chết; `verify-phase4a.sh` và workflow GitHub chạy lần nào, kết quả.
+  5. **Đã biết, hoãn có chủ ý** (nguyên văn): dọn bảng outbox và `processed_messages`; `ORDER BY id` của relay chưa được test chứng minh; thiếu test cho lỗi `id <= max` (id commit không theo thứ tự); `commitRecovered` chưa kiểm sau khởi động lại; facts theo eventId chỉ có thứ tự "tải lại khi nghi ngờ" qua `version`; **một dòng outbox không gửi được chặn toàn bộ relay** (không DLQ cho outbox; biện pháp phòng và vận hành ở ADR 0006 mục 6; spike đã vô tình ghi dòng topic `replies` chưa khai báo, chỉ vô hại vì không ai đọc Kafka ở đó); facts không mang `traceId` (ADR 0006 mục 1); sweeper trễ tối đa một chu kỳ; relay giữ một kết nối DB tối đa `max.block.ms` khi broker chết; `verify-phase4a.sh` và workflow GitHub chạy lần nào, kết quả.
 - [ ] **Step 2: Kiểm toàn bộ bằng chứng mới** (không dựa vào lần chạy cũ):
 
 ```bash
@@ -3394,4 +3456,4 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
 **Nhất quán kiểu và tên:** `Envelope(messageId, type, key, occurredAt, traceId, payload: JsonNode)` dùng nguyên trong `EnvelopeCodec`, `OutboxWriter`, `SeatCommandHandler`, test. `OutboxWriter.write(topic, type, key, payload, traceId)` (5 tham số) được gọi đúng thế trong `OutboxSeatEventPublisher` và handler. `Inbox.firstDelivery(UUID, String)` khớp. `OutboxRelay.LOCK_KEY` dùng trong test. `SeatEventPublisher.seatsHeld/seatsSold(UUID, List<String>, long)` và `seatsReleased(.., ReleaseReason)` khớp `HoldService`, `ExpirySweeper`, `OutboxSeatEventPublisher`. `SeatRepository.release` trả `List<String>` (Task 5) và `HoldService`, `ExpirySweeper` dùng đúng. `HoldService` constructor Task 1 (4 tham số) rồi Task 5 (5 tham số): mọi test dựng `HoldService` bằng `@Autowired`, không `new`. Topic: `seat-inventory.commands|replies|facts|commands.DLT` giống ADR, `SeatMessages`, `SeatTopicsConfig`, test, script. Type: `SeatsHeld, SeatsHoldFailed, SeatsConfirmed, SeatsConfirmFailed, SeatsReleased, SeatsReleaseFailed` (trả lời) và `SeatsHeld, SeatsSold, SeatsReleased` (facts) giống ADR mục 3.
 
-**Rủi ro còn lại, theo mức:** (1) bộ nhớ seat-inventory chưa có số đo với client Kafka, dư địa mỏng (Task 8 quyết theo số đo); (2) `ORDER BY id` của relay và lỗi `id <= max` không có test chứng minh; (3) `verify-phase4a.sh`, workflow GitHub, `commitRecovered` sau khởi động lại, khởi động khi broker chết chưa chạy; (4) test sweeper dựa vào thời gian, có thể không tái hiện đột biến ở mọi lần chạy.
+**Rủi ro còn lại, theo mức:** (1) bộ nhớ seat-inventory chưa có số đo với client Kafka, dư địa mỏng (Task 8 quyết theo số đo); (2) `ORDER BY id` của relay và lỗi `id <= max` không có test chứng minh; (3) `verify-phase4a.sh`, workflow GitHub, `commitRecovered` sau khởi động lại, khởi động khi broker chết chưa chạy; (4) test sweeper dựa vào thời gian, có thể không tái hiện đột biến ở mọi lần chạy; (5) một dòng outbox không gửi được chặn toàn bộ relay của service (không có DLQ cho outbox); (6) nhiều context Spring test cùng nghe một group trên một broker (Task 6 Step 5).
