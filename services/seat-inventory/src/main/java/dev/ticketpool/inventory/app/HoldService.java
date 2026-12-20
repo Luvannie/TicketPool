@@ -1,0 +1,116 @@
+package dev.ticketpool.inventory.app;
+
+import dev.ticketpool.inventory.persistence.HoldRepository;
+import dev.ticketpool.inventory.persistence.SeatRepository;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DeadlockLoserDataAccessException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+public class HoldService {
+
+  private final SeatRepository seats;
+  private final HoldRepository holds;
+  private final TransactionTemplate tx;
+  private final InventoryProperties properties;
+
+  public HoldService(SeatRepository seats, HoldRepository holds, TransactionTemplate tx, InventoryProperties properties) {
+    this.seats = seats;
+    this.holds = holds;
+    this.tx = tx;
+    this.properties = properties;
+  }
+
+  public Hold hold(UUID holdId, UUID eventId, String owner, List<String> seatKeys) {
+    List<SeatKey> keys = validate(seatKeys);
+    List<String> sorted = keys.stream().map(SeatKey::value).sorted().toList();
+    try {
+      return tx.execute(status -> doHold(holdId, eventId, owner, keys, sorted));
+    } catch (DeadlockLoserDataAccessException | CannotAcquireLockException e) {
+      throw new SeatAlreadyHeldException(sorted);
+    }
+  }
+
+  private Hold doHold(UUID holdId, UUID eventId, String owner, List<SeatKey> keys, List<String> sorted) {
+    int inserted = holds.insertIfAbsent(holdId, eventId, owner, sorted, properties.holdTtl());
+    if (inserted == 0) {
+      Hold existing = holds.find(holdId).orElseThrow();
+      if (!existing.eventId().equals(eventId) || !existing.seatKeys().equals(sorted)) {
+        throw new HoldIdReusedException();
+      }
+      if (existing.status() == HoldStatus.RELEASED
+          || (existing.status() == HoldStatus.ACTIVE && holds.isExpired(holdId))) {
+        throw new HoldExpiredException();
+      }
+      return existing;
+    }
+    int updated = seats.hold(eventId, keys, holdId, properties.holdTtl());
+    if (updated != keys.size()) {
+      List<String> missing = seats.missing(eventId, keys);
+      if (!missing.isEmpty()) {
+        throw new SeatNotFoundException(missing);
+      }
+      throw new SeatAlreadyHeldException(seats.unavailable(eventId, keys, holdId));
+    }
+    return holds.find(holdId).orElseThrow();
+  }
+
+  public Hold confirm(UUID holdId) {
+    try {
+      return tx.execute(status -> {
+        Hold hold = holds.findForUpdate(holdId).orElseThrow(HoldNotFoundException::new);
+        if (hold.status() == HoldStatus.CONFIRMED) {
+          return hold;
+        }
+        if (hold.status() == HoldStatus.RELEASED) {
+          throw new HoldExpiredException();
+        }
+        int sold = seats.confirm(hold.eventId(), holdId);
+        if (sold != hold.seatKeys().size()) {
+          throw new HoldExpiredException();
+        }
+        holds.setStatus(holdId, HoldStatus.CONFIRMED);
+        return holds.find(holdId).orElseThrow();
+      });
+    } catch (DeadlockLoserDataAccessException | CannotAcquireLockException e) {
+      throw new HoldExpiredException();
+    }
+  }
+
+  public void release(UUID holdId) {
+    tx.executeWithoutResult(status -> {
+      Hold hold = holds.findForUpdate(holdId).orElse(null);
+      if (hold == null || hold.status() == HoldStatus.RELEASED) {
+        return;
+      }
+      if (hold.status() == HoldStatus.CONFIRMED) {
+        throw new HoldAlreadyConfirmedException();
+      }
+      seats.release(hold.eventId(), holdId);
+      holds.setStatus(holdId, HoldStatus.RELEASED);
+    });
+  }
+
+  private List<SeatKey> validate(List<String> seatKeys) {
+    if (seatKeys == null || seatKeys.isEmpty()) {
+      throw new InvalidSeatRequestException("At least one seat is required");
+    }
+    if (seatKeys.size() > properties.maxSeatsPerHold()) {
+      throw new InvalidSeatRequestException("At most " + properties.maxSeatsPerHold() + " seats per hold");
+    }
+    if (new HashSet<>(seatKeys).size() != seatKeys.size()) {
+      throw new InvalidSeatRequestException("Duplicate seats in request");
+    }
+    List<SeatKey> keys = new ArrayList<>();
+    for (String k : seatKeys) {
+      keys.add(SeatKey.parse(k));
+    }
+    return Collections.unmodifiableList(keys);
+  }
+}

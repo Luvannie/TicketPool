@@ -1,0 +1,29 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: seat-inventory
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/inventory}
+    username: ${DB_USER:inventory}
+    password: ${DB_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/ticketpool}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/ticketpool/protocol/openid-connect/certs}
+inventory:
+  catalog-url: ${CATALOG_URL:http://localhost:8081}
+  hold-ttl: PT10M
+  max-seats-per-hold: 8
+  catalog-timeout: PT2S
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

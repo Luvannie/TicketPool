@@ -35,4 +35,18 @@ describe('SeatMap', () => {
     const sectionB = screen.getByRole('region', { name: 'Khu B' });
     expect(within(sectionB).getAllByLabelText(/^Ghế /)).toHaveLength(4);
   });
+
+  it('marks each seat with its status when statuses are given', () => {
+    render(<SeatMap layout={layout} statuses={{ 'A:1:1': 'sold', 'A:1:2': 'held' }} />);
+
+    expect(screen.getByLabelText('Ghế A:1:1')).toHaveAttribute('data-status', 'sold');
+    expect(screen.getByLabelText('Ghế A:1:2')).toHaveAttribute('data-status', 'held');
+    expect(screen.getByLabelText('Ghế A:1:3')).toHaveAttribute('data-status', 'unknown');
+  });
+
+  it('shows seats as unknown when no statuses are available', () => {
+    render(<SeatMap layout={layout} />);
+
+    expect(screen.getByLabelText('Ghế A:1:1')).toHaveAttribute('data-status', 'unknown');
+  });
 });

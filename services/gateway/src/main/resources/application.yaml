@@ -12,6 +12,10 @@ spring:
               uri: ${CATALOG_URI:http://localhost:8081}
               predicates:
                 - Path=/api/events/**
+            - id: seat-inventory
+              uri: ${INVENTORY_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/inventory/**
   security:
     oauth2:
       resourceserver:

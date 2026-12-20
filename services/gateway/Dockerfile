@@ -3,11 +3,13 @@ WORKDIR /src
 COPY pom.xml .
 COPY services/gateway/pom.xml services/gateway/pom.xml
 COPY services/event-catalog/pom.xml services/event-catalog/pom.xml
+COPY services/seat-inventory/pom.xml services/seat-inventory/pom.xml
 COPY services/gateway services/gateway
 RUN mvn -q -B -pl services/gateway -am package -DskipTests
 
 FROM eclipse-temurin:25-jre
-RUN useradd --system --uid 10001 app
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
+ && useradd --system --uid 10001 app
 USER app
 WORKDIR /app
 COPY --from=build /src/services/gateway/target/gateway-*.jar app.jar
