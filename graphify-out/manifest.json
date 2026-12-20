@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1797782907.9691262,
-    "seen": 1797782937.9667904,
+    "mtime": 1797783064.6778333,
+    "seen": 1797783088.7242,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0007-phase4a-deviations.md": {
-    "mtime": 1797782935.2420702,
-    "seen": 1797782937.9839277,
-    "ast_hash": "067fa15c20ea9df43648ea194b5326e3",
+    "mtime": 1797783085.9037623,
+    "seen": 1797783088.7399132,
+    "ast_hash": "19204cbbd8939f71e07e7debf8eac284",
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
@@ -1029,6 +1029,36 @@
     "mtime": 1797782635.3995397,
     "seen": 1797782937.9667878,
     "ast_hash": "cfe6e0b4fc47dd249b466972f3c0a388",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/Inbox.java": {
+    "mtime": 1797783002.5648136,
+    "seen": 1797783088.723858,
+    "ast_hash": "ae94e2038e3a9f8ee53bed1c7554725f",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/OutboxWriter.java": {
+    "mtime": 1797783002.83889,
+    "seen": 1797783088.7240052,
+    "ast_hash": "ae1e00a6d7f6e6382ba5c784c473037b",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/test/java/dev/ticketpool/messaging/InboxTest.java": {
+    "mtime": 1797782946.0662663,
+    "seen": 1797783088.7241938,
+    "ast_hash": "319773a65137276df9b070752e399f10",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/test/java/dev/ticketpool/messaging/OutboxWriterTest.java": {
+    "mtime": 1797782945.7510571,
+    "seen": 1797783088.724196,
+    "ast_hash": "d49519b6add1cfae86f9e3b5e2bf8316",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/test/java/dev/ticketpool/messaging/TestInfra.java": {
+    "mtime": 1797782945.466266,
+    "seen": 1797783088.7241974,
+    "ast_hash": "12074fec9cfd7b76fbf2abc599c8ed9a",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

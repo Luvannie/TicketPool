@@ -38,3 +38,16 @@ Lệch so với kế hoạch: không có. Phương án dự phòng hai transacti
 - `mvn -B test` toàn repo: messaging 4, gateway 4, event-catalog 36, seat-inventory 60, BUILD SUCCESS.
 
 Lệch so với kế hoạch: không có.
+
+## Task 3 – OutboxWriter và Inbox
+
+Đo thật:
+
+- TDD: viết `TestInfra`, `OutboxWriterTest`, `InboxTest` trước; `mvn -B -pl libs/messaging test` đỏ với `COMPILATION ERROR ... cannot find symbol: class Inbox / class OutboxWriter` (chỉ thiếu hai lớp này). Sau khi hiện thực: `Tests run: 12, Failures: 0, Errors: 0` (Envelope 4, Inbox 5, OutboxWriter 3). Postgres 17 và Kafka `apache/kafka:3.9.1` thật khởi động trong `TestInfra`.
+- Răng 1: `Inbox.firstDelivery` luôn `return true` thì `secondDeliveryOfTheSameMessageIsRecognised` và `concurrentDuplicateWaitsForTheFirstAndThenSeesItAsDuplicate` ĐỎ (`Tests run: 12, Failures: 2`), đúng như kế hoạch dự đoán. Đã hoàn tác.
+- Răng 2 (thêm, ngoài kế hoạch): bỏ kiểm tra `isActualTransactionActive` ở cả `Inbox` và `OutboxWriter` thì `usingTheInboxOutsideATransactionIsRefused` và `writeOutsideATransactionIsRefused` ĐỎ (Failures: 2). Đã hoàn tác.
+- Hoàn tác được kiểm bằng so sánh byte nội dung hai file với đoạn mã trong kế hoạch (file chưa được track nên `git diff` không dùng được): giống hệt.
+- Chưa có đột biến riêng cho `rolledBackTransactionLeavesNoMessage`: test này chỉ bảo vệ gián tiếp (ghi ngoài transaction đã bị chặn bởi guard); không có đột biến nào chứng minh nó đỏ riêng.
+- `mvn -B test` toàn repo sau task: messaging 12, gateway 4, event-catalog 36, seat-inventory 60, BUILD SUCCESS.
+
+Lệch so với kế hoạch: không có.
