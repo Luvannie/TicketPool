@@ -105,28 +105,24 @@ public class SeatRepository {
         .execute();
   }
 
-  /** Nhả các ghế còn HELD của đúng hold này (kể cả đã quá hạn nhưng chưa bị ai giữ lại). */
-  public int release(UUID eventId, UUID holdId) {
-    CommonTableExpression<Record3<String, String, Integer>> picked = DSL.name("picked").as(
-        DSL.select(SEAT.SECTION_CODE, SEAT.ROW_LABEL, SEAT.SEAT_NUMBER)
-            .from(SEAT)
-            .where(SEAT.EVENT_ID.eq(eventId))
-            .and(SEAT.HOLD_ID.eq(holdId))
-            .and(SEAT.STATUS.eq("HELD"))
-            .orderBy(SEAT.SECTION_CODE, SEAT.ROW_LABEL, SEAT.SEAT_NUMBER)
-            .forUpdate());
-    return dsl.with(picked)
-        .update(SEAT)
-        .set(SEAT.STATUS, "AVAILABLE")
-        .setNull(SEAT.HOLD_ID)
-        .setNull(SEAT.HOLD_EXPIRES_AT)
-        .set(SEAT.UPDATED_SEQ, nextSeq())
-        .from(picked)
-        .where(SEAT.EVENT_ID.eq(eventId))
-        .and(SEAT.SECTION_CODE.eq(picked.field(SEAT.SECTION_CODE)))
-        .and(SEAT.ROW_LABEL.eq(picked.field(SEAT.ROW_LABEL)))
-        .and(SEAT.SEAT_NUMBER.eq(picked.field(SEAT.SEAT_NUMBER)))
-        .execute();
+  /**
+   * Nhả các ghế còn HELD của đúng hold này (kể cả đã quá hạn nhưng chưa bị ai giữ lại) và trả khóa các ghế
+   * THỰC SỰ được nhả (có thể ít hơn số ghế của hold nếu người khác đã giữ lại ghế quá hạn).
+   */
+  public List<String> release(UUID eventId, UUID holdId) {
+    return dsl.resultQuery("""
+            with picked as (
+              select section_code, row_label, seat_number from seat
+              where event_id = {0} and hold_id = {1} and status = 'HELD'
+              order by section_code, row_label, seat_number for update)
+            update seat set status = 'AVAILABLE', hold_id = null, hold_expires_at = null,
+                            updated_seq = nextval('seat_change_seq')
+            from picked
+            where seat.event_id = {0} and seat.section_code = picked.section_code
+              and seat.row_label = picked.row_label and seat.seat_number = picked.seat_number
+            returning seat.section_code, seat.row_label, seat.seat_number
+            """, DSL.val(eventId), DSL.val(holdId))
+        .fetch(r -> new SeatKey(r.get(0, String.class), r.get(1, String.class), r.get(2, Integer.class)).value());
   }
 
   /** Các khóa không tồn tại cho sự kiện này (dùng sau khi hold thiếu dòng, để phân biệt "không có" và "đã bị giữ"). */

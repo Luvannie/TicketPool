@@ -33,4 +33,20 @@ class ArchitectureTest {
   static final ArchRule webUsesAppNotPersistence = noClasses()
       .that().resideInAPackage("..inventory.web..")
       .should().dependOnClassesThat().resideInAPackage("..inventory.persistence..");
+
+  @ArchTest
+  static final ArchRule onlyMessagingAndConfigTouchKafkaAndTheMessagingLibrary = noClasses()
+      .that().resideOutsideOfPackages("..inventory.messaging..", "..inventory.config..")
+      .should().dependOnClassesThat().resideInAnyPackage("org.springframework.kafka..", "org.apache.kafka..", "dev.ticketpool.messaging..");
+
+  @ArchTest
+  static final ArchRule appDoesNotKnowAboutMessaging = noClasses()
+      .that().resideInAPackage("..inventory.app..")
+      .should().dependOnClassesThat().resideInAPackage("..inventory.messaging..");
+
+  @ArchTest
+  static final ArchRule messagingUsesAppOnly = noClasses()
+      .that().resideInAPackage("..inventory.messaging..")
+      .should().dependOnClassesThat().resideInAnyPackage(
+          "..inventory.persistence..", "..inventory.web..", "..inventory.client..", "..inventory.jooq..");
 }

@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/pom.xml": {
-    "mtime": 1797782401.73904,
-    "seen": 1797782529.437084,
-    "ast_hash": "68160f1b9586f566ba7a697f2669a6ed",
+    "mtime": 1797783651.6832664,
+    "seen": 1797784209.895262,
+    "ast_hash": "b7fa93e42f0b1c558209e294d7efb96c",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/SeatInventoryApplication.java": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/resources/application.yaml": {
-    "mtime": 1797778249.4442298,
-    "seen": 1797782529.4371424,
-    "ast_hash": "884549c2241af8f49cf6d08d9be43bad",
+    "mtime": 1797784064.0800738,
+    "seen": 1797784209.8983817,
+    "ast_hash": "c29f78c1d16388c7e49a8df479b40dc2",
     "semantic_hash": ""
   },
   "docs/adr/0004-seat-inventory-design.md": {
@@ -648,9 +648,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/HoldService.java": {
-    "mtime": 1797782430.259251,
-    "seen": 1797782529.437108,
-    "ast_hash": "a351059da66f7ed4e511e3310df8179e",
+    "mtime": 1797783908.28261,
+    "seen": 1797784209.8964648,
+    "ast_hash": "267b2263b3962c2229c5aa2709e1e41e",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/HoldStatus.java": {
@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/persistence/SeatRepository.java": {
-    "mtime": 1797778249.4432197,
-    "seen": 1797782529.4371376,
-    "ast_hash": "7ccbe978b9d88ff07ca3a2f18f460f9d",
+    "mtime": 1797783654.7762444,
+    "seen": 1797784209.8981717,
+    "ast_hash": "86d9a9bb036a921fc93a19ad2edca234",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/FakeCatalogConfig.java": {
@@ -720,15 +720,15 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/InventoryIntegrationTest.java": {
-    "mtime": 1797778249.4472315,
-    "seen": 1797782529.4371533,
-    "ast_hash": "7ca547a8a85df2306c0318a6df37bf68",
+    "mtime": 1797783656.0212693,
+    "seen": 1797784209.8987982,
+    "ast_hash": "f98d63c2a0ee374f9dfb70a241a66eed",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/TestcontainersConfig.java": {
-    "mtime": 1797778249.448232,
-    "seen": 1797782529.4371624,
-    "ast_hash": "357e88c14e58e59ebfcb296f5c2497e4",
+    "mtime": 1797783655.386582,
+    "seen": 1797784209.8992236,
+    "ast_hash": "f9d543917a70d80555cfc12eb9ffe539",
     "semantic_hash": ""
   },
   "docs/adr/0005-phase3-deviations.md": {
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1797783492.0267427,
-    "seen": 1797783513.8144147,
+    "mtime": 1797784165.5493634,
+    "seen": 1797784209.8903685,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -858,9 +858,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/ArchitectureTest.java": {
-    "mtime": 1797778249.4452302,
-    "seen": 1797782529.437144,
-    "ast_hash": "e5406921cb00c5b2018e3b19eb61f0a9",
+    "mtime": 1797783566.6195157,
+    "seen": 1797784209.8983836,
+    "ast_hash": "5e5fea3ad90288e611283182d2a806fa",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/InventoryApiTest.java": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0007-phase4a-deviations.md": {
-    "mtime": 1797783425.716303,
-    "seen": 1797783513.8297915,
-    "ast_hash": "597372e6a349cd32eca75428c78e47d0",
+    "mtime": 1797784206.586532,
+    "seen": 1797784209.9041624,
+    "ast_hash": "be1c829edbb041b384e962116d55b90b",
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
@@ -1101,6 +1101,54 @@
     "mtime": 1797783272.0354936,
     "seen": 1797783513.8141973,
     "ast_hash": "b5a10116a5fc608daad8ef120d607d48",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/SeatEventPublisher.java": {
+    "mtime": 1797783652.5501397,
+    "seen": 1797784209.897216,
+    "ast_hash": "687a853e16f23cfd759172bd530b23c3",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/config/MessagingWiring.java": {
+    "mtime": 1797783653.7224638,
+    "seen": 1797784209.8979564,
+    "ast_hash": "78c4f87d1bfe7985a8473fcf234af168",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/OutboxSeatEventPublisher.java": {
+    "mtime": 1797783653.138649,
+    "seen": 1797784209.8980632,
+    "ast_hash": "85a12010d161338ba974be29b47cfc92",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/SeatMessages.java": {
+    "mtime": 1797783652.8418555,
+    "seen": 1797784209.8980646,
+    "ast_hash": "7f16c66a1d170e87b782ddee1a371391",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/SeatTopicsConfig.java": {
+    "mtime": 1797783653.433599,
+    "seen": 1797784209.8980656,
+    "ast_hash": "f44a86987163985281129424c760b3b2",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/KafkaTestSupport.java": {
+    "mtime": 1797783655.081604,
+    "seen": 1797784209.8989112,
+    "ast_hash": "6362908b252c6515564eedf7939a5c41",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/MessagingSchemaDriftTest.java": {
+    "mtime": 1797783566.926714,
+    "seen": 1797784209.898913,
+    "ast_hash": "301390fbf1ccd00df97bd20019f0a29e",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatFactsTest.java": {
+    "mtime": 1797783617.2894258,
+    "seen": 1797784209.8991196,
+    "ast_hash": "175ea229181422adfef9b73f4f1875d8",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

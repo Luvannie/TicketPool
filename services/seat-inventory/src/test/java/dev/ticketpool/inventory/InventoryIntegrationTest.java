@@ -7,7 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-@SpringBootTest(properties = "spring.datasource.hikari.maximum-pool-size=40")
+@SpringBootTest(properties = {"spring.datasource.hikari.maximum-pool-size=40", "inventory.sweeper.enabled=false"})
 @Import({TestcontainersConfig.class, FakeCatalogConfig.class})
 abstract class InventoryIntegrationTest {
 
@@ -15,7 +15,7 @@ abstract class InventoryIntegrationTest {
 
   @BeforeEach
   void cleanDatabase() {
-    jdbc.execute("truncate table seat, hold");
+    jdbc.execute("truncate table seat, hold, outbox, processed_messages");
   }
 
   /** Khu A: hàng 1, 2 mỗi hàng 10 ghế; khu B: hàng 1 có 8 ghế. Tổng 28 ghế, tất cả AVAILABLE. */

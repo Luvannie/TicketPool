@@ -65,3 +65,26 @@ Lệch so với kế hoạch: không có.
 - Chết giữa commit và publish: `rowsCommittedBeforeACrashAreSentAfterTheRelayRestarts` mô phỏng bằng cách ghi 10 hàng rồi chỉ khởi động `OutboxRelayLoop` sau đó (không kill tiến trình thật); đủ 10 bản ghi theo thứ tự 1..10 trên topic.
 - Mất ack: `aLostAckCausesAResendWithTheSameMessageId` (broker đã lưu, publisher ném lỗi): log `Outbox publish failed at id 18 (ack lost after the broker stored the record); stopping this batch`; topic có 4 bản ghi, 3 messageId khác nhau, nghĩa là giao ít nhất một lần, trùng cùng messageId (consumer dùng inbox để khử trùng).
 - `MessagingConfiguration` chưa có test nạp riêng; lần chạy đầu ở Task 5.
+
+## Task 5 – seat-inventory nối vào thư viện, facts
+
+Đo thật (JDK 25.0.5, Postgres 17 và Kafka 3.9.1 thật):
+
+- TDD: viết ba luật ArchUnit và `MessagingSchemaDriftTest` trước. Đỏ: `messagingUsesAppOnly ... failed to check any classes` (đúng điều kế hoạch báo) và `MessagingSchemaDriftTest` NullPointerException (`schema.sql` chưa trên classpath). Viết thêm `SeatFactsTest` (7 test, ngoài kế hoạch) trước khi sửa `HoldService`: đỏ 5/7 (`holdWritesASeatsHeldFactCarryingTheSnapshotVersion`, `confirmWrites...`, `releaseLists...`, `idempotentRepeats...`, `aFailedHoldInsideASavepoint...`); hai test "không có fact" xanh tầm thường trước khi cài đặt, nên có răng chỉ qua đột biến bên dưới.
+- Sau khi cài đặt: seat-inventory `Tests run: 71, Failures: 0, Errors: 0` (60 cũ + 3 luật ArchUnit + 1 drift + 7 SeatFactsTest; ArchitectureTest 7). Cả repo: messaging 22, gateway 4, event-catalog 36, seat-inventory 71, BUILD SUCCESS. 60 test cũ (HoldServiceTest 22, HoldConcurrencyTest 5, SavepointSpikeTest 4...) vẫn xanh.
+- `HoldConcurrencyTest` chạy riêng 3 lần: 5/5 xanh mỗi lần (14.95 s, 14.87 s, 15.15 s).
+- `MessagingConfiguration` nạp lần đầu: context lên được, không cần sửa. Relay chạy thật trong các context test (log `Outbox publish failed ... Interrupted while publishing` một lần khi đóng context đang gửi dở, lành tính). Không có `Could not configure topics` khi broker sống (đã đếm = 0).
+- Răng (mỗi đột biến chạy thật, hoàn tác, so sánh nội dung file trước/sau giống hệt):
+  - field `Inbox` trong `HoldService`: `onlyMessagingAndConfigTouchKafkaAndTheMessagingLibrary` đỏ (1 vi phạm).
+  - field `SeatMessages` trong `HoldService`: `appDoesNotKnowAboutMessaging` đỏ.
+  - `created_at` đổi thành `created` trong V2: `MessagingSchemaDriftTest` đỏ.
+  - `PROPAGATION_REQUIRES_NEW`: `aRolledBackOuterTransactionLeavesNoSeatChangeAndNoFact` đỏ (ghế vẫn HELD, hold đã commit ngoài transaction ngoài).
+  - `PROPAGATION_REQUIRED`: `SeatFactsTest` có 1 lỗi `UnexpectedRollbackException ... rollback-only` (test savepoint).
+  - `seatsReleased` truyền `hold.seatKeys()` thay vì `freed`: `releaseListsOnlySeatsThatWereReallyFreed...` đỏ.
+  - version cố định 0: `holdWritesASeatsHeldFactCarryingTheSnapshotVersion` đỏ.
+  - Giới hạn: không có đột biến nào làm `aFailedHoldWithoutAnOuterTransactionWritesNoFact` đỏ riêng (fact và hold cùng nằm trong savepoint, bỏ savepoint thì test khác đỏ trước).
+- Khởi động khi Kafka không tới được (UNVERIFIED trong kế hoạch, nay đã đo bằng test thử bỏ đi, `bootstrap-servers=127.0.0.1:1`): context VẪN LÊN (không crash), nhưng `KafkaAdmin` chặn 30 s mặc định rồi log `ERROR Could not configure topics`; tổng khởi động 46.7 s. Topic KHÔNG được tạo và `KafkaAdmin` không thử lại khi broker lên sau, trong khi broker tắt auto-create: service chạy mà thiếu topic. Chưa đặt `spring.kafka.admin.fail-fast` (quyết định cho Task 8: fail-fast để Compose khởi động lại).
+
+Lệch so với kế hoạch:
+1. Thêm `spring.kafka.admin.operation-timeout: 5s` vào `application.yaml` (phương án dự phòng của kế hoạch): khởi động khi Kafka chết giảm 46.7 s xuống 21.8 s (đo lại). Còn khoảng 10 s sau lỗi KafkaAdmin chưa truy nguyên.
+2. Thêm `SeatFactsTest` (7 test): kế hoạch hoãn test fact sang Task 6, nhưng yêu cầu chứng minh sớm rằng hold bị rollback không ghi fact và fact mang version.

@@ -21,8 +21,10 @@ public class HoldService {
   private final HoldRepository holds;
   private final TransactionTemplate tx;
   private final InventoryProperties properties;
+  private final SeatEventPublisher events;
 
-  public HoldService(SeatRepository seats, HoldRepository holds, PlatformTransactionManager transactionManager, InventoryProperties properties) {
+  public HoldService(SeatRepository seats, HoldRepository holds, PlatformTransactionManager transactionManager,
+      InventoryProperties properties, SeatEventPublisher events) {
     this.seats = seats;
     this.holds = holds;
     this.tx = new TransactionTemplate(transactionManager);
@@ -30,6 +32,7 @@ public class HoldService {
     // gọi không có transaction ngoài (REST, test) thì hành xử như REQUIRED.
     this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     this.properties = properties;
+    this.events = events;
   }
 
   public Hold hold(UUID holdId, UUID eventId, String owner, List<String> seatKeys) {
@@ -63,6 +66,7 @@ public class HoldService {
       }
       throw new SeatAlreadyHeldException(seats.unavailable(eventId, keys, holdId));
     }
+    events.seatsHeld(eventId, sorted, seats.version(eventId));
     return holds.find(holdId).orElseThrow();
   }
 
@@ -81,6 +85,7 @@ public class HoldService {
           throw new HoldExpiredException();
         }
         holds.setStatus(holdId, HoldStatus.CONFIRMED);
+        events.seatsSold(hold.eventId(), hold.seatKeys(), seats.version(hold.eventId()));
         return holds.find(holdId).orElseThrow();
       });
     } catch (DeadlockLoserDataAccessException | CannotAcquireLockException e) {
@@ -97,8 +102,11 @@ public class HoldService {
       if (hold.status() == HoldStatus.CONFIRMED) {
         throw new HoldAlreadyConfirmedException();
       }
-      seats.release(hold.eventId(), holdId);
+      List<String> freed = seats.release(hold.eventId(), holdId);
       holds.setStatus(holdId, HoldStatus.RELEASED);
+      if (!freed.isEmpty()) {
+        events.seatsReleased(hold.eventId(), freed, seats.version(hold.eventId()), SeatEventPublisher.ReleaseReason.RELEASED);
+      }
     });
   }
 
