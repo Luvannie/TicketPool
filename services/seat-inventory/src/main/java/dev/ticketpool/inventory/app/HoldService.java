@@ -10,6 +10,8 @@ import java.util.UUID;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -20,10 +22,13 @@ public class HoldService {
   private final TransactionTemplate tx;
   private final InventoryProperties properties;
 
-  public HoldService(SeatRepository seats, HoldRepository holds, TransactionTemplate tx, InventoryProperties properties) {
+  public HoldService(SeatRepository seats, HoldRepository holds, PlatformTransactionManager transactionManager, InventoryProperties properties) {
     this.seats = seats;
     this.holds = holds;
-    this.tx = tx;
+    this.tx = new TransactionTemplate(transactionManager);
+    // NESTED: gọi từ handler của consumer thì chạy trong savepoint, lỗi nghiệp vụ không làm transaction ngoài rollback-only;
+    // gọi không có transaction ngoài (REST, test) thì hành xử như REQUIRED.
+    this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     this.properties = properties;
   }
 
