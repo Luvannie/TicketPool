@@ -16,10 +16,14 @@ class FakeCatalogConfig {
   static class FakeCatalogClient implements CatalogClient {
     final Map<UUID, CatalogLayout> layouts = new ConcurrentHashMap<>();
     volatile String lastToken;
+    volatile RuntimeException failure;
 
     @Override
     public CatalogLayout layout(UUID eventId, String bearerToken) {
       lastToken = bearerToken;
+      if (failure != null) {
+        throw failure;
+      }
       CatalogLayout layout = layouts.get(eventId);
       if (layout == null) {
         throw new CatalogEventNotFoundException();

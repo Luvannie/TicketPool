@@ -43,3 +43,13 @@ No code deviation: every snippet in the plan (OpenSaleService, RestCatalogClient
 - Pact file: `pacts/seat-inventory-event-catalog.json` is written to the repo root through `pact.rootDir=../../pacts` (surefire property, no ADR-worthy change). Re-running the consumer test twice leaves its md5 unchanged (e8b1947a4ca46d78ef04a34c5e8129cd).
 - Provider verification: `PactVerificationTest` (@PactFolder) picked the new pact up with no new provider states; 6 interactions pass (4 existing + 2 new).
 - Teeth evidence: temporarily renaming `RowLayout.seatCount` in event-catalog made both layout interactions fail (seat-inventory: "Actual map is missing the following keys: seatCount"; ticketpool-web: matching body FAILED). Reverted.
+
+## Task 7: web layer, security, ArchUnit
+
+No code deviation: SecurityConfig, InventoryController, ProblemAdvice and the three test classes are the plan's code unchanged. Reconciliation with Task 6: `FakeCatalogClient` already had `layouts` and `lastToken`, and `CatalogUnavailableException` / `CatalogEventNotFoundException` (code EVENT_NOT_FOUND) exist in `app`; only the `failure` field was added, as the plan says. Red run first: 12 of 15 new tests failed (404 instead of 200/403/400, 403 instead of 401); the ArchUnit web rule failed on an empty `should` until `web` existed.
+
+### Teeth evidence
+
+- `web/InventoryController` given a `SeatRepository` field (an import alone is not in bytecode, so a field is needed): `ArchitectureTest.webUsesAppNotPersistence` FAILED ("was violated (1 times)"). Reverted.
+- `SecurityConfig` using a default `JwtAuthenticationConverter` instead of `realmRoleConverter()`: `JwtRoleWiringTest.keycloakOrganizerTokenCanOpenSales` FAILED (expected 200, was 403). Reverted.
+- The wiring tests assert HTTP status only, so Spring Security 7's extra FACTOR_BEARER authority does not affect them.

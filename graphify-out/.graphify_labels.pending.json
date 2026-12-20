@@ -15,7 +15,7 @@
   "13": "TicketPool – Thiết kế hệ thống đặt vé sự kiện (microservice)",
   "14": "Event",
   "15": "File structure",
-  "16": "PactVerificationTest.java",
+  "16": "SecurityTest.java",
   "17": "ProblemAdvice.java",
   "18": "EventController.java",
   "19": "compilerOptions",
@@ -65,5 +65,8 @@
   "63": "SeatMap.test.tsx",
   "64": "scripts",
   "65": "ErrorBoundary",
-  "66": "dependencies"
+  "66": "dependencies",
+  "67": "list",
+  "68": ".saveVenueWithLayout",
+  "69": ".create"
 }
