@@ -8,7 +8,8 @@ COPY services/seat-inventory services/seat-inventory
 RUN mvn -q -B -pl services/seat-inventory -am package -DskipTests
 
 FROM eclipse-temurin:25-jre
-RUN useradd --system --uid 10001 app
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
+ && useradd --system --uid 10001 app
 USER app
 WORKDIR /app
 COPY --from=build /src/services/seat-inventory/target/seat-inventory-*.jar app.jar

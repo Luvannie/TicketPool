@@ -8,7 +8,8 @@ COPY services/event-catalog services/event-catalog
 RUN mvn -q -B -pl services/event-catalog -am package -DskipTests
 
 FROM eclipse-temurin:25-jre
-RUN useradd --system --uid 10001 app
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
+ && useradd --system --uid 10001 app
 USER app
 WORKDIR /app
 COPY --from=build /src/services/event-catalog/target/event-catalog-*.jar app.jar
