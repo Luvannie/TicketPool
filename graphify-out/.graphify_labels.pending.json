@@ -1,5 +1,5 @@
 {
-  "0": "EventListPage.tsx",
+  "0": "App.tsx",
   "1": "org.junit.jupiter.api.Test",
   "2": "event-catalog",
   "3": "package.json",
@@ -15,7 +15,7 @@
   "13": "TicketPool – Thiết kế hệ thống đặt vé sự kiện (microservice)",
   "14": "Event",
   "15": "File structure",
-  "16": "EventService",
+  "16": "PactVerificationTest.java",
   "17": "ProblemAdvice.java",
   "18": "EventController.java",
   "19": "compilerOptions",
@@ -54,8 +54,16 @@
   "52": "kafka",
   "53": "HoldConcurrencyTest.java",
   "54": "HoldService",
-  "55": "list",
-  "56": "EventService.java",
-  "57": ".snapshot",
-  "58": "SeatSnapshotServiceTest.java"
+  "55": "CatalogLayout",
+  "56": "EventService",
+  "57": "CatalogClientPactTest.java",
+  "58": "SeatSnapshotServiceTest.java",
+  "59": "events.pact.test.ts",
+  "60": "sessionExpiry.test.tsx",
+  "61": "EventListPage.tsx",
+  "62": "OpenSaleServiceTest.java",
+  "63": "SeatMap.test.tsx",
+  "64": "scripts",
+  "65": "ErrorBoundary",
+  "66": "dependencies"
 }

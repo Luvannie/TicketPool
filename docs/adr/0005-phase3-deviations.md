@@ -34,3 +34,12 @@ No deviation: HoldConcurrencyTest is the plan's code unchanged (5 tests, all gre
 
 - Naive read-then-write `SeatRepository.hold` (the plan's snippet, temporary): 4 of 5 tests fail. `exactlyOneOfManyConcurrentRequestsWinsTheSameSeat`: expected 1 winner, was 32. `loserOfAnOverlapDoesNotKeepItsNonOverlappingSeats`: expected size 1, was 2. `overlappingGroupsRequestedInOppositeOrderNeverDeadlock`: expected size 5, was 4. `randomMix...`: ExecutionException (HoldExpiredException from confirm, because a seat was taken twice). Reverted; green again.
 - `ORDER BY` removed from the hold CTE (temporary): the two overlapping-group tests still pass in 3 of 3 runs. This was NOT reproduced as a failure, so the test does not demonstrate teeth for lock ordering. Probable causes: `HoldService.hold` maps `DeadlockLoserDataAccessException` to `SeatAlreadyHeldException` (a deadlock victim looks like a clean loser, so `assertNoUnexpectedErrors` cannot see it), and `SELECT ... FOR UPDATE` on a primary-key range tends to lock in index order even without an explicit `ORDER BY`. The `ORDER BY` stays as defence in depth; its necessity is unproven by tests.
+
+## Task 6: open sale, CatalogClient, Pact
+
+No code deviation: every snippet in the plan (OpenSaleService, RestCatalogClient with the Boot 4 RestClient builder and JdkClientHttpRequestFactory, ClientConfigAccess, Pact JVM 4.7.7 consumer DSL with PactSpecVersion.V4) compiled and passed unchanged. The only addition is the plan-mandated test `rejectsLayoutWithSeparatorBeforeCreatingAnySeat`.
+
+- Risk "jOOQ batch insert idempotency": `SeatRepository.insertAll` (Task 2) runs one `INSERT ... ON CONFLICT DO NOTHING` per seat inside the open-sale transaction instead of a jOOQ batch, so the returned count is exact (0 on re-open) and re-opening or racing opens converge. Covered by `openingTwiceIsIdempotent`. Not changed.
+- Pact file: `pacts/seat-inventory-event-catalog.json` is written to the repo root through `pact.rootDir=../../pacts` (surefire property, no ADR-worthy change). Re-running the consumer test twice leaves its md5 unchanged (e8b1947a4ca46d78ef04a34c5e8129cd).
+- Provider verification: `PactVerificationTest` (@PactFolder) picked the new pact up with no new provider states; 6 interactions pass (4 existing + 2 new).
+- Teeth evidence: temporarily renaming `RowLayout.seatCount` in event-catalog made both layout interactions fail (seat-inventory: "Actual map is missing the following keys: seatCount"; ticketpool-web: matching body FAILED). Reverted.

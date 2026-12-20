@@ -1,0 +1,200 @@
+{
+  "consumer": {
+    "name": "seat-inventory"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "dev.ticketpool.inventory.client.CatalogClientPactTest.mapsAMissingEventToNotFound(MockServer)",
+        "text": [
+
+        ]
+      },
+      "description": "seat-inventory asks for the layout of an event that does not exist",
+      "key": "e88a7ec9",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "event 00000000-0000-4000-8000-000000000000 does not exist"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": [
+            "Bearer token"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/events/00000000-0000-4000-8000-000000000000/layout"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "code": "EVENT_NOT_FOUND"
+          },
+          "contentType": "application/problem+json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/problem+json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.code": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 404
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.inventory.client.CatalogClientPactTest.readsTheLayoutOfAPublishedEvent(MockServer)",
+        "text": [
+
+        ]
+      },
+      "description": "seat-inventory asks for the layout of a published event",
+      "key": "a3c8bc7c",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "event e0000000-0000-4000-8000-000000000001 exists"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": [
+            "Bearer token"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/events/e0000000-0000-4000-8000-000000000001/layout"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "sections": [
+              {
+                "code": "A",
+                "name": "Khu A",
+                "rows": [
+                  {
+                    "label": "1",
+                    "seatCount": 12
+                  }
+                ]
+              }
+            ]
+          },
+          "contentType": "application/json; charset=UTF-8",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=UTF-8"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.eventId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.sections": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.sections[*].code": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.sections[*].name": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.sections[*].rows": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.sections[*].rows[*].label": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.sections[*].rows[*].seatCount": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "event-catalog"
+  }
+}
