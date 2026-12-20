@@ -36,7 +36,7 @@ export function EventDetailPage() {
   useSessionGuard(state);
 
   const loadSeats = useCallback((signal: AbortSignal) => inventoryApi.snapshot(token, id, signal), [token, id]);
-  const seats = usePolling(loadSeats, POLL_INTERVAL_MS);
+  const seats = usePolling(loadSeats, POLL_INTERVAL_MS, id);
   const seatsState: AsyncState<unknown> =
     seats.error === undefined ? { status: 'loading' } : { status: 'error', error: seats.error };
   useSessionGuard(seatsState);

@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.tsx": {
-    "mtime": 1797733029.5355577,
-    "seen": 1797733115.918719,
-    "ast_hash": "ff2de6560752557b3d9a9d3368703a7e",
+    "mtime": 1797734182.8227532,
+    "seen": 1797734206.0763237,
+    "ast_hash": "27e451064297e660de2d4221660c6286",
     "semantic_hash": ""
   },
   "web/src/pages/EventListPage.tsx": {
@@ -738,9 +738,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0005-phase3-deviations.md": {
-    "mtime": 1797734122.1394403,
-    "seen": 1797734125.1337645,
-    "ast_hash": "85d7d20e3c1d142ab1d628583be72264",
+    "mtime": 1797734203.305053,
+    "seen": 1797734206.0776768,
+    "ast_hash": "220988c56c7b4f8090d29d657aed52dc",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/EventNotOpenException.java": {
@@ -918,21 +918,21 @@
     "semantic_hash": ""
   },
   "web/src/hooks/usePolling.test.tsx": {
-    "mtime": 1797732965.5924497,
-    "seen": 1797733115.9185092,
-    "ast_hash": "6c25a293b9b658b1708f90703816645f",
+    "mtime": 1797734172.189288,
+    "seen": 1797734206.0760052,
+    "ast_hash": "7a4dc13616bee2332ec72559900b7bc2",
     "semantic_hash": ""
   },
   "web/src/hooks/usePolling.ts": {
-    "mtime": 1797733026.1365573,
-    "seen": 1797733115.9185116,
-    "ast_hash": "6cb5eb73e66dbc82f89854254ff88e25",
+    "mtime": 1797734182.5433507,
+    "seen": 1797734206.076008,
+    "ast_hash": "52bbc8e5692336fc9f270741968250c3",
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.test.tsx": {
-    "mtime": 1797732966.1863444,
-    "seen": 1797733115.9187164,
-    "ast_hash": "dba1fc18aee876984b13a00950476d23",
+    "mtime": 1797734172.9417546,
+    "seen": 1797734206.076322,
+    "ast_hash": "1f7aa1eb461941f796f4f0d04dc1408f",
     "semantic_hash": ""
   },
   "docs/evidence/phase3-seat-status.png": {

@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const removeUser = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -136,6 +136,38 @@ describe('EventDetailPage seat status', () => {
     renderPage();
 
     expect(await screen.findByText('Không cập nhật được trạng thái ghế.')).toBeInTheDocument();
+    expect(status('A:1:1')).toBe('unknown');
+  });
+
+  it('never draws the previous event seats over the next event layout', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const id = /events\/(e\d)/.exec(url)?.[1] ?? 'e1';
+        if (url.endsWith('/layout')) return Promise.resolve(json({ ...layout, eventId: id }));
+        if (url.endsWith('/seats')) return id === 'e1' ? Promise.resolve(json(snapshot('SSS'))) : new Promise<Response>(() => {});
+        return Promise.resolve(json({ ...event, id, title: 'Sự kiện ' + id }));
+      }),
+    );
+    function Go() {
+      const navigate = useNavigate();
+      return <button onClick={() => void navigate('/events/e2')}>go</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/events/e1']}>
+        <AuthProvider>
+          <Go />
+          <Routes>
+            <Route path="/events/:id" element={<EventDetailPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(status('A:1:1')).toBe('sold'));
+
+    await act(async () => { screen.getByText('go').click(); });
+
+    expect(await screen.findByText('Sự kiện e2')).toBeInTheDocument();
     expect(status('A:1:1')).toBe('unknown');
   });
 });
