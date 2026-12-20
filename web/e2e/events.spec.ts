@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 
 async function loginAs(page: Page, username: string, password: string) {
@@ -41,4 +42,24 @@ test('signing out returns to the anonymous state', async ({ page }) => {
   await loginAs(page, 'alice', 'alice-dev');
   await page.getByRole('button', { name: /Đăng xuất/ }).click();
   await expect(page.getByRole('button', { name: 'Đăng nhập' })).toBeVisible();
+});
+
+test('seat map shows held, sold and available seats, treating an expired hold as available', async ({ page }) => {
+  execFileSync('bash', ['../scripts/demo-inventory.sh'], { stdio: 'inherit' });
+  await loginAs(page, 'alice', 'alice-dev');
+
+  await page.getByRole('link', { name: /Hòa nhạc Mùa Xuân/ }).click();
+  await expect(page.getByText('205 ghế trống')).toBeVisible();
+  await expect(page.locator('[data-status="held"]')).toHaveCount(2);
+  await expect(page.locator('[data-status="sold"]')).toHaveCount(1);
+  await expect(page.locator('[data-seat="A:1:3"]')).toHaveAttribute('data-status', 'sold');
+  await expect(page.locator('[data-seat="A:1:4"]')).toHaveAttribute('data-status', 'available');
+});
+
+test('an event that is not open for sale says so and shows a neutral map', async ({ page }) => {
+  await loginAs(page, 'alice', 'alice-dev');
+
+  await page.getByRole('link', { name: /Kịch Romeo và Juliet/ }).click();
+  await expect(page.getByText('Chưa mở bán.')).toBeVisible();
+  await expect(page.locator('[data-status="unknown"]')).toHaveCount(208);
 });

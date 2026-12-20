@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "web/e2e/events.spec.ts": {
-    "mtime": 1797610990.262999,
-    "seen": 1797731660.8385348,
-    "ast_hash": "139d9e1052ebeb4eee13ffaca8183711",
+    "mtime": 1797733160.826679,
+    "seen": 1797733222.2989697,
+    "ast_hash": "0a05f8a8b5b2ada183a59ff23b66e195",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -939,6 +939,18 @@
     "mtime": 1797733089.1530304,
     "seen": 1797733115.9210777,
     "ast_hash": "89da9713b669c6da2d4ac9024233b78c",
+    "semantic_hash": ""
+  },
+  ".github/workflows/seat-inventory.yml": {
+    "mtime": 1797733219.7892342,
+    "seen": 1797733222.2882357,
+    "ast_hash": "efb0ffa7d71d0a3ebbe377b79420ff4e",
+    "semantic_hash": ""
+  },
+  "scripts/demo-inventory.sh": {
+    "mtime": 1797733159.7250926,
+    "seen": 1797733222.288941,
+    "ast_hash": "22115163285719bb961c7ad1b33800b0",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
