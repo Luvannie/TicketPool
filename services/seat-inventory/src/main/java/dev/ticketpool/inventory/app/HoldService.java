@@ -57,6 +57,42 @@ public class HoldService {
     return holds.find(holdId).orElseThrow();
   }
 
+  public Hold confirm(UUID holdId) {
+    try {
+      return tx.execute(status -> {
+        Hold hold = holds.findForUpdate(holdId).orElseThrow(HoldNotFoundException::new);
+        if (hold.status() == HoldStatus.CONFIRMED) {
+          return hold;
+        }
+        if (hold.status() == HoldStatus.RELEASED) {
+          throw new HoldExpiredException();
+        }
+        int sold = seats.confirm(hold.eventId(), holdId);
+        if (sold != hold.seatKeys().size()) {
+          throw new HoldExpiredException();
+        }
+        holds.setStatus(holdId, HoldStatus.CONFIRMED);
+        return holds.find(holdId).orElseThrow();
+      });
+    } catch (DeadlockLoserDataAccessException | CannotAcquireLockException e) {
+      throw new HoldExpiredException();
+    }
+  }
+
+  public void release(UUID holdId) {
+    tx.executeWithoutResult(status -> {
+      Hold hold = holds.findForUpdate(holdId).orElse(null);
+      if (hold == null || hold.status() == HoldStatus.RELEASED) {
+        return;
+      }
+      if (hold.status() == HoldStatus.CONFIRMED) {
+        throw new HoldAlreadyConfirmedException();
+      }
+      seats.release(hold.eventId(), holdId);
+      holds.setStatus(holdId, HoldStatus.RELEASED);
+    });
+  }
+
   private List<SeatKey> validate(List<String> seatKeys) {
     if (seatKeys == null || seatKeys.isEmpty()) {
       throw new InvalidSeatRequestException("At least one seat is required");

@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.ticketpool.inventory.app.Hold;
+import dev.ticketpool.inventory.app.HoldAlreadyConfirmedException;
+import dev.ticketpool.inventory.app.HoldExpiredException;
+import dev.ticketpool.inventory.app.HoldNotFoundException;
 import dev.ticketpool.inventory.app.HoldIdReusedException;
 import dev.ticketpool.inventory.app.HoldService;
 import dev.ticketpool.inventory.app.HoldStatus;
@@ -121,5 +124,126 @@ class HoldServiceTest extends InventoryIntegrationTest {
         .isInstanceOf(HoldIdReusedException.class)
         .extracting("code").isEqualTo("HOLD_ID_REUSED");
     assertThat(seatStatus(event, "A:1:2")).isEqualTo("AVAILABLE");
+  }
+
+  @Test
+  void confirmTurnsHeldSeatsIntoSold() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1", "A:1:2"));
+
+    Hold confirmed = service.confirm(holdId);
+
+    assertThat(confirmed.status()).isEqualTo(HoldStatus.CONFIRMED);
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("SOLD");
+    assertThat(seatStatus(event, "A:1:2")).isEqualTo("SOLD");
+  }
+
+  @Test
+  void confirmIsIdempotent() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1"));
+    Hold first = service.confirm(holdId);
+
+    Hold replay = service.confirm(holdId);
+
+    assertThat(replay).isEqualTo(first);
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("SOLD");
+  }
+
+  @Test
+  void confirmAfterExpiryIsRejectedAndNothingIsSold() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1", "A:1:2"));
+    expireHold(holdId);
+
+    assertThatThrownBy(() -> service.confirm(holdId))
+        .isInstanceOf(HoldExpiredException.class)
+        .extracting("code").isEqualTo("HOLD_EXPIRED");
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("HELD");
+  }
+
+  @Test
+  void confirmAfterSomeoneElseReHeldTheSeatIsRejectedAndTheirHoldSurvives() {
+    UUID event = openEvent();
+    UUID aliceHold = UUID.randomUUID();
+    UUID bobHold = UUID.randomUUID();
+    service.hold(aliceHold, event, "alice", List.of("A:1:1", "A:1:2"));
+    expireHold(aliceHold);
+    service.hold(bobHold, event, "bob", List.of("A:1:2"));
+
+    assertThatThrownBy(() -> service.confirm(aliceHold)).isInstanceOf(HoldExpiredException.class);
+
+    assertThat(seatHoldId(event, "A:1:2")).isEqualTo(bobHold);
+    assertThat(seatStatus(event, "A:1:2")).isEqualTo("HELD");
+    assertThat(seatStatus(event, "A:1:1")).as("không bán ghế nào của hold đã hết hạn").isNotEqualTo("SOLD");
+  }
+
+  @Test
+  void confirmUnknownHoldIsNotFound() {
+    assertThatThrownBy(() -> service.confirm(UUID.randomUUID()))
+        .isInstanceOf(HoldNotFoundException.class)
+        .extracting("code").isEqualTo("HOLD_NOT_FOUND");
+  }
+
+  @Test
+  void releaseFreesTheSeatsAndIsIdempotent() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1", "A:1:2"));
+
+    service.release(holdId);
+    service.release(holdId);
+
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("AVAILABLE");
+    assertThat(seatStatus(event, "A:1:2")).isEqualTo("AVAILABLE");
+    UUID other = UUID.randomUUID();
+    service.hold(other, event, "bob", List.of("A:1:1"));
+    assertThat(seatHoldId(event, "A:1:1")).isEqualTo(other);
+  }
+
+  @Test
+  void releaseOfUnknownHoldIsANoOp() {
+    service.release(UUID.randomUUID());
+  }
+
+  @Test
+  void releaseDoesNotTouchSeatsThatAnotherHoldNowOwns() {
+    UUID event = openEvent();
+    UUID aliceHold = UUID.randomUUID();
+    UUID bobHold = UUID.randomUUID();
+    service.hold(aliceHold, event, "alice", List.of("A:1:1"));
+    expireHold(aliceHold);
+    service.hold(bobHold, event, "bob", List.of("A:1:1"));
+
+    service.release(aliceHold);
+
+    assertThat(seatHoldId(event, "A:1:1")).isEqualTo(bobHold);
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("HELD");
+  }
+
+  @Test
+  void releaseOfConfirmedHoldIsRejected() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1"));
+    service.confirm(holdId);
+
+    assertThatThrownBy(() -> service.release(holdId))
+        .isInstanceOf(HoldAlreadyConfirmedException.class)
+        .extracting("code").isEqualTo("HOLD_ALREADY_CONFIRMED");
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("SOLD");
+  }
+
+  @Test
+  void confirmAfterReleaseIsRejected() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1"));
+    service.release(holdId);
+
+    assertThatThrownBy(() -> service.confirm(holdId)).isInstanceOf(HoldExpiredException.class);
   }
 }

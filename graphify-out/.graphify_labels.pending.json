@@ -19,7 +19,7 @@
   "17": "ProblemAdvice.java",
   "18": "EventController.java",
   "19": "compilerOptions",
-  "20": "instant",
+  "20": "uuid",
   "21": "ADR 0003: Phase 2 deviations from the plan",
   "22": "compilerOptions",
   "23": "File structure",
@@ -41,7 +41,7 @@
   "39": "dev.ticketpool:gateway",
   "40": "dev.ticketpool:ticketpool-parent",
   "41": "File structure",
-  "42": "Section",
+  "42": ".hold",
   "43": "services",
   "44": "ADR 0004 – Thiết kế seat-inventory (giai đoạn 3)",
   "45": "dev.ticketpool:seat-inventory",
@@ -52,5 +52,6 @@
   "50": "keycloak",
   "51": "healthcheck",
   "52": "kafka",
-  "53": "Task 2: hold"
+  "53": "Task 2: hold",
+  "54": "ADR 0003: Phase 2 deviations from the plan"
 }
