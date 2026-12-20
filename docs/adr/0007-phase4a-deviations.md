@@ -25,3 +25,16 @@ Kết quả đo (Postgres thật qua Testcontainers, `SavepointSpikeTest`, 4 tes
 - seat-inventory đầy đủ: `Tests run: 60, Failures: 0, Errors: 0` (56 cũ + 4). gateway 4, event-catalog 36 không đổi.
 
 Lệch so với kế hoạch: không có. Phương án dự phòng hai transaction không cần dùng.
+
+## Task 2 – Khung libs/messaging, đóng gói, envelope
+
+Đo thật (JDK 25.0.5):
+
+- TDD: viết `EnvelopeCodecTest` trước; `mvn -B -pl libs/messaging test` đỏ với `COMPILATION ERROR ... cannot find symbol` (chưa có `Envelope`, `EnvelopeCodec`, `MalformedMessageException`). Sau khi hiện thực: `Tests run: 4, Failures: 0, Errors: 0`.
+- `dependency:tree`: `spring-kafka 4.2.1`, `kafka-clients 4.4.0`, `jackson-databind 3.1.9`, `testcontainers-kafka 2.0.5` (khớp kế hoạch).
+- Ba image build được sau thay đổi (`docker build -q`, exit 0): gateway, event-catalog, seat-inventory; đã xóa ảnh probe.
+- Bỏ dòng `COPY libs/messaging/pom.xml libs/messaging/pom.xml` khỏi `services/gateway/Dockerfile`: `docker build` exit 1 ở bước `RUN mvn -q -B -pl services/gateway -am package -DskipTests`. Đã khôi phục; `git diff` của file chỉ còn đúng một dòng `+COPY libs/messaging/pom.xml ...`.
+- actionlint (`rhysd/actionlint:latest` qua Docker, toàn bộ workflow): exit 0, không cảnh báo. Workflow GitHub vẫn chưa chạy thật.
+- `mvn -B test` toàn repo: messaging 4, gateway 4, event-catalog 36, seat-inventory 60, BUILD SUCCESS.
+
+Lệch so với kế hoạch: không có.

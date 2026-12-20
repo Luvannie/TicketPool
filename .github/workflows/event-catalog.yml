@@ -2,9 +2,9 @@ name: event-catalog
 on:
   push:
     branches: [main, master]
-    paths: ['services/event-catalog/**', 'pacts/**', 'pom.xml', '.github/workflows/event-catalog.yml']
+    paths: ['services/event-catalog/**', 'libs/**', 'pacts/**', 'pom.xml', '.github/workflows/event-catalog.yml']
   pull_request:
-    paths: ['services/event-catalog/**', 'pacts/**', 'pom.xml', '.github/workflows/event-catalog.yml']
+    paths: ['services/event-catalog/**', 'libs/**', 'pacts/**', 'pom.xml', '.github/workflows/event-catalog.yml']
 permissions:
   contents: read
 jobs:

@@ -1,14 +1,14 @@
 {
   ".github/workflows/event-catalog.yml": {
-    "mtime": 1797778249.413913,
-    "seen": 1797782529.431511,
-    "ast_hash": "e0996afa85c115b1556c507f28d776bb",
+    "mtime": 1797782655.75779,
+    "seen": 1797782937.966072,
+    "ast_hash": "c97eb17c4a607c492a2312d7f70dee15",
     "semantic_hash": ""
   },
   ".github/workflows/gateway.yml": {
-    "mtime": 1797778249.413913,
-    "seen": 1797782529.4315183,
-    "ast_hash": "2853950868b6c2f62072e9cf18181e97",
+    "mtime": 1797782655.140463,
+    "seen": 1797782937.966084,
+    "ast_hash": "91e95bf93e59b0ba8a84ac77d9cd0cf9",
     "semantic_hash": ""
   },
   ".github/workflows/web.yml": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "pom.xml": {
-    "mtime": 1797778249.4290445,
-    "seen": 1797782529.431942,
-    "ast_hash": "dc698c72b9a7b52b512af36083c0582b",
+    "mtime": 1797782634.5096278,
+    "seen": 1797782937.9668992,
+    "ast_hash": "0dbe5abeeb4863e7b0e507bf853d839d",
     "semantic_hash": ""
   },
   "scripts/verify-phase1.sh": {
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1797782495.336375,
-    "seen": 1797782529.4318376,
+    "mtime": 1797782907.9691262,
+    "seen": 1797782937.9667904,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/seat-inventory.yml": {
-    "mtime": 1797778249.413913,
-    "seen": 1797782529.431522,
-    "ast_hash": "7bbcbb4f57e7e8b95b4bbdc52c05255c",
+    "mtime": 1797782656.399567,
+    "seen": 1797782937.9660897,
+    "ast_hash": "d6be0f7a77f599116dd4cf1002b981e8",
     "semantic_hash": ""
   },
   "scripts/demo-inventory.sh": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0007-phase4a-deviations.md": {
-    "mtime": 1797782525.0900848,
-    "seen": 1797782529.440672,
-    "ast_hash": "883b9d3e987dada88103f1f5646f8c25",
+    "mtime": 1797782935.2420702,
+    "seen": 1797782937.9839277,
+    "ast_hash": "067fa15c20ea9df43648ea194b5326e3",
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
@@ -999,6 +999,36 @@
     "mtime": 1797781294.0422463,
     "seen": 1797782529.4409916,
     "ast_hash": "6bce45238feb9738b1acab6d05652d92",
+    "semantic_hash": ""
+  },
+  "libs/messaging/pom.xml": {
+    "mtime": 1797782634.7952628,
+    "seen": 1797782937.9667783,
+    "ast_hash": "82c84ae0c7e2e81942abb06cc455883a",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/Envelope.java": {
+    "mtime": 1797782642.407076,
+    "seen": 1797782937.9667804,
+    "ast_hash": "43d5088bf2f841275ccc355399591f8d",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/EnvelopeCodec.java": {
+    "mtime": 1797782642.975113,
+    "seen": 1797782937.9667819,
+    "ast_hash": "c54318fba50cb54114669aa02c659a57",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/MalformedMessageException.java": {
+    "mtime": 1797782642.6714494,
+    "seen": 1797782937.9667835,
+    "ast_hash": "2aaf17f77404c5e067284438943c698c",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/test/java/dev/ticketpool/messaging/EnvelopeCodecTest.java": {
+    "mtime": 1797782635.3995397,
+    "seen": 1797782937.9667878,
+    "ast_hash": "cfe6e0b4fc47dd249b466972f3c0a388",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

@@ -20,6 +20,7 @@
   </properties>
 
   <modules>
+    <module>libs/messaging</module>
     <module>services/gateway</module>
     <module>services/event-catalog</module>
     <module>services/seat-inventory</module>
