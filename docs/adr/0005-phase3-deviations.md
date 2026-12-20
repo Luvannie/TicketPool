@@ -83,3 +83,22 @@ No code deviation. Full verification on 2026-12-20 (JDK 25, all measured): `mvn 
 - The lock ordering in `SeatRepository.hold` (`ORDER BY` before `FOR UPDATE`) is still NOT proven by the tests: see Task 5, removing it did not fail any test. Keep it as defence in depth; do not cite the concurrency suite as evidence that it is required.
 - seat-inventory peaked at 71.9% of its 512 MiB limit after 300 snapshot reads (measured, one sample), under the 80% target; no heap or limit change. Numbers are in docs/runbooks/resource-baseline.md.
 - The GitHub workflow for seat-inventory has still never run on GitHub.
+
+## Adversarial review fixes (post phase 3)
+
+Fixed, each with a failing test first (red run: 5 new tests failed for the stated reason, then green; seat-inventory 50 -> 56 tests):
+
+1. `SeatKey.parse` accepted `+1` and `01`, so `["A:1:1","A:1:01"]` passed duplicate detection and failed later as a misleading 409. Now only canonical decimal (`[1-9][0-9]*`) is accepted; everything else is INVALID_SEAT_REQUEST (400) and no hold row is written.
+2. Replay of an existing holdId returned success even when the hold was RELEASED or past `expires_at` (seats not held; a later confirm threw HOLD_EXPIRED). Decision, also written into ADR 0004 section 3: a replay with the same event and seats returns the original hold only while it is ACTIVE and unexpired (Postgres `now()`), or CONFIRMED (as-is); RELEASED or expired throws HOLD_EXPIRED (409). No existing test asserted the old behaviour for dead holds (the retry and concurrency tests replay ACTIVE holds), so none was changed or weakened. New tests: released, expired, confirmed replay.
+3. The 502 body leaked the catalog URL and socket error. ProblemAdvice now always answers "Catalog is unavailable" for CATALOG_UNAVAILABLE and logs the original message; RestCatalogClient logs the exception and no longer puts it in the exception message. A MockMvc test asserts the body does not contain the host.
+4. Malformed catalog layouts (null layout, sections, section, code, rows, row, label; seatCount < 0) caused NPE (500) or silently created 0 seats. OpenSaleService validates before any write and throws CatalogUnavailableException (502, generic message; reason logged). The check is in OpenSaleService, not RestCatalogClient, so it covers every CatalogClient implementation. The layout contract and the pact file are unchanged.
+5. Web `usePolling`: see the web section below.
+
+### Known, deferred (not fixed here)
+
+- Confirm checks expiry against transaction start (`current_timestamp`), so waiting on the hold-row lock can extend validity by the wait time. Switching to `statement_timestamp()`/`clock_timestamp()` is not trivial: hold, confirm and snapshot share `now()` as the single time source (ADR 0004 item 4) and the tests move time by rewriting `expires_at`. Deferred; revisit with the booking saga (phase 4).
+- Snapshot `version` does not change when a hold lapses (no row changes). It matters for phase 5 SSE; the fix belongs with the expiry sweeper and outbox in phase 4.
+- Re-opening an event merges layout changes into existing seats and may reuse `section_order`. Open-sale is create-only; layout changes after open are unsupported.
+- Open-sale issues one INSERT per seat: 20,000 seats took 14.8 s (review measurement). Batch insert deferred; real layouts are far smaller.
+- A zero-seat layout opens with 200 but the snapshot then answers EVENT_NOT_OPEN.
+- Authenticated customers can GET `/actuator` (links to health only).

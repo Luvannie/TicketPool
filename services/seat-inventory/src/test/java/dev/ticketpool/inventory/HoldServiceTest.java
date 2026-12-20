@@ -115,6 +115,55 @@ class HoldServiceTest extends InventoryIntegrationTest {
   }
 
   @Test
+  void rejectsNonCanonicalSeatNumbersSoDuplicatesCannotHideBehindThem() {
+    UUID event = openEvent();
+
+    for (List<String> keys : List.of(List.of("A:1:1", "A:1:01"), List.of("A:1:1", "A:1:+1"), List.of("A:1:+1"),
+        List.of("A:1:001"), List.of("A:1:-1"), List.of("A:1:1 "), List.of("A:1:" + (char) 0x663))) {
+      assertThatThrownBy(() -> service.hold(UUID.randomUUID(), event, "a", keys))
+          .as(keys.toString())
+          .isInstanceOf(InvalidSeatRequestException.class)
+          .extracting("code").isEqualTo("INVALID_SEAT_REQUEST");
+    }
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("AVAILABLE");
+    assertThat(holdRows()).isZero();
+  }
+
+  @Test
+  void retryOfAReleasedHoldLearnsItIsDeadAndHoldsNothing() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1"));
+    service.release(holdId);
+
+    assertThatThrownBy(() -> service.hold(holdId, event, "alice", List.of("A:1:1")))
+        .isInstanceOf(HoldExpiredException.class)
+        .extracting("code").isEqualTo("HOLD_EXPIRED");
+    assertThat(seatStatus(event, "A:1:1")).isEqualTo("AVAILABLE");
+  }
+
+  @Test
+  void retryOfAnExpiredHoldLearnsItIsDead() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1"));
+    expireHold(holdId);
+
+    assertThatThrownBy(() -> service.hold(holdId, event, "alice", List.of("A:1:1")))
+        .isInstanceOf(HoldExpiredException.class);
+  }
+
+  @Test
+  void retryOfAConfirmedHoldReturnsItAsIs() {
+    UUID event = openEvent();
+    UUID holdId = UUID.randomUUID();
+    service.hold(holdId, event, "alice", List.of("A:1:1"));
+    Hold confirmed = service.confirm(holdId);
+
+    assertThat(service.hold(holdId, event, "alice", List.of("A:1:1"))).isEqualTo(confirmed);
+  }
+
+  @Test
   void sameHoldIdWithDifferentSeatsIsRejected() {
     UUID event = openEvent();
     UUID holdId = UUID.randomUUID();

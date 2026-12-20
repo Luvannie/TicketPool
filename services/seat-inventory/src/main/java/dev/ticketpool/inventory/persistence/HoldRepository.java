@@ -45,6 +45,11 @@ public class HoldRepository {
     return dsl.selectFrom(HOLD).where(HOLD.HOLD_ID.eq(holdId)).forUpdate().fetchOptional(HoldRepository::toHold);
   }
 
+  /** Hết hạn theo giờ Postgres (cùng nguồn thời gian với lúc tạo hold). */
+  public boolean isExpired(UUID holdId) {
+    return dsl.fetchValue("select expires_at <= now() from hold where hold_id = ?", holdId) == Boolean.TRUE;
+  }
+
   public void setStatus(UUID holdId, HoldStatus status) {
     dsl.update(HOLD).set(HOLD.STATUS, status.name()).where(HOLD.HOLD_ID.eq(holdId)).execute();
   }

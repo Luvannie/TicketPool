@@ -44,6 +44,10 @@ public class HoldService {
       if (!existing.eventId().equals(eventId) || !existing.seatKeys().equals(sorted)) {
         throw new HoldIdReusedException();
       }
+      if (existing.status() == HoldStatus.RELEASED
+          || (existing.status() == HoldStatus.ACTIVE && holds.isExpired(holdId))) {
+        throw new HoldExpiredException();
+      }
       return existing;
     }
     int updated = seats.hold(eventId, keys, holdId, properties.holdTtl());
