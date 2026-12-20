@@ -49,3 +49,22 @@ Single sample, 2026-12-18, same dev machine (16 GB, Docker Desktop), taken right
 | **Total** | **1753.4 MiB** | |
 
 All containers are under 80% of their limit. The gateway reached 74% after the e2e run (it was 62% in the 300-request test), so it is the next one to watch.
+
+## seat-inventory memory (phase 3)
+
+Measured 2026-12-20, one sample per row, dev machine (16 GB, Docker Desktop). Config unchanged: `-Xmx128m` style cap from phase 2 applies, limit 512m. Method: `up -d --build` of the core profile, wait 60 s, `docker stats --no-stream` (after start, before any request); then verify-phase1 and verify-phase3 (which opens sale, 208 seats), then 300 `GET /api/inventory/events/{id}/seats` through the gateway with alice's token (300 of 300 returned 200), stats again. Loop: a one-off bash curl loop, not kept in the repo.
+
+| Container | after start (60 s) | after verify + 300 snapshot reads | limit | peak / limit |
+|---|---|---|---|---|
+| seat-inventory | 315.4 MiB | 368.2 MiB | 512 MiB | 71.9% (measured) |
+| gateway | 358.3 MiB | 390.4 MiB | 512 MiB | 76.3% (measured) |
+| event-catalog | 356.5 MiB | 363.2 MiB | 512 MiB | 71.0% (measured) |
+
+- seat-inventory is under the 80% target, so heap and limit are unchanged (measured, one sample). The second sample includes the verify scripts' requests, not only the 300 reads.
+- The gateway is at 76%, the closest to 80% (measured); it is the one to watch in phase 4.
+- After the full e2e run (6 tests, both DBs reset, services restarted before it): seat-inventory 339 MiB (66.2%), gateway 390.7 MiB (76.3%), event-catalog 362.1 MiB (70.7%), keycloak 561.7 MiB (62.4%), kafka 367.1 MiB (47.8%), postgres 120.2 MiB (31.3%), redis 10.1 MiB (7.9%). Sum of these seven: 2151.0 MiB (computed).
+- Single sample, dev machine; not a production figure.
+
+### Concurrency test timing (not a throughput measurement)
+
+`HoldConcurrencyTest`, 5 tests, 9.154 s total in one `mvn -B test` run (Testcontainers Postgres, includes container start-up and test setup). It says nothing about throughput; k6 is phase 6.

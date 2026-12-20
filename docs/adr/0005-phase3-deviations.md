@@ -75,3 +75,11 @@ No deviation: Dockerfile, compose service, gateway route and verify-phase3.sh ar
 - Before e2e the catalog DB (phase 2 verify had added an event) and the inventory DB were reset per the runbooks. The seed title in the second new test ("Kịch Romeo và Juliet") matches the seed, no selector fix needed.
 - e2e: 6 passed on two consecutive runs (demo-inventory.sh is re-runnable). docs/evidence/phase3-seat-status.png from Task 9 is kept; no new screenshot taken.
 - actionlint (rhysd/actionlint:latest via Docker) exit 0. The workflow has not run on GitHub: unverified.
+
+## Task 12: close-out
+
+No code deviation. Full verification on 2026-12-20 (JDK 25, all measured): `mvn -B test` BUILD SUCCESS with gateway 4, event-catalog 36, seat-inventory 50 tests, 0 failures. Web: typecheck, lint, vitest (8 files, 27 tests), test:pact (4 tests), build all exit 0. verify-phase1, verify-phase2 (fresh catalog) and verify-phase3 PASS; e2e 6 passed after both DB resets.
+
+- The lock ordering in `SeatRepository.hold` (`ORDER BY` before `FOR UPDATE`) is still NOT proven by the tests: see Task 5, removing it did not fail any test. Keep it as defence in depth; do not cite the concurrency suite as evidence that it is required.
+- seat-inventory peaked at 71.9% of its 512 MiB limit after 300 snapshot reads (measured, one sample), under the 80% target; no heap or limit change. Numbers are in docs/runbooks/resource-baseline.md.
+- The GitHub workflow for seat-inventory has still never run on GitHub.
