@@ -51,3 +51,17 @@ Lệch so với kế hoạch: không có.
 - `mvn -B test` toàn repo sau task: messaging 12, gateway 4, event-catalog 36, seat-inventory 60, BUILD SUCCESS.
 
 Lệch so với kế hoạch: không có.
+
+## Task 4 – Relay
+
+Đo thật (JDK 25.0.5, Postgres 17 và Kafka 3.9.1 thật):
+
+- TDD: viết `KafkaOutboxPublisherTest` và `OutboxRelayTest` trước; `mvn -B -pl libs/messaging test` đỏ với `COMPILATION ERROR ... cannot find symbol` / `package OutboxPublisher does not exist` (chỉ thiếu các lớp relay). Sau khi hiện thực: `Tests run: 21, Failures: 0, Errors: 0` (Envelope 4, Inbox 5, KafkaOutboxPublisher 3, OutboxRelay 6, OutboxWriter 3).
+- Răng 1: `boolean locked = true;` thay cho `pg_try_advisory_xact_lock`: `OutboxRelayTest` `Tests run: 6, Failures: 2` (`skipsTheTickWhileAnotherSessionHoldsTheAdvisoryLock`, `twoRelaysRacingPublishEveryMessageExactlyOnceAndKeepPerKeyOrder` với `[per-key order for key-1]`). Đã hoàn tác.
+- Răng 2: bỏ `order by id`: **0 test đỏ** (6/6 xanh). Bộ test này KHÔNG chứng minh `ORDER BY id`; giữ làm phòng thủ (cùng kiểu ADR 0005).
+- Răng 3: `id in (:ids)` thành `id <= :last`: 6 test của kế hoạch **vẫn xanh** (không bắt được lỗi này), đúng như kế hoạch suy luận.
+- Lệch có chủ ý so với kế hoạch: thêm test thứ 7 `aRowCommittedWithALowerIdWhileTheBatchIsInFlightIsNotMarkedSent` để lấp lỗ hổng răng 3. Một transaction thứ hai chèn hàng id thấp nhưng chưa commit, hàng id cao commit trước; publisher commit hàng thấp ngay trong lúc gửi (sau SELECT, trước UPDATE). Với `id <= :last`: `expected: 1 but was: 0` (hàng thấp bị đánh dấu đã gửi mà chưa gửi). Với `id in`: xanh. Đã hoàn tác; `git diff` của mã nguồn chính rỗng.
+- Độ ổn định: `OutboxRelayTest` (7 test) chạy 3 lần liên tiếp, đều `Failures: 0`, lớp mất 14.86 s, 15.11 s, 14.85 s.
+- Chết giữa commit và publish: `rowsCommittedBeforeACrashAreSentAfterTheRelayRestarts` mô phỏng bằng cách ghi 10 hàng rồi chỉ khởi động `OutboxRelayLoop` sau đó (không kill tiến trình thật); đủ 10 bản ghi theo thứ tự 1..10 trên topic.
+- Mất ack: `aLostAckCausesAResendWithTheSameMessageId` (broker đã lưu, publisher ném lỗi): log `Outbox publish failed at id 18 (ack lost after the broker stored the record); stopping this batch`; topic có 4 bản ghi, 3 messageId khác nhau, nghĩa là giao ít nhất một lần, trùng cùng messageId (consumer dùng inbox để khử trùng).
+- `MessagingConfiguration` chưa có test nạp riêng; lần chạy đầu ở Task 5.
