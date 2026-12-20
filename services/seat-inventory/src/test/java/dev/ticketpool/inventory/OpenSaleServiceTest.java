@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.ticketpool.inventory.app.CatalogEventNotFoundException;
 import dev.ticketpool.inventory.app.CatalogLayout;
+import dev.ticketpool.inventory.app.CatalogUnavailableException;
 import dev.ticketpool.inventory.app.InvalidSeatRequestException;
 import dev.ticketpool.inventory.app.OpenSaleResult;
 import dev.ticketpool.inventory.app.OpenSaleService;
@@ -69,6 +70,31 @@ class OpenSaleServiceTest extends InventoryIntegrationTest {
   @Test
   void unknownOrUnpublishedEventIsNotOpened() {
     assertThatThrownBy(() -> openSale.open(UUID.randomUUID(), "t")).isInstanceOf(CatalogEventNotFoundException.class);
+    assertThat(jdbc.queryForObject("select count(*) from seat", Integer.class)).isZero();
+  }
+
+  @Test
+  void malformedCatalogLayoutsAreABadGatewayAndCreateNothing() {
+    List<CatalogLayout.Row> rowsWithNull = java.util.Arrays.asList(new CatalogLayout.Row("1", 2), null);
+    List<CatalogLayout.Section> sectionsWithNull = java.util.Arrays.asList(new CatalogLayout.Section("A", List.of(new CatalogLayout.Row("1", 1))), null);
+    List<CatalogLayout> bad = List.of(
+        new CatalogLayout(null),
+        new CatalogLayout(sectionsWithNull),
+        new CatalogLayout(List.of(new CatalogLayout.Section("A", null))),
+        new CatalogLayout(List.of(new CatalogLayout.Section("A", rowsWithNull))),
+        new CatalogLayout(List.of(new CatalogLayout.Section(null, List.of(new CatalogLayout.Row("1", 1))))),
+        new CatalogLayout(List.of(new CatalogLayout.Section(" ", List.of(new CatalogLayout.Row("1", 1))))),
+        new CatalogLayout(List.of(new CatalogLayout.Section("A", List.of(new CatalogLayout.Row(null, 1))))),
+        new CatalogLayout(List.of(new CatalogLayout.Section("A", List.of(new CatalogLayout.Row("1", -1))))));
+    for (CatalogLayout layout : bad) {
+      UUID event = UUID.randomUUID();
+      catalog.layouts.put(event, layout);
+
+      assertThatThrownBy(() -> openSale.open(event, "t"))
+          .as(layout.toString())
+          .isInstanceOf(CatalogUnavailableException.class)
+          .hasMessage("Catalog is unavailable");
+    }
     assertThat(jdbc.queryForObject("select count(*) from seat", Integer.class)).isZero();
   }
 

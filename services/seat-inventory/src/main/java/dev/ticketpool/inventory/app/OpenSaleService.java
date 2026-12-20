@@ -5,11 +5,15 @@ import dev.ticketpool.inventory.persistence.SeatRepository.NewSeat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class OpenSaleService {
+
+  private static final Logger log = LoggerFactory.getLogger(OpenSaleService.class);
 
   private final CatalogClient catalog;
   private final SeatRepository seats;
@@ -22,7 +26,7 @@ public class OpenSaleService {
   }
 
   public OpenSaleResult open(UUID eventId, String bearerToken) {
-    CatalogLayout layout = catalog.layout(eventId, bearerToken);
+    CatalogLayout layout = requireWellFormed(eventId, catalog.layout(eventId, bearerToken));
     List<NewSeat> all = new ArrayList<>();
     int sectionOrder = 0;
     for (CatalogLayout.Section section : layout.sections()) {
@@ -42,6 +46,36 @@ public class OpenSaleService {
       int total = seats.snapshot(eventId).size();
       return new OpenSaleResult(eventId, created, total);
     });
+  }
+
+  /** Phản hồi sai cấu trúc của catalog là lỗi bad gateway, không phải lỗi của người gọi hay NPE. */
+  private static CatalogLayout requireWellFormed(UUID eventId, CatalogLayout layout) {
+    String problem = layout == null ? "no layout" : problemWith(layout);
+    if (problem != null) {
+      log.warn("Catalog returned a malformed layout for event {}: {}", eventId, problem);
+      throw new CatalogUnavailableException("Catalog is unavailable");
+    }
+    return layout;
+  }
+
+  private static String problemWith(CatalogLayout layout) {
+    if (layout.sections() == null) {
+      return "sections missing";
+    }
+    for (CatalogLayout.Section section : layout.sections()) {
+      if (section == null || section.code() == null || section.code().isBlank() || section.rows() == null) {
+        return "section, code or rows missing";
+      }
+      for (CatalogLayout.Row row : section.rows()) {
+        if (row == null || row.label() == null || row.label().isBlank()) {
+          return "row or label missing in section " + section.code();
+        }
+        if (row.seatCount() < 0) {
+          return "negative seatCount in " + section.code() + ":" + row.label();
+        }
+      }
+    }
+    return null;
   }
 
   private static void requireNoSeparator(String value) {
