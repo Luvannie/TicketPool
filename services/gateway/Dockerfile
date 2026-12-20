@@ -3,6 +3,7 @@ WORKDIR /src
 COPY pom.xml .
 COPY services/gateway/pom.xml services/gateway/pom.xml
 COPY services/event-catalog/pom.xml services/event-catalog/pom.xml
+COPY services/seat-inventory/pom.xml services/seat-inventory/pom.xml
 COPY services/gateway services/gateway
 RUN mvn -q -B -pl services/gateway -am package -DskipTests
 
