@@ -53,3 +53,11 @@ No code deviation: SecurityConfig, InventoryController, ProblemAdvice and the th
 - `web/InventoryController` given a `SeatRepository` field (an import alone is not in bytecode, so a field is needed): `ArchitectureTest.webUsesAppNotPersistence` FAILED ("was violated (1 times)"). Reverted.
 - `SecurityConfig` using a default `JwtAuthenticationConverter` instead of `realmRoleConverter()`: `JwtRoleWiringTest.keycloakOrganizerTokenCanOpenSales` FAILED (expected 200, was 403). Reverted.
 - The wiring tests assert HTTP status only, so Spring Security 7's extra FACTOR_BEARER authority does not affect them.
+
+## Task 8: image, compose, gateway route, verify
+
+No deviation: Dockerfile, compose service, gateway route and verify-phase3.sh are the plan's text. The route prefix matches the existing config (`spring.cloud.gateway.server.webflux.routes`).
+
+- jOOQ codegen with DDLDatabase inside the maven build container (no DB, no Docker daemon): worked, `mvn package -DskipTests` step took 44 s, image built.
+- Measured with `docker stats --no-stream` about 60 s after `up -d` (core profile): seat-inventory 343.2 MiB / 512 MiB (67%); event-catalog 367.9 MiB; gateway 381.7 MiB. Single sample, taken while JVMs were still warming up.
+- verify-phase1, verify-phase3 (run twice, idempotent) and verify-phase2 all PASS through :8080; GET /api/events/{id}/layout with an alice token returns 200 next to the new /api/inventory route.

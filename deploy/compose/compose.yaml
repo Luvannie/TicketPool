@@ -87,6 +87,25 @@ services:
     ports: ["127.0.0.1:8081:8081"]
     mem_limit: 512m
 
+  seat-inventory:
+    build:
+      context: ../..
+      dockerfile: services/seat-inventory/Dockerfile
+    profiles: [core, full]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/inventory
+      DB_USER: inventory
+      DB_PASSWORD: inventory-dev
+      CATALOG_URL: http://event-catalog:8081
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
+    depends_on:
+      postgres: { condition: service_healthy }
+      event-catalog: { condition: service_started }
+    ports: ["127.0.0.1:8082:8082"]
+    mem_limit: 512m
+
   gateway:
     build:
       context: ../..
@@ -96,10 +115,12 @@ services:
       KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
       KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
       CATALOG_URI: http://event-catalog:8081
+      INVENTORY_URI: http://seat-inventory:8082
       JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx256m -XX:MaxDirectMemorySize=64m
     depends_on:
       keycloak: { condition: service_started }
       event-catalog: { condition: service_started }
+      seat-inventory: { condition: service_started }
     ports: ["127.0.0.1:8080:8080"]
     mem_limit: 512m
 

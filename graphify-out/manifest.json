@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1797610990.218084,
-    "seen": 1797731660.8384132,
-    "ast_hash": "317c76f46b2ed06d7ef9090239f71fe0",
+    "mtime": 1797732653.5333016,
+    "seen": 1797732898.840964,
+    "ast_hash": "2dad96024d4d31cc0c02733019ff1813",
     "semantic_hash": ""
   },
   "deploy/compose/keycloak/ticketpool-realm.json": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "services/gateway/src/main/resources/application.yaml": {
-    "mtime": 1797610990.259999,
-    "seen": 1797731660.8385184,
-    "ast_hash": "c3c43a6515c8dd60c7e72d794b07605c",
+    "mtime": 1797732653.8134086,
+    "seen": 1797732898.8459613,
+    "ast_hash": "ea92a535f1458ed3c351c41f459884b8",
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/ArchitectureTest.java": {
@@ -738,9 +738,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0005-phase3-deviations.md": {
-    "mtime": 1797732571.9806836,
-    "seen": 1797732605.1606107,
-    "ast_hash": "df62860b5f8a7c7b991f380139ec6310",
+    "mtime": 1797732896.0532374,
+    "seen": 1797732898.8549964,
+    "ast_hash": "8cc9d57801da200ffb46af4c91168b5b",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/EventNotOpenException.java": {
@@ -879,6 +879,18 @@
     "mtime": 1797732451.82291,
     "seen": 1797732605.155536,
     "ast_hash": "cbda20a1ee949f12395d018a48038215",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase3.sh": {
+    "mtime": 1797732654.0972161,
+    "seen": 1797732898.8415837,
+    "ast_hash": "129e3faba0e928509fdb4b909d55f0cf",
+    "semantic_hash": ""
+  },
+  "docs/runbooks/reset-inventory.md": {
+    "mtime": 1797732654.3887987,
+    "seen": 1797732898.8551977,
+    "ast_hash": "57a960e08a4f60d83e04f03ba28250f1",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
