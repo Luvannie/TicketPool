@@ -25,3 +25,12 @@ where ("seat"."event_id" = cast('...' as uuid)
 ### SeatRepository.unavailable takes holdId
 
 The plan's `unavailable(eventId, keys)` runs after `hold()` inside the same transaction, so seats the failed hold had just taken (the free ones) were reported as unavailable and `conflictReportsWhichSeatsAreUnavailable` failed (expected [A:1:2], got [A:1:1, A:1:2]). Fix: `unavailable(eventId, keys, holdId)` excludes rows with `hold_id = holdId`. The transaction still rolls back, so nothing stays held.
+
+## Task 5: concurrency tests
+
+No deviation: HoldConcurrencyTest is the plan's code unchanged (5 tests, all green, three consecutive runs).
+
+### Teeth evidence
+
+- Naive read-then-write `SeatRepository.hold` (the plan's snippet, temporary): 4 of 5 tests fail. `exactlyOneOfManyConcurrentRequestsWinsTheSameSeat`: expected 1 winner, was 32. `loserOfAnOverlapDoesNotKeepItsNonOverlappingSeats`: expected size 1, was 2. `overlappingGroupsRequestedInOppositeOrderNeverDeadlock`: expected size 5, was 4. `randomMix...`: ExecutionException (HoldExpiredException from confirm, because a seat was taken twice). Reverted; green again.
+- `ORDER BY` removed from the hold CTE (temporary): the two overlapping-group tests still pass in 3 of 3 runs. This was NOT reproduced as a failure, so the test does not demonstrate teeth for lock ordering. Probable causes: `HoldService.hold` maps `DeadlockLoserDataAccessException` to `SeatAlreadyHeldException` (a deadlock victim looks like a clean loser, so `assertNoUnexpectedErrors` cannot see it), and `SELECT ... FOR UPDATE` on a primary-key range tends to lock in index order even without an explicit `ORDER BY`. The `ORDER BY` stays as defence in depth; its necessity is unproven by tests.
