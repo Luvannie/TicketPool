@@ -68,3 +68,10 @@ No deviation: Dockerfile, compose service, gateway route and verify-phase3.sh ar
 - EventDetailPage was prose in the plan. Design: polling runs in parallel with the existing layout load. 404 is read as "not open" only when the body code is `EVENT_NOT_OPEN` and no snapshot has been received; any other 404, or a 404 after data arrived, shows "Không cập nhật được trạng thái ghế.". A 401 from the poll is fed to `useSessionGuard` through a synthetic error state. A "<N> ghế trống" line is added next to the kept "<N> ghế" line. The failure notice is `role="status"`, not `alert`, because it is transient and the map stays usable.
 - Extra tests beyond the plan: `EventDetailPage.test.tsx` (6 tests: colours + both lines, refresh on poll, 404 EVENT_NOT_OPEN, 401 drops session, failed refresh keeps map, first-poll failure keeps neutral map).
 - Browser evidence: no UI or API path creates holds yet (hold endpoints are not in this phase's plan so far), so 3 HELD and 4 SOLD seats (event e0000000-...-0001, section A row 1, seats 3-9) were set by SQL in the inventory DB for the screenshot, then reset to AVAILABLE. A throwaway Playwright spec took the screenshot and was deleted; the existing 4 e2e tests pass.
+
+## Tasks 10-11: demo fixture, e2e, CI
+
+- Pinned action SHAs in the plan match the existing workflows (checkout, setup-java, trivy-action); no change.
+- Before e2e the catalog DB (phase 2 verify had added an event) and the inventory DB were reset per the runbooks. The seed title in the second new test ("Kịch Romeo và Juliet") matches the seed, no selector fix needed.
+- e2e: 6 passed on two consecutive runs (demo-inventory.sh is re-runnable). docs/evidence/phase3-seat-status.png from Task 9 is kept; no new screenshot taken.
+- actionlint (rhysd/actionlint:latest via Docker) exit 0. The workflow has not run on GitHub: unverified.
