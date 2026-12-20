@@ -30,6 +30,12 @@ export interface SectionLayout {
   rows: RowLayout[];
 }
 
+export interface SeatSnapshot {
+  eventId: string;
+  version: number;
+  sections: { code: string; rows: { label: string; seats: string }[] }[];
+}
+
 export interface EventLayout {
   eventId: string;
   sections: SectionLayout[];

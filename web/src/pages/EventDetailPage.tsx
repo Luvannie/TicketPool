@@ -1,11 +1,22 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useParams } from 'react-router';
+import { ApiError } from '../api/client';
+import { describeApiError, isUnauthorized } from '../api/errors';
 import { eventsApi } from '../api/events';
-import { describeApiError } from '../api/errors';
+import { inventoryApi } from '../api/inventory';
 import { useAuth } from '../auth/useAuth';
+import { SeatLegend } from '../components/SeatLegend';
 import { SeatMap } from '../components/SeatMap';
-import { useAsync } from '../hooks/useAsync';
+import { countStatuses, statusesFromSnapshot } from '../components/seatStatus';
+import { useAsync, type AsyncState } from '../hooks/useAsync';
+import { usePolling } from '../hooks/usePolling';
 import { useSessionGuard } from '../hooks/useSessionGuard';
+
+const POLL_INTERVAL_MS = 5000;
+
+function isNotOpen(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404 && error.body?.code === 'EVENT_NOT_OPEN';
+}
 
 export function EventDetailPage() {
   const { id = '' } = useParams();
@@ -24,6 +35,13 @@ export function EventDetailPage() {
   const state = useAsync(load);
   useSessionGuard(state);
 
+  const loadSeats = useCallback((signal: AbortSignal) => inventoryApi.snapshot(token, id, signal), [token, id]);
+  const seats = usePolling(loadSeats, POLL_INTERVAL_MS);
+  const seatsState: AsyncState<unknown> =
+    seats.error === undefined ? { status: 'loading' } : { status: 'error', error: seats.error };
+  useSessionGuard(seatsState);
+  const statuses = useMemo(() => (seats.data ? statusesFromSnapshot(seats.data) : undefined), [seats.data]);
+
   if (state.status === 'loading') return <p>Đang tải…</p>;
   if (state.status === 'error') {
     return (
@@ -35,12 +53,21 @@ export function EventDetailPage() {
 
   const { event, layout } = state.data;
   const seatTotal = layout.sections.reduce((n, s) => n + s.rows.reduce((m, r) => m + r.seatCount, 0), 0);
+  const counts = statuses ? countStatuses(statuses) : undefined;
+  let seatNotice: string | undefined;
+  if (seats.error !== undefined && !isUnauthorized(seats.error)) {
+    seatNotice =
+      !seats.data && isNotOpen(seats.error) ? 'Chưa mở bán.' : 'Không cập nhật được trạng thái ghế.';
+  }
   return (
     <>
       <h1>{event.title}</h1>
       <p>{event.venue.name}</p>
       <p>{seatTotal} ghế</p>
-      <SeatMap layout={layout} />
+      {counts && <p>{counts.available} ghế trống</p>}
+      {seatNotice && <p role="status">{seatNotice}</p>}
+      <SeatLegend showUnknown={!counts || counts.unknown > 0} />
+      <SeatMap layout={layout} statuses={statuses} />
     </>
   );
 }

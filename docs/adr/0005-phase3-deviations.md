@@ -61,3 +61,10 @@ No deviation: Dockerfile, compose service, gateway route and verify-phase3.sh ar
 - jOOQ codegen with DDLDatabase inside the maven build container (no DB, no Docker daemon): worked, `mvn package -DskipTests` step took 44 s, image built.
 - Measured with `docker stats --no-stream` about 60 s after `up -d` (core profile): seat-inventory 343.2 MiB / 512 MiB (67%); event-catalog 367.9 MiB; gateway 381.7 MiB. Single sample, taken while JVMs were still warming up.
 - verify-phase1, verify-phase3 (run twice, idempotent) and verify-phase2 all PASS through :8080; GET /api/events/{id}/layout with an alice token returns 200 next to the new /api/inventory route.
+
+## Task 9: UI seat status and polling
+
+- `usePolling`: `loadRef.current = load` moved from the render body into an effect without deps (the plan's own fallback for the lint rule); oxlint is clean either way.
+- EventDetailPage was prose in the plan. Design: polling runs in parallel with the existing layout load. 404 is read as "not open" only when the body code is `EVENT_NOT_OPEN` and no snapshot has been received; any other 404, or a 404 after data arrived, shows "Không cập nhật được trạng thái ghế.". A 401 from the poll is fed to `useSessionGuard` through a synthetic error state. A "<N> ghế trống" line is added next to the kept "<N> ghế" line. The failure notice is `role="status"`, not `alert`, because it is transient and the map stays usable.
+- Extra tests beyond the plan: `EventDetailPage.test.tsx` (6 tests: colours + both lines, refresh on poll, 404 EVENT_NOT_OPEN, 401 drops session, failed refresh keeps map, first-poll failure keeps neutral map).
+- Browser evidence: no UI or API path creates holds yet (hold endpoints are not in this phase's plan so far), so 3 HELD and 4 SOLD seats (event e0000000-...-0001, section A row 1, seats 3-9) were set by SQL in the inventory DB for the screenshot, then reset to AVAILABLE. A throwaway Playwright spec took the screenshot and was deleted; the existing 4 e2e tests pass.
