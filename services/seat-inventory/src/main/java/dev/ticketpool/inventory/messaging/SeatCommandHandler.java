@@ -24,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class SeatCommandHandler {
 
   static final String CONSUMER = SeatMessages.COMMANDS;
+  static final int MAX_REPLY_MESSAGE_LENGTH = 200;
 
   private static final Logger log = LoggerFactory.getLogger(SeatCommandHandler.class);
 
@@ -68,7 +69,7 @@ public class SeatCommandHandler {
       reply(envelope, bookingId, SeatMessages.SEATS_HELD,
           new SeatMessages.SeatsHeldReply(bookingId, hold.eventId(), hold.seatKeys(), hold.expiresAt()));
     } catch (InventoryException e) {
-      reply(envelope, bookingId, SeatMessages.SEATS_HOLD_FAILED, new SeatMessages.Failure(bookingId, e.code(), e.getMessage()));
+      reply(envelope, bookingId, SeatMessages.SEATS_HOLD_FAILED, failure(bookingId, e));
     }
   }
 
@@ -80,7 +81,7 @@ public class SeatCommandHandler {
       reply(envelope, bookingId, SeatMessages.SEATS_CONFIRMED,
           new SeatMessages.SeatsConfirmedReply(bookingId, hold.eventId(), hold.seatKeys()));
     } catch (InventoryException e) {
-      reply(envelope, bookingId, SeatMessages.SEATS_CONFIRM_FAILED, new SeatMessages.Failure(bookingId, e.code(), e.getMessage()));
+      reply(envelope, bookingId, SeatMessages.SEATS_CONFIRM_FAILED, failure(bookingId, e));
     }
   }
 
@@ -91,8 +92,17 @@ public class SeatCommandHandler {
       holds.release(bookingId);
       reply(envelope, bookingId, SeatMessages.SEATS_RELEASED, new SeatMessages.SeatsReleasedReply(bookingId));
     } catch (InventoryException e) {
-      reply(envelope, bookingId, SeatMessages.SEATS_RELEASE_FAILED, new SeatMessages.Failure(bookingId, e.code(), e.getMessage()));
+      reply(envelope, bookingId, SeatMessages.SEATS_RELEASE_FAILED, failure(bookingId, e));
     }
+  }
+
+  /** Thông báo lỗi có thể chứa giá trị do client gửi; cắt ngắn để dòng outbox luôn gửi được. */
+  private static SeatMessages.Failure failure(UUID bookingId, InventoryException e) {
+    String message = e.getMessage();
+    if (message != null && message.length() > MAX_REPLY_MESSAGE_LENGTH) {
+      message = message.substring(0, MAX_REPLY_MESSAGE_LENGTH);
+    }
+    return new SeatMessages.Failure(bookingId, e.code(), message);
   }
 
   private void reply(Envelope command, UUID bookingId, String type, Object payload) {

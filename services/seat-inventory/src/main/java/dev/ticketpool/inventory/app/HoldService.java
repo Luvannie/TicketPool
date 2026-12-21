@@ -17,6 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class HoldService {
 
+  static final int MAX_SEAT_KEY_LENGTH = 100;
+
   private final SeatRepository seats;
   private final HoldRepository holds;
   private final TransactionTemplate tx;
@@ -110,6 +112,7 @@ public class HoldService {
     });
   }
 
+  /** Kiểm tra độ dài chạy trước SeatKey.parse: thông báo lỗi của parse phản chiếu khoá, mà trả lời lỗi đi qua outbox có giới hạn kích thước. */
   private List<SeatKey> validate(List<String> seatKeys) {
     if (seatKeys == null || seatKeys.isEmpty()) {
       throw new InvalidSeatRequestException("At least one seat is required");
@@ -122,6 +125,9 @@ public class HoldService {
     }
     List<SeatKey> keys = new ArrayList<>();
     for (String k : seatKeys) {
+      if (k != null && k.length() > MAX_SEAT_KEY_LENGTH) {
+        throw new InvalidSeatRequestException("Seat key must be at most " + MAX_SEAT_KEY_LENGTH + " characters");
+      }
       keys.add(SeatKey.parse(k));
     }
     return Collections.unmodifiableList(keys);

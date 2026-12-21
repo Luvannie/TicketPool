@@ -250,6 +250,30 @@ class SeatCommandKafkaTest extends InventoryIntegrationTest {
     assertThat(KafkaTestSupport.consumeKey("seat-inventory.commands.DLT", booking.toString(), 0, Duration.ofSeconds(1))).isEmpty();
   }
 
+  /** Một khoá ghế ~1 MB (lệnh vẫn lọt broker) không được phản chiếu nguyên vẹn vào trả lời: dòng outbox không gửi được sẽ chặn relay mãi mãi (ADR 0006 mục 6). */
+  @Test
+  void anOversizedSeatKeyYieldsOneSmallReplyThatIsSentAndDoesNotBlockTheOutbox() {
+    UUID event = openEvent();
+    UUID huge = UUID.randomUUID();
+    KafkaTestSupport.send("seat-inventory.commands", huge.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", huge, holdPayload(huge, event, "x".repeat(1_048_130))));
+
+    List<ConsumerRecord<String, String>> hugeReply = replies(huge, 1);
+    assertThat(hugeReply).hasSize(1);
+    assertThat(types(hugeReply)).containsExactly("SeatsHoldFailed");
+    assertThat(codeOf(hugeReply.get(0))).isEqualTo("INVALID_SEAT_REQUEST");
+    assertThat(hugeReply.get(0).value().length()).isLessThan(2_000);
+
+    UUID next = UUID.randomUUID();
+    KafkaTestSupport.send("seat-inventory.commands", next.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", next, holdPayload(next, event, "A:1:1")));
+    assertThat(types(replies(next, 1))).containsExactly("SeatsHeld");
+    assertThat(KafkaTestSupport.consumeKey("seat-inventory.facts", event.toString(), 1, Duration.ZERO)).hasSize(1);
+    await().atMost(Duration.ofSeconds(10)).until(() ->
+        jdbc.queryForObject("select count(*) from outbox where sent_at is null", Integer.class) == 0);
+    assertThat(jdbc.queryForObject("select count(*) from outbox", Integer.class)).isEqualTo(3);
+  }
+
   private static List<String> types(List<ConsumerRecord<String, String>> records) {
     return records.stream().map(r -> parse(r).get("type").asString()).toList();
   }

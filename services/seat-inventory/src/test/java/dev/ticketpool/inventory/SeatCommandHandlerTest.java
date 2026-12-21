@@ -3,8 +3,11 @@ package dev.ticketpool.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 import dev.ticketpool.inventory.app.HoldService;
+import dev.ticketpool.inventory.app.InvalidSeatRequestException;
 import dev.ticketpool.inventory.messaging.SeatCommandHandler;
 import dev.ticketpool.messaging.Envelope;
 import dev.ticketpool.messaging.EnvelopeCodec;
@@ -26,13 +29,14 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 class SeatCommandHandlerTest extends InventoryIntegrationTest {
 
   @Autowired SeatCommandHandler handler;
-  @Autowired HoldService holds;
+  @MockitoSpyBean HoldService holds;
   @Autowired EnvelopeCodec codec;
   @Autowired PlatformTransactionManager tm;
   @Autowired JdbcClient jdbcClient;
@@ -60,6 +64,18 @@ class SeatCommandHandlerTest extends InventoryIntegrationTest {
 
   private int inboxRows() {
     return jdbc.queryForObject("select count(*) from processed_messages", Integer.class);
+  }
+
+  @Test
+  void aFailureReplyNeverEchoesMoreThanTwoHundredCharactersOfTheErrorMessage() {
+    UUID event = openEvent();
+    UUID booking = UUID.randomUUID();
+    doThrow(new InvalidSeatRequestException("x".repeat(5_000))).when(holds).hold(any(), any(), any(), any());
+
+    handler.handle(holdCommand(UUID.randomUUID(), booking, event, List.of("A:1:1")));
+
+    assertThat(replyTypes(booking)).containsExactly("SeatsHoldFailed");
+    assertThat(replyField(booking, "message")).hasSize(200);
   }
 
   @Test
