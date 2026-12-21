@@ -1,17 +1,17 @@
-# Graph Report - TicketPool  (2026-12-20)
+# Graph Report - TicketPool  (2026-12-21)
 
 ## Corpus Check
-- 193 files · ~75,552 words
+- 197 files · ~77,710 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 8, .example 1)
 
 ## Summary
-- 1571 nodes · 3232 edges · 98 communities (73 shown, 25 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 363 edges (avg confidence: 0.86)
+- 1640 nodes · 3534 edges · 103 communities (80 shown, 23 thin omitted)
+- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 418 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4fe5d7be`
+- Built from commit: `6d1555d7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,13 +30,12 @@
 - with
 - steps
 - TicketPool – Thiết kế hệ thống đặt vé sự kiện (microservice)
-- CatalogClientPactTest.java
+- CatalogClient
 - File structure
-- org.springframework.jdbc.core.simple.JdbcClient
-- TestInfra.java
+- SeatCommandHandlerTest
+- SeatCommandKafkaTest.java
 - EventController.java
 - compilerOptions
-- uuid
 - org.springframework.context.annotation.Bean
 - compilerOptions
 - File structure
@@ -76,11 +75,12 @@
 - demo-inventory.sh
 - events.ts
 - App.tsx
+- SeatCommandHandlerTest.java
 - types.ts
 - EventDetailPage.test.tsx
 - OpenSaleService.java
-- JwtRoleWiringTest
-- usePolling.ts
+- EnvelopeCodec
+- EventDetailPage.tsx
 - verify-phase3.sh
 - reset-inventory.md
 - SeatRepository
@@ -89,7 +89,7 @@
 - File structure
 - .create
 - Giai đoạn 3: seat-inventory
-- react
+- dependencies
 - TicketPool
 - architecture/README.md
 - Giai đoạn 1: nền tảng
@@ -100,27 +100,34 @@
 - SeatKey
 - spring
 - inventory/web/ProblemAdvice.java
+- OutboxRelayTest
 - .doHold
 - JwtRoleWiringTest
 - scripts
+- OutboxRelay
 - inventory
-- MalformedMessageException
+- FakeCatalogClient
 - kafka
 - jwt
-- SeatSnapshotServiceTest.java
-- HoldStatus
+- SeatCommandHandler.java
+- .write
+- TestInfra
+- org.springframework.jdbc.core.simple.JdbcClient
+- org.slf4j.Logger
+- CatalogClientPactTest.java
+- .layout
 
 ## God Nodes (most connected - your core abstractions)
-1. `HoldServiceTest` - 25 edges
-2. `InventoryIntegrationTest` - 22 edges
-3. `SeatRepository` - 20 edges
-4. `EventService` - 20 edges
-5. `Event` - 20 edges
-6. `HoldService` - 19 edges
-7. `EventApiTest` - 19 edges
-8. `File structure` - 19 edges
-9. `PactVerificationTest` - 18 edges
-10. `OutboxRelayTest` - 18 edges
+1. `SeatCommandHandlerTest` - 26 edges
+2. `SeatCommandKafkaTest` - 26 edges
+3. `HoldServiceTest` - 25 edges
+4. `InventoryIntegrationTest` - 23 edges
+5. `EventService` - 20 edges
+6. `SeatRepository` - 20 edges
+7. `Event` - 20 edges
+8. `SeatCommandHandler` - 19 edges
+9. `EventApiTest` - 19 edges
+10. `File structure` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Task 16: Pact` --references--> `PactVerificationTest`  [INFERRED]
@@ -129,15 +136,15 @@
   docs/runbooks/resource-baseline.md → services/seat-inventory/src/test/java/dev/ticketpool/inventory/HoldConcurrencyTest.java
 - `The interesting part: no double sale` --references--> `HoldConcurrencyTest`  [INFERRED]
   README.md → services/seat-inventory/src/test/java/dev/ticketpool/inventory/HoldConcurrencyTest.java
-- `Task 6: Handler, listener, retry chặn và DLT (TDD)` --references--> `SavepointSpikeTest`  [INFERRED]
-  docs/superpowers/plans/2026-12-20-phase4a-messaging.md → services/seat-inventory/src/test/java/dev/ticketpool/inventory/SavepointSpikeTest.java
-- `Task 5 – seat-inventory nối vào thư viện, facts` --references--> `MessagingConfiguration`  [INFERRED]
-  docs/adr/0007-phase4a-deviations.md → libs/messaging/src/main/java/dev/ticketpool/messaging/MessagingConfiguration.java
+- `Task 6 – Handler, listener, retry chặn, DLT` --references--> `KafkaErrorHandlingConfig`  [INFERRED]
+  docs/adr/0007-phase4a-deviations.md → services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/KafkaErrorHandlingConfig.java
+- `Task 6 – Handler, listener, retry chặn, DLT` --references--> `SeatCommandHandlerTest`  [INFERRED]
+  docs/adr/0007-phase4a-deviations.md → services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatCommandHandlerTest.java
 
 ## Import Cycles
 - None detected.
 
-## Communities (98 total, 25 thin omitted)
+## Communities (103 total, 23 thin omitted)
 
 ### Community 0 - "EventListPage.tsx"
 Cohesion: 0.24
@@ -175,6 +182,10 @@ Nodes (28): name, password, url, username, health, web, include, probes (+20 mor
 Cohesion: 0.08
 Nodes (25): name, gateway, health, web, include, server, probes, issuer-uri (+17 more)
 
+### Community 9 - "Section"
+Cohesion: 0.12
+Nodes (3): SeatRow, Section, Venue
+
 ### Community 10 - "with"
 Cohesion: 0.10
 Nodes (20): runs-on, steps, jobs, build, name, on, pull_request, push (+12 more)
@@ -191,29 +202,33 @@ Nodes (23): defaults, runs-on, steps, run, jobs, build, name, on (+15 more)
 Cohesion: 0.09
 Nodes (22): 10. Ngân sách tài nguyên (máy 16 GB, ước lượng chưa đo), 11. Cấu trúc repo (monorepo), 12. Thứ tự triển khai, 13. Câu hỏi còn mở, 1. Mục tiêu và phạm vi, 2. Quyết định công nghệ, 3. Kiến trúc, 4.1 Trạng thái ghế (+14 more)
 
+### Community 14 - "CatalogClient"
+Cohesion: 0.15
+Nodes (4): CatalogClient, ClientConfigAccess, ClientConfig, CatalogClientPactTest
+
 ### Community 15 - "File structure"
 Cohesion: 0.09
 Nodes (21): File structure, Self-review, Task 0: Chuẩn bị, Task 10: SeatMap và seatKey (TDD, thuần giao diện), Task 11: Đăng nhập OIDC (Authorization Code + PKCE), Task 12: Client API, danh sách sự kiện, trang chi tiết (TDD phần hiển thị), Task 13: Nối App, định tuyến, đăng nhập; chạy thật trên trình duyệt, Task 14: E2E Playwright và Feature Map (+13 more)
 
-### Community 16 - "org.springframework.jdbc.core.simple.JdbcClient"
-Cohesion: 0.05
-Nodes (27): ADR 0007 – Phase 4a deviations and measured results, Task 0 – Mốc test (2026-12-20, JDK 25.0.5, `mvn -B test`), Task 2 – Khung libs/messaging, đóng gói, envelope, Task 3 – OutboxWriter và Inbox, Envelope, EnvelopeCodec, Inbox, OutboxWriter (+19 more)
+### Community 16 - "SeatCommandHandlerTest"
+Cohesion: 0.08
+Nodes (18): SeatEventPublisher, ReleaseReason, EXPIRED, RELEASED, OutboxSeatEventPublisher, SeatCommandHandler, SeatCommandListener, SeatMessages (+10 more)
 
-### Community 17 - "TestInfra.java"
-Cohesion: 0.05
-Nodes (13): Task 4 – Relay, KafkaOutboxPublisher, MessagingConfiguration, OutboxPublisher, PublishFailedException, OutboxRelay, Row, OutboxRelayLoop (+5 more)
+### Community 17 - "SeatCommandKafkaTest.java"
+Cohesion: 0.07
+Nodes (3): Task 6 – Handler, listener, retry chặn, DLT, KafkaTestSupport, SeatCommandKafkaTest
 
 ### Community 18 - "EventController.java"
-Cohesion: 0.11
-Nodes (4): EventSummary, PageResult, EventController, InventoryController
+Cohesion: 0.12
+Nodes (3): EventSummary, PageResult, InventoryController
 
 ### Community 19 - "compilerOptions"
 Cohesion: 0.10
 Nodes (19): compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, erasableSyntaxOnly, jsx, lib, module, moduleDetection (+11 more)
 
 ### Community 21 - "org.springframework.context.annotation.Bean"
-Cohesion: 0.06
-Nodes (13): Task 4: FACTOR_BEARER authority, SecurityConfig, RealmRoleConverterTest, AcceptAnyToken, TestcontainersConfig, SecurityConfig, CatalogClient, ClientConfigAccess (+5 more)
+Cohesion: 0.07
+Nodes (10): Task 4: FACTOR_BEARER authority, SecurityConfig, RealmRoleConverterTest, AcceptAnyToken, TestcontainersConfig, SecurityConfig, SecurityConfig, KafkaErrorHandlingConfig (+2 more)
 
 ### Community 22 - "compilerOptions"
 Cohesion: 0.12
@@ -265,7 +280,7 @@ Nodes (16): File structure, Self-review, Task 0: Chuẩn bị, Task 10: E2E tr�
 
 ### Community 42 - ".hold"
 Cohesion: 0.07
-Nodes (17): Task 1 – Spike savepoint, Task 5 – seat-inventory nối vào thư viện, facts, Task 5: seat-inventory nối vào thư viện: hạ tầng, cổng sự kiện ghế, facts, Hold, HoldService, SeatSnapshot, Row, Section (+9 more)
+Nodes (21): Task 5 – seat-inventory nối vào thư viện, facts, Task 5: seat-inventory nối vào thư viện: hạ tầng, cổng sự kiện ghế, facts, JwtRoleWiringTest, FakeKeycloak, Hold, HoldService, HoldStatus, ACTIVE (+13 more)
 
 ### Community 43 - "services"
 Cohesion: 0.20
@@ -303,17 +318,17 @@ Nodes (11): interval, retries, test, healthcheck, image, mem_limit, ports, profi
 Cohesion: 0.28
 Nodes (9): context, dockerfile, build, build, build, mem_limit, ports, profiles (+1 more)
 
-### Community 54 - ".open"
-Cohesion: 0.19
-Nodes (6): CatalogLayout, Row, Section, OpenSaleResult, OpenSaleService, OpenSaleServiceTest
+### Community 53 - "EventApiTest"
+Cohesion: 0.17
+Nodes (4): EventApiTest, EventServiceTest, IntegrationTest, QueryCountTest
 
-### Community 55 - "EventService"
-Cohesion: 0.15
-Nodes (6): EventService, EventRepository, SectionRepository, VenueRepository, IntegrationTest, QueryCountTest
+### Community 54 - ".open"
+Cohesion: 0.24
+Nodes (3): OpenSaleResult, NewSeat, OpenSaleServiceTest
 
 ### Community 56 - "Event"
-Cohesion: 0.11
-Nodes (7): RowLayout, SectionLayout, Event, EventStatus, DRAFT, PUBLISHED, Venue
+Cohesion: 0.17
+Nodes (5): Event, EventRepository, EventStatus, DRAFT, PUBLISHED
 
 ### Community 57 - "properties"
 Cohesion: 0.20
@@ -325,19 +340,23 @@ Nodes (9): ApiError, apiGet(), describeApiError(), texts, createEventsApi(), AUT
 
 ### Community 60 - "App.tsx"
 Cohesion: 0.14
-Nodes (16): Lint (oxlint), Other review fixes (no deviation from the plan), Pact check in web.yml, Review fixes, App(), Protected(), Shell(), AuthProvider() (+8 more)
+Nodes (17): oidc-client-ts, App(), Protected(), Shell(), AuthProvider(), CallbackPage(), AuthContext, AuthState (+9 more)
 
 ### Community 63 - "types.ts"
-Cohesion: 0.19
-Nodes (17): isUnauthorized(), EventLayout, SeatSnapshot, seatKey(), ITEMS, SeatLegend(), SeatMap(), layout (+9 more)
+Cohesion: 0.16
+Nodes (15): Lint (oxlint), Other review fixes (no deviation from the plan), Pact check in web.yml, Review fixes, EventLayout, SeatSnapshot, seatKey(), ITEMS (+7 more)
 
 ### Community 64 - "EventDetailPage.test.tsx"
 Cohesion: 0.20
 Nodes (8): event, json(), layout, removeUser, renderPage(), SeatsReply, Session(), stubApi()
 
-### Community 67 - "usePolling.ts"
-Cohesion: 0.60
-Nodes (3): Polled, Stored, usePolling()
+### Community 66 - "EnvelopeCodec"
+Cohesion: 0.15
+Nodes (8): ADR 0007 – Phase 4a deviations and measured results, Task 0 – Mốc test (2026-12-20, JDK 25.0.5, `mvn -B test`), Task 1 – Spike savepoint, Task 2 – Khung libs/messaging, đóng gói, envelope, Envelope, EnvelopeCodec, EnvelopeCodecTest, Sample
+
+### Community 67 - "EventDetailPage.tsx"
+Cohesion: 0.26
+Nodes (12): Task 9: UI seat status and polling, react, isUnauthorized(), SeatLegend(), AsyncState, useAsync(), Polled, Stored (+4 more)
 
 ### Community 68 - "verify-phase3.sh"
 Cohesion: 0.60
@@ -357,15 +376,15 @@ Nodes (14): Bằng chứng đã có trước khi viết kế hoạch (2026-12-20
 
 ### Community 74 - ".create"
 Cohesion: 0.22
-Nodes (4): CreateEventCommand, EventDetail, VenueRef, CreateEventRequest
+Nodes (5): CreateEventCommand, EventDetail, EventService, VenueRef, EventController
 
 ### Community 75 - "Giai đoạn 3: seat-inventory"
 Cohesion: 0.22
 Nodes (9): Bằng chứng test, Còn hoãn (có chủ ý), Cốt lõi: hold chạy thế nào, Giai đoạn 3: seat-inventory, Máy trạng thái ghế, Mở bán và đọc trạng thái, Phân tầng, Phía UI (+1 more)
 
-### Community 76 - "react"
-Cohesion: 0.17
-Nodes (13): oidc-client-ts, react, react-dom, dependencies, oidc-client-ts@^3.5.0, react@^19.3.1, react-dom@^19.3.1, react-router@^8.5.5 (+5 more)
+### Community 76 - "dependencies"
+Cohesion: 0.33
+Nodes (6): react-dom, dependencies, oidc-client-ts@^3.5.0, react@^19.3.1, react-dom@^19.3.1, react-router@^8.5.5
 
 ### Community 77 - "TicketPool"
 Cohesion: 0.25
@@ -384,8 +403,8 @@ Cohesion: 0.33
 Nodes (6): Giai đoạn 2: event-catalog và giao diện, Kiểm chứng, Luồng xem sơ đồ ghế, Mô hình ghế: ghế không phải là một dòng DB, Phân tầng trong event-catalog, Tầng UI
 
 ### Community 81 - "ADR 0005: Phase 3 deviations from the plan"
-Cohesion: 0.15
-Nodes (12): ADR 0005: Phase 3 deviations from the plan, Rendered hold statement (evidence for the CTE FOR UPDATE form), SeatRepository.unavailable takes holdId, Task 12: close-out, Task 2: hold, Task 5: concurrency tests, Task 6: open sale, CatalogClient, Pact, Task 8: image, compose, gateway route, verify (+4 more)
+Cohesion: 0.17
+Nodes (12): ADR 0005: Phase 3 deviations from the plan, Rendered hold statement (evidence for the CTE FOR UPDATE form), SeatRepository.unavailable takes holdId, Task 12: close-out, Task 2: hold, Task 5: concurrency tests, Task 6: open sale, CatalogClient, Pact, Task 7: web layer, security, ArchUnit (+4 more)
 
 ### Community 82 - "seat-inventory/src/main/resources/application.yaml"
 Cohesion: 0.25
@@ -404,20 +423,32 @@ Cohesion: 0.29
 Nodes (7): name, password, url, username, spring, application, datasource
 
 ### Community 86 - "inventory/web/ProblemAdvice.java"
-Cohesion: 0.08
-Nodes (8): InvalidReferenceException, NotFoundException, ProblemAdvice, CatalogEventNotFoundException, RestCatalogClient, ProblemAdvice, FakeCatalogConfig, FakeCatalogClient
+Cohesion: 0.18
+Nodes (4): InvalidReferenceException, NotFoundException, ProblemAdvice, ProblemAdvice
+
+### Community 87 - "OutboxRelayTest"
+Cohesion: 0.33
+Nodes (3): Task 4 – Relay, OutboxRelayTest, Recording
 
 ### Community 89 - "JwtRoleWiringTest"
-Cohesion: 0.36
-Nodes (3): Task 7: web layer, security, ArchUnit, Teeth evidence, JwtRoleWiringTest
+Cohesion: 0.24
+Nodes (5): CatalogLayout, Row, Section, JwtRoleWiringTest, KeycloakLikeTokens
 
 ### Community 90 - "scripts"
 Cohesion: 0.25
 Nodes (8): scripts, build, dev, e2e, lint, test, test:pact, typecheck
 
+### Community 91 - "OutboxRelay"
+Cohesion: 0.16
+Nodes (6): KafkaOutboxPublisher, MessagingConfiguration, OutboxPublisher, PublishFailedException, OutboxRelay, Row
+
 ### Community 92 - "inventory"
 Cohesion: 0.29
 Nodes (7): inventory, catalog-timeout, catalog-url, hold-ttl, max-seats-per-hold, sweeper, interval
+
+### Community 93 - "FakeCatalogClient"
+Cohesion: 0.19
+Nodes (3): RestCatalogClient, FakeCatalogConfig, FakeCatalogClient
 
 ### Community 94 - "kafka"
 Cohesion: 0.33
@@ -427,29 +458,33 @@ Nodes (6): operation-timeout, admin, bootstrap-servers, listener, ack-mode, kafk
 Cohesion: 0.33
 Nodes (6): issuer-uri, jwk-set-uri, resourceserver, jwt, oauth2, security
 
-### Community 97 - "HoldStatus"
-Cohesion: 0.40
-Nodes (4): HoldStatus, ACTIVE, CONFIRMED, RELEASED
+### Community 97 - ".write"
+Cohesion: 0.27
+Nodes (3): Task 3 – OutboxWriter và Inbox, InboxTest, OutboxWriterTest
+
+### Community 102 - ".layout"
+Cohesion: 0.31
+Nodes (3): EventLayout, RowLayout, SectionLayout
 
 ## Knowledge Gaps
-- **12 isolated node(s):** `dev.ticketpool:seat-inventory`, `RELEASED`, `EXPIRED`, `dev.ticketpool:event-catalog`, `dev.ticketpool:gateway` (+7 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 531 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **12 isolated node(s):** `EXPIRED`, `RELEASED`, `dev.ticketpool:event-catalog`, `dev.ticketpool:gateway`, `dev.ticketpool:ticketpool-parent` (+7 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 541 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `usePolling()` connect `usePolling.ts` to `ADR 0005: Phase 3 deviations from the plan`, `SeatKey`, `types.ts`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
-- **What connects `dev.ticketpool:seat-inventory`, `RELEASED`, `EXPIRED` to the rest of the system?**
+- **Why does `usePolling()` connect `EventDetailPage.tsx` to `SeatKey`?**
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
+- **What connects `EXPIRED`, `RELEASED`, `dev.ticketpool:event-catalog` to the rest of the system?**
   _12 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `Adversarial review fixes (post phase 3)` connect `SeatKey` to `ADR 0005: Phase 3 deviations from the plan`, `usePolling.ts`?**
-  _High betweenness centrality (0.078) - this node is a cross-community bridge._
+- **Why does `Adversarial review fixes (post phase 3)` connect `SeatKey` to `ADR 0005: Phase 3 deviations from the plan`, `EventDetailPage.tsx`?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.06951219512195123 - nodes in this community are weakly interconnected._
-- **Why does `ADR 0005: Phase 3 deviations from the plan` connect `ADR 0005: Phase 3 deviations from the plan` to `JwtRoleWiringTest`, `ADR 0004 – Thiết kế seat-inventory (giai đoạn 3)`, `SeatKey`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `ADR 0005: Phase 3 deviations from the plan` connect `ADR 0005: Phase 3 deviations from the plan` to `EventDetailPage.tsx`, `ADR 0004 – Thiết kế seat-inventory (giai đoạn 3)`, `SeatKey`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
 - **Should `PactVerificationTest.java` be split into smaller, more focused modules?**
   _Cohesion score 0.08084163898117387 - nodes in this community are weakly interconnected._

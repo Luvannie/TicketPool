@@ -88,3 +88,24 @@ Lệch so với kế hoạch: không có.
 Lệch so với kế hoạch:
 1. Thêm `spring.kafka.admin.operation-timeout: 5s` vào `application.yaml` (phương án dự phòng của kế hoạch): khởi động khi Kafka chết giảm 46.7 s xuống 21.8 s (đo lại). Còn khoảng 10 s sau lỗi KafkaAdmin chưa truy nguyên.
 2. Thêm `SeatFactsTest` (7 test): kế hoạch hoãn test fact sang Task 6, nhưng yêu cầu chứng minh sớm rằng hold bị rollback không ghi fact và fact mang version.
+
+## Task 6 – Handler, listener, retry chặn, DLT
+
+Đo thật (JDK 25.0.5, Postgres 17 và Kafka 3.9.1 thật):
+
+- Mã nguồn do lần chạy trước để lại đã được đối chiếu từng byte với mã trong kế hoạch: `SeatCommandHandler`, `SeatCommandListener`, `KafkaErrorHandlingConfig`, `SeatCommandHandlerTest` giống hệt. `SavepointSpikeTest` bị xóa đúng như kế hoạch (spike chuyển vào `SeatCommandHandlerTest`).
+- TDD: bỏ ba lớp main tạm thời, `test-compile` đỏ `cannot find symbol: class SeatCommandHandler`; khôi phục rồi chạy: `SeatCommandHandlerTest` 11 xanh, `SeatCommandKafkaTest` 10 xanh (kế hoạch ghi 7; thêm 3, xem dưới).
+- Toàn bộ chạy ba lần liên tiếp (`mvn -B -pl services/seat-inventory -am test`): cả ba `BUILD SUCCESS`, messaging 22 và seat-inventory 88 mỗi lần, tổng 2:11, 2:05, 2:04 phút (`SeatCommandKafkaTest` 61.8 s, 62.2 s, 61.4 s; `HoldConcurrencyTest` ~17.3 s). Không có flake. gateway 4, event-catalog 36 không đổi. Chưa giải thích được vì sao các context không giành partition của nhau (bộ chạy có 4 context Spring khởi động); chỉ biết là xanh ba lần, không khẳng định an toàn.
+- Đầu-cuối thật: `holdCommandYieldsASeatsHeldReplyAndAFactWithoutBookingData` gửi thông điệp thật vào `seat-inventory.commands` (Kafka Testcontainers) và đọc `SeatsHeld` từ `seat-inventory.replies` và `seat-inventory.facts`.
+- UNVERIFIED nay đã đo, `setCommitRecovered` sau khởi động lại: test `aRecoveredPoisonMessageIsNotRedeliveredAfterTheConsumerRestarts` (dừng rồi chạy lại container) xanh: thông điệp độc không được giao lại và DLT vẫn đúng 1 bản. Nhưng test này CÓ KHÔNG RĂNG đối với cờ: đổi `setCommitRecovered(true)` thành `false` thì cả 10 test vẫn xanh (offset vẫn được container commit theo chế độ ack mặc định). Cờ này không có tác dụng quan sát được ở cấu hình hiện tại; giữ `true` theo kế hoạch.
+- Răng (mỗi đột biến chạy thật, hoàn tác, `git diff` của file rỗng):
+  - `HoldService` NESTED thành REQUIRED: 6 test `SeatCommandHandlerTest` đỏ (`holdOfATaken...`, `redelivering...`, `aDeadHoldReplay...`, `deadlockInside...` và 2 lỗi khác) cùng 3 test Kafka đỏ (`aTakenSeat...`, `everyBusinessFailure...`, `aRedeliveredBusinessFailure...`).
+  - Bỏ `inbox.firstDelivery` (`if (false)`): 8 test đỏ (4 handler, 4 Kafka, gồm `redelivering...` và `theSameMessageDeliveredTwice...`).
+  - Bỏ `addNotRetryableExceptions`: `aMalformedMessage...` vẫn xanh (đúng như kế hoạch dự đoán; chỉ chậm hơn, không phải bằng chứng cho "không retry").
+  - Handler ném lại `InventoryException` của hold thay vì trả lời lỗi: `aTakenSeat...` và `everyBusinessFailure...` đỏ. Lưu ý: chúng đỏ ở khẳng định thiếu trả lời, trước khi tới khẳng định đếm DLT; không có đột biến nào chứng minh riêng khẳng định "DLT rỗng".
+  - `setCommitRecovered(false)`: không test nào đỏ (xem trên).
+
+Lệch so với kế hoạch:
+1. `SeatCommandKafkaTest` có 10 test thay vì 7. Thêm: `everyBusinessFailureIsOneReplyAndNeverReachesTheDeadLetterTopic` (đếm DLT = 0 cho hold ghế đã bị giữ, replay hold chết, confirm sau hết hạn, release sau confirm, và 9 dòng inbox), `aRedeliveredBusinessFailureProducesNoSecondReply` (gửi 3 lần cùng messageId), `aRecoveredPoisonMessageIsNotRedeliveredAfterTheConsumerRestarts`. Lý do: yêu cầu chứng minh lỗi nghiệp vụ được tiêu thụ và không bao giờ sang DLT, và giải quyết UNVERIFIED `setCommitRecovered`.
+2. Tổng seat-inventory là 88, không phải 78 của kế hoạch (71 sau Task 5 trừ 4 spike cộng 11 và 10 = 88).
+3. Không cần thuộc tính `autoStartup` cho listener: bộ xanh ba lần.

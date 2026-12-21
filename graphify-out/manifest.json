@@ -600,8 +600,8 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/resources/application.yaml": {
-    "mtime": 1797784064.0800738,
-    "seen": 1797784209.8983817,
+    "mtime": 1797785279.6092272,
+    "seen": 1797860394.9165847,
     "ast_hash": "c29f78c1d16388c7e49a8df479b40dc2",
     "semantic_hash": ""
   },
@@ -648,8 +648,8 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/HoldService.java": {
-    "mtime": 1797783908.28261,
-    "seen": 1797784209.8964648,
+    "mtime": 1797859525.519477,
+    "seen": 1797860394.911596,
     "ast_hash": "267b2263b3962c2229c5aa2709e1e41e",
     "semantic_hash": ""
   },
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1797784165.5493634,
-    "seen": 1797784209.8903685,
+    "mtime": 1797860218.4154098,
+    "seen": 1797860394.901538,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -947,12 +947,6 @@
     "ast_hash": "22115163285719bb961c7ad1b33800b0",
     "semantic_hash": ""
   },
-  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/SavepointSpikeTest.java": {
-    "mtime": 1797782402.043365,
-    "seen": 1797782529.4371588,
-    "ast_hash": "fc0f931d7483c9a9bb38042590ede0d0",
-    "semantic_hash": ""
-  },
   "README.md": {
     "mtime": 1797778249.4153244,
     "seen": 1797782529.4404645,
@@ -966,9 +960,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0007-phase4a-deviations.md": {
-    "mtime": 1797784206.586532,
-    "seen": 1797784209.9041624,
-    "ast_hash": "be1c829edbb041b384e962116d55b90b",
+    "mtime": 1797860389.1702366,
+    "seen": 1797860394.9257133,
+    "ast_hash": "47e99dbae9af645b05becb9d37477173",
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
@@ -1149,6 +1143,36 @@
     "mtime": 1797783617.2894258,
     "seen": 1797784209.8991196,
     "ast_hash": "175ea229181422adfef9b73f4f1875d8",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/KafkaErrorHandlingConfig.java": {
+    "mtime": 1797859772.8667674,
+    "seen": 1797860394.9154747,
+    "ast_hash": "0cb632cd5237cee385354368ac9c8cf8",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/SeatCommandHandler.java": {
+    "mtime": 1797859904.6757088,
+    "seen": 1797860394.9156415,
+    "ast_hash": "82a0b9482d99eb5b7dcbc9e0a43c147c",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/SeatCommandListener.java": {
+    "mtime": 1797784283.2698574,
+    "seen": 1797860394.9156444,
+    "ast_hash": "3fa9efa24883e381685d98359025cd34",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatCommandHandlerTest.java": {
+    "mtime": 1797784261.9947085,
+    "seen": 1797860394.9181244,
+    "ast_hash": "2796467af4e2f060cb452273448c3413",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatCommandKafkaTest.java": {
+    "mtime": 1797785118.2350059,
+    "seen": 1797860394.9181273,
+    "ast_hash": "242e5d241caa34a24e4f2210359e85b0",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
