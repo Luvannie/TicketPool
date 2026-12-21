@@ -1,0 +1,8 @@
+title = "TicketPool gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "graphify-out is machine-generated tool output (hashed node ids in a JSON cache); its hex strings match generic-api-key but are not secrets."
+paths = ['''(^|/)graphify-out/''']
