@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797778249.4153244,
-    "seen": 1797782529.4404645,
-    "ast_hash": "b0a4c3a68cc8c4ee2343207f03698e62",
+    "mtime": 1797863792.263693,
+    "seen": 1797863801.61932,
+    "ast_hash": "21c56eb3583698dedaa08ee8448fb48a",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -960,15 +960,15 @@
     "semantic_hash": ""
   },
   "docs/adr/0007-phase4a-deviations.md": {
-    "mtime": 1797863667.603961,
-    "seen": 1797863674.4605348,
-    "ast_hash": "4fc428936d2bb563ec611a23e2919a0e",
+    "mtime": 1797863681.007069,
+    "seen": 1797863801.6200137,
+    "ast_hash": "2513dfea709bc1a8577882e3cfaa4c07",
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
-    "mtime": 1797778249.4168706,
-    "seen": 1797782529.4406736,
-    "ast_hash": "7b08d266ab72d01c7e6b1daf4a39bf27",
+    "mtime": 1797863789.539348,
+    "seen": 1797863801.6200168,
+    "ast_hash": "2b3f433fc92428c0c19d9581ee7a087b",
     "semantic_hash": ""
   },
   "docs/architecture/phase-1-foundation.md": {
@@ -1203,6 +1203,12 @@
     "mtime": 1797861482.0527923,
     "seen": 1797863674.4285436,
     "ast_hash": "87164c553c4326485b1e4b3dd2c796ce",
+    "semantic_hash": ""
+  },
+  "docs/architecture/phase-4a-messaging.md": {
+    "mtime": 1797863771.2915547,
+    "seen": 1797863801.6206017,
+    "ast_hash": "e9a65c16c6531d89f8d660d9c8950d48",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
