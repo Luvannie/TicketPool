@@ -2,9 +2,9 @@ name: seat-inventory
 on:
   push:
     branches: [main, master]
-    paths: ['services/seat-inventory/**', 'pacts/**', 'pom.xml', '.github/workflows/seat-inventory.yml']
+    paths: ['services/seat-inventory/**', 'libs/**', 'pacts/**', 'pom.xml', '.github/workflows/seat-inventory.yml']
   pull_request:
-    paths: ['services/seat-inventory/**', 'pacts/**', 'pom.xml', '.github/workflows/seat-inventory.yml']
+    paths: ['services/seat-inventory/**', 'libs/**', 'pacts/**', 'pom.xml', '.github/workflows/seat-inventory.yml']
 permissions:
   contents: read
 jobs:

@@ -1,9 +1,11 @@
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY pom.xml .
+COPY libs/messaging/pom.xml libs/messaging/pom.xml
 COPY services/gateway/pom.xml services/gateway/pom.xml
 COPY services/event-catalog/pom.xml services/event-catalog/pom.xml
 COPY services/seat-inventory/pom.xml services/seat-inventory/pom.xml
+COPY libs/messaging libs/messaging
 COPY services/seat-inventory services/seat-inventory
 RUN mvn -q -B -pl services/seat-inventory -am package -DskipTests
 

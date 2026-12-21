@@ -15,11 +15,14 @@
     <spring-boot.version>4.2.1</spring-boot.version>
     <spring-cloud.version>2026.0.1</spring-cloud.version>
     <archunit.version>1.5.1</archunit.version>
+    <lz4-java.version>1.11.4</lz4-java.version>
+    <snappy-java.version>1.1.10.9</snappy-java.version>
     <maven.compiler.parameters>true</maven.compiler.parameters>
     <argLine>-Duser.timezone=UTC</argLine>
   </properties>
 
   <modules>
+    <module>libs/messaging</module>
     <module>services/gateway</module>
     <module>services/event-catalog</module>
     <module>services/seat-inventory</module>
@@ -46,6 +49,16 @@
         <artifactId>archunit-junit5</artifactId>
         <version>${archunit.version}</version>
         <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy-java.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

@@ -7,13 +7,45 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/inventory}
     username: ${DB_USER:inventory}
     password: ${DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      buffer-memory: 4MB
+      batch-size: 16KB
+      properties:
+        enable.idempotence: true
+        linger.ms: 0
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      group-id: seat-inventory
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 20
+      properties:
+        fetch.max.bytes: 1048576
+        max.partition.fetch.bytes: 262144
+    admin:
+      fail-fast: true
+      operation-timeout: 5s
+    listener:
+      ack-mode: record
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/ticketpool}
           jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/ticketpool/protocol/openid-connect/certs}
+messaging:
+  relay:
+    batch-size: 100
+    poll-interval: 300ms
+    ack-timeout: 5s
 inventory:
+  sweeper:
+    interval: PT5S
   catalog-url: ${CATALOG_URL:http://localhost:8081}
   hold-ttl: PT10M
   max-seats-per-hold: 8

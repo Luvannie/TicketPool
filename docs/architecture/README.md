@@ -7,28 +7,30 @@
 | [phase-1-foundation.md](phase-1-foundation.md) | Hạ tầng, đăng nhập, cổng vào | Request đi vào hệ thống bằng cách nào, ai kiểm token? |
 | [phase-2-catalog-ui.md](phase-2-catalog-ui.md) | event-catalog và UI React | Dữ liệu sự kiện và sơ đồ ghế đi từ DB tới màn hình ra sao? |
 | [phase-3-seat-inventory.md](phase-3-seat-inventory.md) | seat-inventory | Làm sao một ghế không bao giờ bán hai lần? |
+| [phase-4a-messaging.md](phase-4a-messaging.md) | libs/messaging và seat-inventory qua Kafka | Làm sao lệnh đến đúng một lần, trả lời đúng một lần? |
 
-## Hệ thống sau giai đoạn 3
+## Hệ thống sau giai đoạn 4a
 
 ```mermaid
 flowchart LR
-  user([Người dùng]) --> web[Web React :5173]
-  web -- OIDC PKCE --> kc[Keycloak :8180]
-  web -- Bearer JWT --> gw[Gateway :8080]
-  gw -- /api/events/** --> cat[event-catalog :8081]
-  gw -- /api/inventory/** --> inv[seat-inventory :8082]
-  inv -- REST + JWT của organizer --> cat
-  cat --> pgc[(Postgres: catalog)]
-  inv --> pgi[(Postgres: inventory)]
-  gw -. kiểm chữ ký .-> kc
-  cat -. kiểm chữ ký .-> kc
-  inv -. kiểm chữ ký .-> kc
-  kafka[(Kafka)]:::idle
-  redis[(Redis)]:::idle
+  user(["Người dùng"]) --> web["Web React :5173"]
+  web -- "OIDC PKCE" --> kc["Keycloak :8180"]
+  web -- "Bearer JWT" --> gw["Gateway :8080"]
+  gw -- "/api/events/**" --> cat["event-catalog :8081"]
+  gw -- "/api/inventory/**" --> inv["seat-inventory :8082"]
+  inv -- "REST + JWT của organizer" --> cat
+  cat --> pgc[("Postgres: catalog")]
+  inv --> pgi[("Postgres inventory:<br/>seat, hold, outbox, processed_messages")]
+  inv <-->|"commands, replies, facts"| kafka[("Kafka")]
+  booking["booking: giai đoạn 4b"]:::idle -.-> kafka
+  gw -. "kiểm chữ ký" .-> kc
+  cat -. "kiểm chữ ký" .-> kc
+  inv -. "kiểm chữ ký" .-> kc
+  redis[("Redis")]:::idle
   classDef idle stroke-dasharray: 5 5,color:#888
 ```
 
-Nét đứt đậm nhạt: Kafka và Redis đã chạy trong Compose nhưng chưa service nào dùng (giai đoạn 4 trở đi).
+Nét đứt: Redis đã chạy trong Compose nhưng chưa service nào dùng; booking (giai đoạn 4b) chưa tồn tại. Kafka chỉ có seat-inventory dùng. Sơ đồ chưa được render thử.
 
 ## Bản đồ nhanh tới code
 
@@ -38,7 +40,8 @@ Nét đứt đậm nhạt: Kafka và Redis đã chạy trong Compose nhưng chư
 | Tầng của một service Spring | web → app → domain/persistence (ArchitectureTest trong từng service ép quy tắc này) |
 | Sơ đồ ghế trên UI | web/src/components/SeatMap.tsx, seatKey.ts, seatStatus.ts |
 | Chống bán trùng | services/seat-inventory/.../persistence/SeatRepository.java và HoldService.java |
-| Lý do từng quyết định | docs/adr/ (0002 seat key, 0003 và 0005 lệch kế hoạch, 0004 thiết kế seat-inventory) |
+| Outbox, relay, inbox | libs/messaging/src/main/java/dev/ticketpool/messaging/ |
+| Lý do từng quyết định | docs/adr/ (0002 seat key, 0003 và 0005 lệch kế hoạch, 0004 thiết kế seat-inventory, 0006 hợp đồng thông điệp, 0007 lệch kế hoạch 4a) |
 
 ## Cách tự khám phá bằng graphify
 
