@@ -169,3 +169,16 @@ Quyết định từ quan sát: `fail-fast: true` (đổi so với mặc định
 Bộ nhớ (một mẫu mỗi hàng, máy dev, `docker stats --no-stream`): xem `docs/runbooks/resource-baseline.md`. seat-inventory sau khởi động 361.8 MiB, sau tải 401.1 MiB (78.3 phần trăm, dưới 409.6 MiB nhưng chỉ cách 8.5 MiB). Không đổi heap hay giới hạn. Đo trước khi thêm `fail-fast` và `restart` (hai thay đổi không đụng bộ nhớ, nhưng chưa đo lại).
 
 Chưa kiểm: workflow GitHub chưa chạy thật (actionlint exit 0 ở Task 2, không chạy lại); outbox có tồn khi broker chết rồi sống lại (chỉ thử khi outbox rỗng); hold hết hạn thật sau 10 phút (script dùng `expires_at` đẩy về quá khứ).
+
+## Sau review đối kháng (2026-12-21)
+
+Hai phát hiện được chứng minh bằng lần chạy, đã sửa (mỗi cái một commit, test Kafka + Postgres thật viết trước và đã đỏ đúng lý do):
+
+1. **Trả lời lỗi quá lớn chặn relay** (đo: lệnh `HoldSeats` có khóa ghế ~1 MB, 1.048.434 B, broker nhận; `SeatKey.parse` phản chiếu khóa vào `Malformed seat key: ...` nên dòng outbox 1.048.455 B; relay ném `RecordTooLargeException` (`max.request.size` 1048576) mỗi ~300 ms và các dòng sau bị kẹt). Test `anOversizedSeatKeyYieldsOneSmallReplyThatIsSentAndDoesNotBlockTheOutbox` đỏ vì không có trả lời nào đến được (98 dòng log RecordTooLarge). Sửa hai lớp: `HoldService.validate` từ chối khóa ghế dài hơn 100 ký tự trước `SeatKey.parse`, không phản chiếu giá trị (số ghế tối đa mỗi hold đã bị chặn sẵn bởi `max-seats-per-hold`); `SeatCommandHandler` cắt `message` của mọi trả lời lỗi còn 200 ký tự. Nay trả lời nhỏ hơn 2 KB, được gửi, và `HoldSeats` bình thường sau đó vẫn ra `SeatsHeld` cùng fact (không còn dòng outbox `sent_at is null`).
+2. **Owner/khóa ghế mà DB không lưu được thì không có trả lời** (đo: owner 101 ký tự hoặc owner/khóa chứa NUL qua `validate`, lỗi `DataIntegrityViolationException` ở insert hold, bị coi là lỗi kỹ thuật, 3 lần rồi DLT, booking không bao giờ nhận trả lời). Test `ownerAndSeatKeyValuesTheDatabaseCannotStoreAreInvalidRequestRepliesNotDeadLetters` đỏ vì không có `SeatsHoldFailed`. Sửa: `validate` kiểm owner (không null, tối đa 100, không NUL; khớp `hold.owner varchar(100)`) và khóa ghế (không NUL); cả ba trường hợp nay là đúng một `SeatsHoldFailed:INVALID_SEAT_REQUEST`, DLT rỗng, một dòng inbox mỗi lệnh.
+
+Biết nhưng hoãn có chủ ý:
+
+3. **Khóa inbox không có loại lệnh** (đo: `ConfirmSeats` dùng lại messageId của một `HoldSeats` đã xử lý, và `HoldSeats` của booking khác dùng cùng messageId, đều bị bỏ qua im lặng, không trả lời, offset vẫn commit). Không đổi khóa `(message_id, consumer)`; đưa thành quy tắc hợp đồng ở ADR 0006 mục 6: messageId duy nhất cho mỗi thông điệp, booking (4b) sinh UUID mới cho từng thông điệp. Cũng ghi ở đó: booking phải giới hạn độ dài khóa ghế (phòng thủ nhiều lớp) và một dòng relay không gửi được vẫn chặn outbox nên mọi đầu vào được phản chiếu phải bị chặn kích thước.
+
+Reviewer **không** thăm dò (vẫn chưa kiểm): công bằng của sweeper với 200 hold hết hạn, rebalance giữa lúc handler đang chạy, outbox tồn đọng khi broker chết, tính đơn điệu của `version` trong facts khi đồng thời.
