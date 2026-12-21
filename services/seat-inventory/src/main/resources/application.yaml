@@ -28,6 +28,7 @@ spring:
         fetch.max.bytes: 1048576
         max.partition.fetch.bytes: 262144
     admin:
+      fail-fast: true
       operation-timeout: 5s
     listener:
       ack-mode: record

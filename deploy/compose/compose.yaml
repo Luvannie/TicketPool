@@ -26,7 +26,7 @@ services:
       retries: 10
 
   kafka:
-    image: apache/kafka:3.9.0
+    image: apache/kafka:3.9.1
     profiles: [core, full]
     environment:
       KAFKA_NODE_ID: 1
@@ -40,6 +40,7 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
     ports: ["127.0.0.1:9092:9092"]
     mem_limit: 768m
@@ -97,11 +98,14 @@ services:
       DB_USER: inventory
       DB_PASSWORD: inventory-dev
       CATALOG_URL: http://event-catalog:8081
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
       KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
       JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
+    restart: on-failure
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
       event-catalog: { condition: service_started }
     ports: ["127.0.0.1:8082:8082"]
     mem_limit: 512m

@@ -68,3 +68,23 @@ Measured 2026-12-20, one sample per row, dev machine (16 GB, Docker Desktop). Co
 ### Concurrency test timing (not a throughput measurement)
 
 `HoldConcurrencyTest`, 5 tests, 9.154 s total in one `mvn -B test` run (Testcontainers Postgres, includes container start-up and test setup). It says nothing about throughput; k6 is phase 6.
+
+## seat-inventory with Kafka (phase 4a)
+
+Measured 2026-12-21, one sample per row, same dev machine (16 GB, Docker Desktop). Config unchanged: `-Xmx128m`, `-XX:MaxDirectMemorySize=64m`, limit 512m, Kafka client active (consumer, producer, admin, outbox relay, sweeper). Method: `docker compose restart seat-inventory`, wait 75 s, `docker stats --no-stream` (after start); then verify-phase1, verify-phase3, verify-phase4a, 300 `GET /api/inventory/events/{id}/seats` through the gateway with alice's token (300 of 300 returned 200), 200 `ReleaseSeats` commands for non-existent holds sent through the commands topic, wait 20 s (outbox `sent = total = 224`), `docker stats --no-stream` again.
+
+| Container | after start (75 s) | after verify + load | limit | peak / limit |
+|---|---|---|---|---|
+| seat-inventory | 361.8 MiB | 401.1 MiB | 512 MiB | 78.3% (measured) |
+| gateway | 368.1 MiB | 309.0 MiB | 512 MiB | 71.9% (measured) |
+| event-catalog | 371.2 MiB | 343.4 MiB | 512 MiB | 72.5% (measured) |
+| kafka | 384.8 MiB | 388.0 MiB | 768 MiB | 50.5% (measured) |
+| keycloak | 576.5 MiB | 576.8 MiB | 900 MiB | 64.1% (measured) |
+| postgres | 107.6 MiB | 109.2 MiB | 384 MiB | 28.4% (measured) |
+| redis | 12.0 MiB | 11.8 MiB | 128 MiB | 9.4% (measured) |
+
+- seat-inventory: 401.1 MiB is under the 409.6 MiB target (80% of 512 MiB), by 8.5 MiB. The Kafka client added about 33 MiB to the phase 3 peak (368.2 MiB). The rule is met, so no lever was pulled (heap, `MaxDirectMemorySize`, `fetch.max.bytes`, `-Xss`, `relay.batch-size` unchanged). The margin is thin and this is a single sample: treat 80% as at risk, re-measure when message volume grows.
+- Sum of the seven after-load figures: 2139.3 MiB (computed). Phase 3 e2e-time sum was 2151.0 MiB.
+- Gateway and event-catalog readings moved by tens of MiB between samples (ZGC releases memory), so the comparison across rows is noise-level; only the seat-inventory row is the subject of this measurement.
+- Taken before `spring.kafka.admin.fail-fast: true` and `restart: on-failure` were added; neither is expected to change memory, not re-measured. After the final recreate and one more verify-phase4a run seat-inventory read 366.4 MiB (71.6%).
+- Single sample, dev machine; not a production figure.

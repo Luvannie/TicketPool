@@ -128,3 +128,44 @@ Lệch so với kế hoạch:
 2. **Giới hạn của bản sửa phát hiện giai đoạn 3** ("version của snapshot không đổi khi hold hết hạn", ADR 0005 mục Known, deferred): sweeper chỉ sửa điều này **từ lúc nó chạy**, tức trễ tối đa một chu kỳ quét (mặc định `inventory.sweeper.interval` = PT5S). Giữa lúc hold hết hạn và nhịp quét kế, snapshot vẫn coi ghế quá hạn là trống mà version chưa nhảy; `SweeperTest` chỉ chứng minh version nhảy SAU `sweepOnce()`. Không phát hành bản sửa nào cho khoảng trễ đó.
 3. Sweeper không trả lời booking (ADR 0006 mục 3.2).
 4. UNVERIFIED còn lại: `SweeperScheduler` (`@Scheduled`, mặc định bật) chưa được chạy thật trong test nào (các test đặt `inventory.sweeper.enabled=false`); chỉ `sweepOnce()` được kiểm. Task 8 kiểm trên stack thật.
+
+## Task 8 – Compose, chạy thật, đo bộ nhớ
+
+Đo thật trên stack Compose (profile core), JDK 25.0.5, Docker Desktop, một máy dev. Đây là lần đầu mã chạy với Kafka thật trong Compose.
+
+Tạo lại stack và topic:
+
+- `docker compose config -q` ok. `up -d --build` exit 0; 7 container, `RestartCount` = 0 và không OOM cho cả 7 sau khởi động. Kafka `apache/kafka:3.9.1` lên khỏe, log broker `auto.create.topics.enable = false`.
+- `kafka-topics --list` có đúng `seat-inventory.commands` (3 partition), `seat-inventory.commands.DLT` (1), `seat-inventory.facts` (3), `seat-inventory.replies` (3), RF 1, cộng `__consumer_offsets`. Log seat-inventory không có `Could not configure topics` ở lần khởi động đó. `Started SeatInventoryApplication in 6.786 seconds`.
+- Lần `up` đầu có một lỗi thoáng qua: `Conflict. The container name "/771bc08292ca_ticketpool-event-catalog-1" is already in use` (container đổi tên còn sót của lần recreate trước); compose tự giải quyết, `up` exit 0 và event-catalog chạy.
+- `SweeperScheduler` (`@Scheduled`, chưa từng chạy thật trước Task 8): đã chạy trong container ngay sau khi khởi động (log `scheduling-1` của jOOQ) và nhả hold hết hạn thật trong `verify-phase4a.sh` (xem dưới). UNVERIFIED trước đó nay đã đo.
+
+`scripts/verify-phase4a.sh` (chạy thật 4 lần, `PASS phase 4a messaging` cả 4 (3 lần liền không reset giữa các lần, lần 4 sau reset inventory); mỗi lần khoảng 160 giây (đo 164 s) vì mỗi lần đọc topic là một JVM console consumer):
+
+- HoldSeats thật vào `seat-inventory.commands` bằng console producer: trả lời `SeatsHeld` trong `seat-inventory.replies`, fact `SeatsHeld` cộng đúng một trong `seat-inventory.facts` (không có bookingId), snapshot qua gateway :8080 thấy `H`.
+- HoldSeats xung đột: `SeatsHoldFailed:SEAT_ALREADY_HELD`, offset cuối của `.DLT` không đổi (0 trước và sau).
+- Hết hạn: script đẩy `hold.expires_at` về quá khứ bằng psql (không chờ 10 phút TTL, đây là mô phỏng thời gian, không phải chờ thật) rồi KHÔNG gửi lệnh nào; `SweeperScheduler` nhả trong nhịp quét (PT5S), một fact `SeatsReleased` với `reason=EXPIRED` và `version` bằng version snapshot, snapshot về `A`, booking không nhận trả lời nào từ sweeper.
+- ReleaseSeats bằng lệnh: `SeatsReleased` trả lời, fact `reason=RELEASED`, snapshot `A`.
+- verify-phase1 và verify-phase3 cũng PASS trên stack mới. Web e2e sau khi reset catalog và inventory theo runbook: `6 passed (13.5s)`.
+- Tải bộ nhớ: 200 `ReleaseSeats` cho hold không tồn tại chạy hết đường consumer, inbox, outbox, relay; `outbox` `sent = total = 224` sau 20 giây (không thông điệp kẹt).
+
+Lệch so với kế hoạch (script):
+
+1. Git Bash trên Windows đổi `/opt/kafka/bin` thành `C:/Program Files/Git/opt/...` nên `docker exec` hỏng. Script dùng `env MSYS_NO_PATHCONV=1 docker compose` (chỉ cho docker; đặt export toàn script làm hỏng `curl -o /dev/null`, exit 23, đã đo).
+2. Kế hoạch chỉ yêu cầu hold, hold xung đột, release. Thêm: kiểm DLT rỗng, kiểm fact trên topic facts, bước sweeper hết hạn (yêu cầu của lần chạy này), và chạy lại được (bookingId mới, kết thúc với ghế trống). Điều kiện đầu vẫn là ghế A:1:1 trống: `scripts/demo-inventory.sh` (do e2e chạy) giữ A:1:1 nên cần reset inventory theo runbook trước khi chạy lại.
+3. Kỳ vọng không đổi; không sửa kỳ vọng nào.
+
+Khởi động khi broker không tới được (quan sát thật, chưa quyết định từ trước):
+
+| Tình huống | Kết quả đo |
+|---|---|
+| A. `stop kafka` (container dừng, DNS `kafka` biến mất) rồi restart seat-inventory, cấu hình cũ | Crash. `KafkaAdmin` chỉ log `Could not create admin` (không chết), nhưng tạo consumer của listener ném `No resolvable bootstrap urls`, `Application run failed`. Container `exited`, `RestartCount=0` vì Compose không có chính sách restart. Không tự lành khi bật lại Kafka. |
+| B. broker tồn tại nhưng không trả lời (`docker pause`, Kafka mới chưa có topic), `fail-fast` mặc định (false) | Lên được sau 19.6 giây, `/actuator/health` UP, log `Could not configure topics`. Sau `unpause` 75 giây: broker vẫn chỉ có `__consumer_offsets`, topic KHÔNG bao giờ được tạo, consumer cảnh báo `UNKNOWN_TOPIC` mỗi giây. Dịch vụ điếc mà báo khỏe: chặn bởi auto-create tắt. |
+| C. như B nhưng `spring.kafka.admin.fail-fast: true` và `restart: on-failure` | Crash lặp (`IllegalStateException: Could not configure topics`, RestartCount 0 lên 6 trong khoảng 2 phút). Sau `unpause` lên trong 15 giây (`Started ... in 5.29 seconds`), đủ 4 topic. |
+| D. như A nhưng có `restart: on-failure` | Container lặp restart khi Kafka dừng (RestartCount 5), sau `start kafka` tự lên và health UP; outbox `sent = total = 224`. Chưa thử với outbox còn tồn trong lúc broker chết (không có lệnh nào được gửi lúc đó). |
+
+Quyết định từ quan sát: `fail-fast: true` (đổi so với mặc định false, đúng nhánh B, đo được) và `restart: on-failure` cho seat-inventory. Lý do: với auto-create tắt, khởi động không có topic là trạng thái không hợp lệ; thà chết và thử lại còn hơn sống điếc với health UP. Kế hoạch dự kiến thêm `fail-fast: false`, ngược chiều: mặc định đã là false và chính nó gây ra tình huống B, nên không áp dụng. `operation-timeout: 5s` giữ nguyên (đã có). Không có test tự động cho cấu hình này (kiểm bằng chạy Compose, tình huống B và C ở trên); `mvn -B test` toàn repo sau thay đổi: messaging 22, gateway 4, event-catalog 36, seat-inventory 96, BUILD SUCCESS.
+
+Bộ nhớ (một mẫu mỗi hàng, máy dev, `docker stats --no-stream`): xem `docs/runbooks/resource-baseline.md`. seat-inventory sau khởi động 361.8 MiB, sau tải 401.1 MiB (78.3 phần trăm, dưới 409.6 MiB nhưng chỉ cách 8.5 MiB). Không đổi heap hay giới hạn. Đo trước khi thêm `fail-fast` và `restart` (hai thay đổi không đụng bộ nhớ, nhưng chưa đo lại).
+
+Chưa kiểm: workflow GitHub chưa chạy thật (actionlint exit 0 ở Task 2, không chạy lại); outbox có tồn khi broker chết rồi sống lại (chỉ thử khi outbox rỗng); hold hết hạn thật sau 10 phút (script dùng `expires_at` đẩy về quá khứ).

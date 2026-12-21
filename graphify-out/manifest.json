@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1797778249.4153244,
-    "seen": 1797782529.4317188,
-    "ast_hash": "2dad96024d4d31cc0c02733019ff1813",
+    "mtime": 1797862689.262912,
+    "seen": 1797863674.4241037,
+    "ast_hash": "ad171a674265fa2f925410b9427a04e0",
     "semantic_hash": ""
   },
   "deploy/compose/keycloak/ticketpool-realm.json": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1797778249.4189234,
-    "seen": 1797782529.440785,
-    "ast_hash": "1b946ac49af583360d96d30e3ed61fe1",
+    "mtime": 1797863668.5360935,
+    "seen": 1797863674.4618447,
+    "ast_hash": "223093e142130fe93fc1604956cd70fb",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/resources/application.yaml": {
-    "mtime": 1797785279.6092272,
-    "seen": 1797860394.9165847,
-    "ast_hash": "c29f78c1d16388c7e49a8df479b40dc2",
+    "mtime": 1797862688.8636017,
+    "seen": 1797863674.4472172,
+    "ast_hash": "9752d0f2df69eddddf0e0017eb764735",
     "semantic_hash": ""
   },
   "docs/adr/0004-seat-inventory-design.md": {
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1797860533.0256655,
-    "seen": 1797860975.119694,
+    "mtime": 1797863530.8238156,
+    "seen": 1797863674.4275556,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -960,9 +960,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0007-phase4a-deviations.md": {
-    "mtime": 1797860971.1294024,
-    "seen": 1797860975.1454434,
-    "ast_hash": "648a56e6a248ddaa60cb22cbdbb2e7f1",
+    "mtime": 1797863667.603961,
+    "seen": 1797863674.4605348,
+    "ast_hash": "4fc428936d2bb563ec611a23e2919a0e",
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
@@ -1197,6 +1197,12 @@
     "mtime": 1797860460.9617517,
     "seen": 1797860975.1368651,
     "ast_hash": "8263600a405804f02f7dee053fc5e78d",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase4a.sh": {
+    "mtime": 1797861482.0527923,
+    "seen": 1797863674.4285436,
+    "ast_hash": "87164c553c4326485b1e4b3dd2c796ce",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
