@@ -109,3 +109,22 @@ Lệch so với kế hoạch:
 1. `SeatCommandKafkaTest` có 10 test thay vì 7. Thêm: `everyBusinessFailureIsOneReplyAndNeverReachesTheDeadLetterTopic` (đếm DLT = 0 cho hold ghế đã bị giữ, replay hold chết, confirm sau hết hạn, release sau confirm, và 9 dòng inbox), `aRedeliveredBusinessFailureProducesNoSecondReply` (gửi 3 lần cùng messageId), `aRecoveredPoisonMessageIsNotRedeliveredAfterTheConsumerRestarts`. Lý do: yêu cầu chứng minh lỗi nghiệp vụ được tiêu thụ và không bao giờ sang DLT, và giải quyết UNVERIFIED `setCommitRecovered`.
 2. Tổng seat-inventory là 88, không phải 78 của kế hoạch (71 sau Task 5 trừ 4 spike cộng 11 và 10 = 88).
 3. Không cần thuộc tính `autoStartup` cho listener: bộ xanh ba lần.
+
+## Task 7 – Sweeper và race với confirm
+
+Đo thật (JDK 25.0.5, Postgres 17 và Kafka 3.9.1 thật):
+
+- TDD: viết `SweeperTest` và `ConfirmSweeperRaceTest` trước; `test-compile` đỏ `cannot find symbol: class ExpirySweeper` (chỉ thiếu lớp đó). Sau khi hiện thực: seat-inventory `Tests run: 96, Failures: 0, Errors: 0` (88 + 7 SweeperTest + 1 race), messaging 22.
+- `ConfirmSweeperRaceTest` chạy bốn lần với mã đúng (một lần trong bộ đầy đủ, ba lần riêng): `RACE confirmed/lost` = 44/16, 47/13, 46/14, 43/17; không vi phạm; mỗi lần khoảng 23 s (kế hoạch ước 10 đến 20 s). Cả hai kết quả đều xảy ra mỗi lần.
+- Răng A (bỏ cả `.forUpdate().skipLocked()` trong `lockExpiredActive`): race test ĐỎ, **26 vi phạm trên 60 vòng**, tất cả dạng `confirm won but hold=RELEASED seat=SOLD releaseFacts=0 soldFacts=1` (ghế đã bán mà hold bị ghi đè RELEASED). Kế hoạch đo 22; số khác nhau giữa các lần chạy vì test phụ thuộc thời gian. Đã hoàn tác.
+- Răng B (giữ `FOR UPDATE`, chỉ bỏ `SKIP LOCKED`): race test **vẫn XANH** (49/11, không vi phạm). Đúng lý thuyết: ở READ COMMITTED, `FOR UPDATE` chờ khóa rồi đánh giá lại `status = 'ACTIVE'` trên dòng đã CONFIRMED nên bỏ qua nó. Vậy bất biến confirm-vs-sweeper do `FOR UPDATE` (kết hợp khóa hold phía confirm) giữ; `SKIP LOCKED` chỉ để sweeper không chờ. Test KHÔNG chứng minh được `SKIP LOCKED` riêng.
+- Răng C (bỏ `FOR UPDATE` ở `findForUpdate` phía confirm/release): race test ĐỎ nhưng dạng lỗi, không phải vi phạm bất biến: `DeadlockLoserDataAccessException: deadlock detected` trong `SeatRepository.release` (confirm khóa ghế trước hold, sweeper khóa hold rồi ghế). Đã hoàn tác.
+- Răng D (A áp lên `SweeperTest`): `twoSweepersRunningAtOnceReleaseOneExpiredHoldWithExactlyOneFact` ĐỎ ở vòng 0 (`hold handled by exactly one sweeper`: hai sweeper cùng xử lý một hold). Lưu ý: số fact vẫn là 1 vì lần nhả thứ hai không giải phóng ghế nào nên không phát fact; ràng buộc "mỗi hold một sweeper" là khẳng định tổng số hold đã xử lý bằng 1.
+- Hoàn tác từng đột biến được kiểm: `git diff --stat` chỉ còn `HoldRepository.java | 11 +++` (phương thức mới `lockExpiredActive`).
+- Đã kiểm bằng `SweeperTest` (7 test): hold hết hạn được nhả, ghế AVAILABLE, hold RELEASED, `updated_seq` tăng, version của snapshot (qua `SeatSnapshotService`) tăng, đúng một fact `SeatsReleased` mang `"version"` bằng version snapshot mới và `"reason": "EXPIRED"`, không chứa holdId; hold còn sống không bị đụng; quét hai lần vẫn một fact; ghế đã bị hold khác giữ không nằm trong fact; hold CONFIRMED không bị quét.
+
+Lệch so với kế hoạch:
+1. Thêm hai test vào `SweeperTest` (7 thay vì 5; tổng seat-inventory 96, không phải 84 của kế hoạch vốn dựa trên cơ sở 78): version của fact khớp snapshot sau khi quét, và hai sweeper chạy đồng thời trên cùng một hold hết hạn (30 vòng).
+2. **Giới hạn của bản sửa phát hiện giai đoạn 3** ("version của snapshot không đổi khi hold hết hạn", ADR 0005 mục Known, deferred): sweeper chỉ sửa điều này **từ lúc nó chạy**, tức trễ tối đa một chu kỳ quét (mặc định `inventory.sweeper.interval` = PT5S). Giữa lúc hold hết hạn và nhịp quét kế, snapshot vẫn coi ghế quá hạn là trống mà version chưa nhảy; `SweeperTest` chỉ chứng minh version nhảy SAU `sweepOnce()`. Không phát hành bản sửa nào cho khoảng trễ đó.
+3. Sweeper không trả lời booking (ADR 0006 mục 3.2).
+4. UNVERIFIED còn lại: `SweeperScheduler` (`@Scheduled`, mặc định bật) chưa được chạy thật trong test nào (các test đặt `inventory.sweeper.enabled=false`); chỉ `sweepOnce()` được kiểm. Task 8 kiểm trên stack thật.
