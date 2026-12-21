@@ -53,6 +53,10 @@ class SeatCommandKafkaTest extends InventoryIntegrationTest {
     return "{\"bookingId\":\"" + bookingId + "\",\"eventId\":\"" + eventId + "\",\"owner\":\"alice\",\"seats\":[\"" + list + "\"]}";
   }
 
+  private static String holdPayloadFor(UUID bookingId, UUID eventId, String ownerJson, String seatJson) {
+    return "{\"bookingId\":\"" + bookingId + "\",\"eventId\":\"" + eventId + "\",\"owner\":\"" + ownerJson + "\",\"seats\":[\"" + seatJson + "\"]}";
+  }
+
   private static String bookingPayload(UUID bookingId) {
     return "{\"bookingId\":\"" + bookingId + "\"}";
   }
@@ -272,6 +276,30 @@ class SeatCommandKafkaTest extends InventoryIntegrationTest {
     await().atMost(Duration.ofSeconds(10)).until(() ->
         jdbc.queryForObject("select count(*) from outbox where sent_at is null", Integer.class) == 0);
     assertThat(jdbc.queryForObject("select count(*) from outbox", Integer.class)).isEqualTo(3);
+  }
+
+  @Test
+  void ownerAndSeatKeyValuesTheDatabaseCannotStoreAreInvalidRequestRepliesNotDeadLetters() {
+    UUID event = openEvent();
+    UUID longOwner = UUID.randomUUID();
+    UUID nulOwner = UUID.randomUUID();
+    UUID nulKey = UUID.randomUUID();
+    KafkaTestSupport.send("seat-inventory.commands", longOwner.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", longOwner, holdPayloadFor(longOwner, event, "o".repeat(101), "A:1:1")));
+    KafkaTestSupport.send("seat-inventory.commands", nulOwner.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", nulOwner, holdPayloadFor(nulOwner, event, "al\\u0000ice", "A:1:2")));
+    KafkaTestSupport.send("seat-inventory.commands", nulKey.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", nulKey, holdPayloadFor(nulKey, event, "alice", "A:1\\u0000:3")));
+
+    for (UUID booking : List.of(longOwner, nulOwner, nulKey)) {
+      List<ConsumerRecord<String, String>> reply = replies(booking, 1);
+      assertThat(types(reply)).as("reply for %s", booking).containsExactly("SeatsHoldFailed");
+      assertThat(codeOf(reply.get(0))).isEqualTo("INVALID_SEAT_REQUEST");
+      assertThat(KafkaTestSupport.consumeKey("seat-inventory.commands.DLT", booking.toString(), 0, Duration.ofSeconds(4))).isEmpty();
+      assertThat(jdbc.queryForObject("select count(*) from outbox where message_key = ?", Integer.class, booking.toString())).isEqualTo(1);
+    }
+    assertThat(jdbc.queryForObject("select count(*) from processed_messages", Integer.class)).isEqualTo(3);
+    assertThat(holdRows()).isZero();
   }
 
   private static List<String> types(List<ConsumerRecord<String, String>> records) {

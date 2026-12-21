@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class HoldService {
 
   static final int MAX_SEAT_KEY_LENGTH = 100;
+  static final int MAX_OWNER_LENGTH = 100;
 
   private final SeatRepository seats;
   private final HoldRepository holds;
@@ -38,7 +39,7 @@ public class HoldService {
   }
 
   public Hold hold(UUID holdId, UUID eventId, String owner, List<String> seatKeys) {
-    List<SeatKey> keys = validate(seatKeys);
+    List<SeatKey> keys = validate(owner, seatKeys);
     List<String> sorted = keys.stream().map(SeatKey::value).sorted().toList();
     try {
       return tx.execute(status -> doHold(holdId, eventId, owner, keys, sorted));
@@ -113,7 +114,10 @@ public class HoldService {
   }
 
   /** Kiểm tra độ dài chạy trước SeatKey.parse: thông báo lỗi của parse phản chiếu khoá, mà trả lời lỗi đi qua outbox có giới hạn kích thước. */
-  private List<SeatKey> validate(List<String> seatKeys) {
+  private List<SeatKey> validate(String owner, List<String> seatKeys) {
+    if (owner == null || owner.length() > MAX_OWNER_LENGTH || owner.indexOf('\0') >= 0) {
+      throw new InvalidSeatRequestException("Owner must be at most " + MAX_OWNER_LENGTH + " characters without NUL");
+    }
     if (seatKeys == null || seatKeys.isEmpty()) {
       throw new InvalidSeatRequestException("At least one seat is required");
     }
@@ -125,8 +129,8 @@ public class HoldService {
     }
     List<SeatKey> keys = new ArrayList<>();
     for (String k : seatKeys) {
-      if (k != null && k.length() > MAX_SEAT_KEY_LENGTH) {
-        throw new InvalidSeatRequestException("Seat key must be at most " + MAX_SEAT_KEY_LENGTH + " characters");
+      if (k != null && (k.length() > MAX_SEAT_KEY_LENGTH || k.indexOf('\0') >= 0)) {
+        throw new InvalidSeatRequestException("Seat key must be at most " + MAX_SEAT_KEY_LENGTH + " characters without NUL");
       }
       keys.add(SeatKey.parse(k));
     }
