@@ -7,7 +7,7 @@ Giai đoạn 4 chia ba kế hoạch. ADR này chốt hợp đồng cho **cả ba
 | Kế hoạch | Nội dung | Dùng phần nào của ADR này |
 |---|---|---|
 | 4a | libs/messaging (envelope, outbox, relay, inbox) và seat-inventory qua Kafka (lệnh, trả lời, sự kiện ghế, sweeper) | mục 1-3, 6-10 |
-| 4b | payment và booking, saga chạy headless (không UI), message pact | mục 4-5 |
+| 4b | payment và booking, saga chạy headless (không UI), message pact. **Chia lại thành 4b-1 (payment) và 4b-2 (booking) bởi ADR 0008** | mục 4-5 |
 | 4c | UI giữ ghế và thanh toán | mục 5 (REST của booking), mục 3.3 (sự kiện ghế dùng cho realtime ở giai đoạn 5) |
 
 ## 1. Envelope
