@@ -123,3 +123,13 @@ Payment là consumer thứ hai, nên `KafkaErrorHandlingConfig` (retry chặn 1 
 ## Hoãn có chủ ý
 
 Giá theo hạng ghế (catalog); hoàn vé đã bán (lệnh bỏ bán ở seat-inventory); API admin và danh sách booking của tôi (4c); outbox DLQ; dọn bảng; client credentials giữa service; payment qua gateway (không cần); retry topic; tracing thật.
+
+## Errata 4b-1
+
+Thêm 2026-12-26 khi đóng 4b-1; phần thân ADR này giữ nguyên. Khi cài đặt mục 3.2 và mục 4, kế hoạch 4b-1 gặp năm chỗ ADR chưa nói. Quyết định, bằng chứng và số đo nằm ở [ADR 0009](0009-phase4b1-deviations.md), mục Task 2 và Task 3.
+
+1. **Cột `trace_id`**: mục 4 liệt kê các cột của bảng `payment` mà không có `trace_id`. Completer trả lời bất đồng bộ nên phải chép `traceId` của lệnh (ADR 0006 mục 1). Đã thêm cột `trace_id varchar(100)`.
+2. **`amount_minor` và `currency` cho phép NULL**: bia mộ VOIDED do RefundPayment đến trước ChargePayment (mục 4, dòng "không có dòng") chưa biết số tiền. Hai cột cùng NULL hoặc cùng có giá trị.
+3. **Thứ tự kiểm tra**: hai bảng của mục 4 không nói thứ tự khi nhiều dòng cùng khớp (ví dụ VOIDED cộng số tiền khác). Đã chọn: hợp lệ hóa đầu vào, chèn PENDING bằng `ON CONFLICT DO NOTHING`, khóa dòng, kiểm số tiền và tiền tệ (`PAYMENT_ID_REUSED`) trước mọi trạng thái, rồi theo trạng thái; bia mộ không có số tiền nên bỏ qua kiểm số tiền.
+4. **Token lạ và token không lưu được**: mục 3.2 cho token lạ mã `INVALID_PAYMENT_TOKEN` và mục 4 cho token quá dài mã `INVALID_PAYMENT_REQUEST`, nhưng không nói token lạ có để lại dòng hay không, và không nói về ký tự điều khiển. Đã chọn: token lạ hợp lệ tạo dòng DECLINED với `failure_code` `INVALID_PAYMENT_TOKEN` (gửi lại ra đúng trả lời đó); token quá 50 ký tự hoặc có ký tự điều khiển là `INVALID_PAYMENT_REQUEST`, không tạo dòng và bị chặn trước khi chạm DB.
+5. **`reason` của RefundPayment**: mục 4 nói "chỉ để log, tối đa 50 ký tự" và không nói gì về giá trị dài hơn. Đã chọn: không bao giờ lưu, không từ chối, không phản chiếu vào trả lời; chỉ log, cắt 50 ký tự (đọc mã, không có test cho log).

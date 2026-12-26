@@ -1,6 +1,6 @@
 # ADR 0009 – Phase 4b-1 deviations and measured results
 
-Trạng thái: đang ghi dần theo từng task của kế hoạch `docs/superpowers/plans/2026-12-22-phase4b1-payment.md`. Mỗi mục: kết quả đo thật, lệch so với ADR 0008 và lý do. Nhãn: measured (đã chạy và đọc kết quả), inferred (suy ra từ mã), guess (chưa kiểm).
+Trạng thái: đóng ở Task 8 (2026-12-26); ghi theo từng task của kế hoạch `docs/superpowers/plans/2026-12-22-phase4b1-payment.md`, mục cuối là kết luận. Mỗi mục: kết quả đo thật, lệch so với ADR 0008 và lý do. Nhãn: measured (đã chạy và đọc kết quả), inferred (suy ra từ mã), guess (chưa kiểm).
 
 ## Task 0 – Mốc test và môi trường (2026-12-26, JDK 25.0.5, mvn -B test)
 
@@ -180,3 +180,48 @@ Nhãn: measured = đã thấy trong output của lệnh chạy ở cây này; in
 **Trạng thái để lại (có chủ ý)**
 - Stack lõi `ticketpool` đang chạy (8 container), cổng host payment 18083; volume `ticketpool_pgdata` giữ nguyên. DB `payment` có 257 dòng outbox và 227 dòng `payment` (CHARGED 12, DECLINED 6, REFUNDED 3, VOIDED 206; đếm bằng psql) từ ba lần chạy script và 200 lệnh tải. DB `inventory` vừa được reset và verify-phase4a chạy trên đó.
 - Chưa kiểm: `test_random` không có kịch bản end-to-end (đã có test đơn vị với bộ sinh cố định); độ trễ `test_slow` mặc định 15 s làm script chờ tới khoảng 30 s (SLOW_WAIT_SECONDS); không đo lại bộ nhớ các container khác theo phương pháp hàng-một-mẫu (chỉ payment là chủ thể).
+
+## Kết luận phase 4b-1 (2026-12-26)
+
+Nhãn như đầu file: measured = thấy trong output của lệnh chạy ở cây này; inferred = suy ra; plan = lấy từ kế hoạch (bản sao tạm, không chạy lại ở đây). Mọi lần chạy dưới đây xảy ra ở HEAD 8ad64d4 cộng các thay đổi tài liệu chưa commit của Task 8 (chỉ docs và README, không đụng mã).
+
+### Bộ test và verify (Task 8 Step 5)
+
+- Bộ test cuối (measured, `mvn -B test` toàn reactor, `/tmp/tp-4b1/final.log`, exit=0, BUILD SUCCESS, Total time 05:37 min, chạy khi stack ticketpool và 11 container `ziptrip-*` đang chạy): libs/messaging 35, gateway 4, event-catalog 36, seat-inventory 100, payment 79; mọi module Failures: 0, Errors: 0, Skipped: 0; tổng 254. Thời gian từng module (measured, Reactor Summary): messaging 01:05 min; gateway 10.849 s; event-catalog 28.548 s; seat-inventory 02:09 min; payment 01:42 min.
+- So với kế hoạch (plan: 25, 4, 36, 99, 79, tổng 243, khoảng 4 đến 5 phút): gateway, event-catalog và payment trùng; libs/messaging hơn 10 và seat-inventory hơn 1. Phần hơn là các test của Task 5b (số từng bước đã đo ở mục Task 5b: libs/messaging 25, 30, 34, 35; seat-inventory 99 rồi 100). Mốc Task 0: 22, 4, 36, 99 (measured). Số của lần chạy này thay số của kế hoạch trong README, trong trang kiến trúc và trong mục này.
+- Bốn script verify trên stack Compose thật (measured; thứ tự phase1, reset inventory, phase3, reset inventory, phase4a, phase4b1; dòng cuối của từng log): PASS phase 1 (exit 0, 1 s); PASS phase 3 api (exit 0, 4 s); PASS phase 4a messaging (exit 0, 169 s); PASS phase 4b-1 payment (exit 0, 76 s). Kế hoạch (plan): khoảng 160 s cho 4a và 80 s cho 4b-1.
+- Image trong stack (inferred): hai container payment và seat-inventory được tạo lúc 13:43:10Z (measured, `docker inspect`, Task 7); `git log --oneline 6378e00..HEAD -- libs services pom.xml deploy` rỗng (measured), nên không có thay đổi mã hay Compose nào sau lần build đó. Task 8 không build lại image và không so hash.
+- Playwright e2e không chạy: kế hoạch nói payment không đụng web, và `git diff --stat origin/main..HEAD -- web services/gateway services/event-catalog` chỉ ra hai dòng COPY của Dockerfile (measured).
+- Log (measured): payment 0 dòng ERROR trong 20 phút trước lúc đo (`docker logs --since 20m`). seat-inventory có 5 dòng ERROR từ lúc container được tạo: hai của Task 7 và ba mới, ở 14:09:18 và 14:10:08 (luồng outbox-relay, `Application exception overridden by rollback exception`) và 14:09:19 (luồng scheduling-1, `Unexpected error occurred in scheduled task`). Giờ trùng hai lần `DROP DATABASE inventory WITH (FORCE)` của lần chạy này (giờ reset suy từ giờ chạy lệnh); nguyên nhân ngắt kết nối là inferred, như Task 7. Chỉ kiểm log của payment và seat-inventory.
+- Bộ nhớ payment (measured, hai lần `docker stats` một mẫu, ngoài phương pháp của runbook): 360.6MiB (70.44%) trước lần chạy test toàn bộ và 357.9MiB (69.90%) sau bốn script verify. Biên so với quy tắc 80% (409,6 MiB) là 48,1 MiB theo hàng bảng của runbook nhưng 18,9 MiB (tính: 409,6 trừ 390,7) theo lần đọc cao nhất từng thấy trên container này (390.7MiB, 76.3%, Task 7). README ghi cả hai con số.
+
+### Lệch so với ADR 0008 (đã ghi ở từng Task, tóm tắt)
+
+(1) cột trace_id varchar(100) để completer trả lời đúng traceId (ADR 0006 mục 1); (2) amount_minor và currency cho phép NULL cho bia mộ Refund-trước-Charge, kiểm PAYMENT_ID_REUSED chạy trước mọi trạng thái và bị bỏ qua với bia mộ không số tiền; (3) INVALID_PAYMENT_REQUEST không tạo dòng, token lạ hợp lệ tạo dòng DECLINED với failure_code INVALID_PAYMENT_TOKEN, token quá 50 ký tự hoặc có ký tự điều khiển bị từ chối trước khi chạm DB; (4) reason của Refund không bao giờ bị lưu hay phản chiếu; (5) VOIDED không xóa complete_at, điều kiện status = PENDING trong lockDuePending là bảo vệ duy nhất; (6) slow-latency mặc định 15 s nên verify chờ tới 30 s (SLOW_WAIT_SECONDS=30); (7) cổng host đọc PAYMENT_HOST_PORT vì cổng 8083 của máy dev bị container khác giữ; (8) thứ tự task: nửa trả lời nằm ở Task 4 và các COPY pom của Dockerfile nằm ở Task 2, không phải Task 5 và 6 như đề bài; (9) ngoài kế hoạch gốc, Task 5b thêm DegradingDeadLetterRecoverer (df4a6f4, a27833b) và cắt traceId trong OutboxWriter (bf228d0) vào libs/messaging. Mục "Errata 4b-1" ở cuối ADR 0008 liệt kê các chỗ ADR 0008 chưa nói (1 đến 4 và phần reason ở trên) và trỏ về đây.
+
+- Handler lỗi Kafka nằm trong libs/messaging (Task 1): KafkaErrorHandlingTest có 3 test khi tạo ở Task 1 và 9 test sau Task 5b (measured, h3 ở mục Task 5b); seat-inventory giữ các test Kafka của nó, dùng bean chung và không còn KafkaErrorHandlingConfig riêng; KafkaTestSupport chuyển sang test-jar của libs/messaging.
+
+### Lệch so với kế hoạch ở Task 8 (đã sửa tại chỗ, thay đổi nhỏ nhất)
+
+- Trang kiến trúc: khối của kế hoạch có các câu mâu thuẫn với cây này hoặc với các mục ADR trước, đã sửa: (a) "lệnh sang DLT, không có trả lời" cho đột biến bỏ giới hạn token: ở Task 5 lệnh KHÔNG sang được DLT (đẩy DLT hỏng 12 lần, RecordTooLargeException), trước Task 5b; trang nói đúng như vậy và nói chưa đo lại sau Task 5b; (b) "đúng một trả lời cho mỗi lệnh, trừ khi chưa hoàn tất" thành ba ngoại lệ có tên (Charge gặp PENDING; Charge test_slow bị Refund làm VOIDED trước khi hoàn tất không bao giờ có trả lời của Charge, theo ADR 0008 mục 4 và thử phá Task 4; lệnh hỏng sang DLT); (c) "FOR UPDATE thường đúng ADR 0008": ADR 0008 chỉ nói FOR UPDATE, không nói SKIP LOCKED (Task 4); (d) thêm DegradingDeadLetterRecoverer và giới hạn traceId, NUL và DLT thu gọn của Task 5b vào bản đồ code và mục giới hạn; (e) "bỏ điều kiện status = PENDING làm đỏ PaymentCompleterTest" giữ nguyên (measured ở Task 4), kèm câu nói test đó chạy tuần tự nên cuộc đua thật giữa Refund và completer chưa có test.
+- README: số test là 35, 100 và 79 (không phải 25, 99, 79 của kế hoạch); câu bộ nhớ của payment thêm lần đọc cao nhất 76.3% để biên không bị đọc là 48 MiB; câu "answers each exactly once" nêu ngoại lệ test_slow bị hoàn tiền khi còn PENDING.
+- Kế hoạch chạy bốn script verify liền nhau; ở đây có reset inventory theo docs/runbooks/reset-inventory.md giữa các script (thêm `--profile core`, `source /tmp/tp-4b1/env.sh`, chờ 30 s sau restart; runbook nói khoảng 15 s), vì verify-phase3 và 4a cần ghế chưa mở bán.
+- Khối kết luận của kế hoạch viết lại, không chép: mục (b) "thông điệp hỏng gần 1 MB có thể làm DLT publish thất bại" đã sửa ở Task 5b cho trường hợp RecordTooLargeException (measured ở đó), và mục (c) "traceId không bị chặn kích thước ở seat-inventory" đã sửa về kích thước bằng cú cắt 100 ký tự trong OutboxWriter (measured ở Task 5b); chỉ còn NUL và ký tự điều khiển (xem dưới).
+- Dòng trạng thái đầu file chuyển từ "đang ghi dần" sang đóng.
+- Sửa lại một câu của mục Task 3: nó viết ADR 0008 "không nói về token lạ". Đọc lại ADR 0008 (measured): bảng token ở mục 3.2 đã cho token lạ mã INVALID_PAYMENT_TOKEN. Chỗ ADR không nói là token lạ có để lại dòng hay không, và ký tự điều khiển; Errata 4b-1 của ADR 0008 ghi đúng như vậy.
+- Kế hoạch dùng `git log --oneline main..HEAD`; ở đây nhánh main chỉ có dạng `origin/main` (master là nhánh cục bộ khác), nên lệnh dùng `origin/main..HEAD`.
+- Không chạy Step 9 (mở PR và đẩy nhánh): việc của người điều phối. Khối PR của kế hoạch có số cũ (25 và 99) và các câu "same behaviour" và "Kafka tests unchanged" của seat-inventory, không còn đúng sau Task 5b; cần viết lại trước khi mở.
+
+### Chưa kiểm hoặc đã biết nhưng không sửa
+
+- Biên bộ nhớ của payment hẹp hơn hàng bảng gợi ý: lần đọc cao nhất 390.7MiB (76.3%), cách ngưỡng 18,9 MiB, nguyên nhân dao động 29,2 MiB lúc rảnh chưa tìm (Task 7).
+- Một NUL hoặc ký tự điều khiển trong traceId của lệnh seat-inventory nhiều khả năng làm cast jsonb thất bại, lệnh thành lỗi kỹ thuật rồi sang DLT không có trả lời (inferred ở Task 5b, chưa chạy). Thư viện chỉ cắt traceId còn 100 ký tự; payment mới bỏ ký tự điều khiển.
+- Facts của seat-inventory ghi traceId null nên không mang traceId của lệnh (measured ở Task 5b, đọc mã).
+- Bản DLT thu gọn chỉ kích hoạt khi lỗi đẩy là RecordTooLargeException; đường broker từ chối bất đồng bộ chưa chạy (inferred, Task 5b).
+- Quy tắc messageId của ADR 0006 mục 6 vẫn áp dụng cho booking (4b-2): khóa inbox là (message_id, consumer), nên dùng lại một messageId cho booking khác bị bỏ qua không trả lời (measured ở Task 5, test ghi lại hành vi). Booking phải sinh messageId mới cho mỗi thông điệp (ADR 0008 mục 5 làm điều đó bằng LockedBooking).
+- Không có test chạy đua thật giữa Refund và completer (PaymentCompleterTest chạy tuần tự); loại trừ lẫn nhau là suy ra từ khóa dòng (Task 3 và 4).
+- Workflow payment.yml chưa chạy trên GitHub, chỉ qua actionlint (measured ở Task 6); bước Trivy chưa chạy.
+- amountMinor sai kiểu JSON là thông điệp hỏng: sang DLT, không trả lời (measured ở Task 5). Một dòng outbox không gửi được vẫn chặn relay (không có DLQ cho outbox).
+- Throughput của completer và relay chưa đo; test_random chỉ có test đơn vị, không có kịch bản end-to-end; cơ chế vì sao nhiều context test cùng group Kafka không giành partition của nhau là giả thuyết (Spring Framework 7 tạm dừng context cache không dùng), bằng chứng duy nhất là bộ test xanh nhiều lần.
+- docs/architecture/phase-4a-messaging.md dòng 142 vẫn trỏ tới services/seat-inventory/.../messaging/KafkaErrorHandlingConfig.java, file đã xóa ở Task 1 (measured, grep). Không sửa vì nằm ngoài danh sách file của Task 8.
+- Các sơ đồ Mermaid ở trang kiến trúc và docs/architecture/README.md chưa render thử (không có mermaid-cli ở đây); trang nói rõ điều đó.

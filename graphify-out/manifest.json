@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798291630.036453,
-    "seen": 1798291763.7809715,
+    "mtime": 1798293906.8172553,
+    "seen": 1798294625.801224,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797867237.2918346,
-    "seen": 1797953991.00101,
-    "ast_hash": "21c56eb3583698dedaa08ee8448fb48a",
+    "mtime": 1798293989.9177349,
+    "seen": 1798294625.8229403,
+    "ast_hash": "8515b330e145a1bec4270b19d88ee1aa",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
-    "mtime": 1797867237.2963576,
-    "seen": 1797953991.0014274,
-    "ast_hash": "2b3f433fc92428c0c19d9581ee7a087b",
+    "mtime": 1798293965.598873,
+    "seen": 1798294625.8236265,
+    "ast_hash": "dd8dfae8c86665f6c740d6f5d309f479",
     "semantic_hash": ""
   },
   "docs/architecture/phase-1-foundation.md": {
@@ -1200,15 +1200,15 @@
     "semantic_hash": ""
   },
   "docs/adr/0008-phase4b-payment-and-booking-design.md": {
-    "mtime": 1797953965.666995,
-    "seen": 1797953991.0014255,
-    "ast_hash": "6b45da7092308078d6cbd23e0d276ca9",
+    "mtime": 1798294010.3024848,
+    "seen": 1798294625.8236213,
+    "ast_hash": "2fc4f9bba9dc8f19e52228a9aa797047",
     "semantic_hash": ""
   },
   "docs/adr/0009-phase4b1-deviations.md": {
-    "mtime": 1798293675.3739414,
-    "seen": 1798293678.4536524,
-    "ast_hash": "662dd1908d014799ed4ba18c3cee09e6",
+    "mtime": 1798294603.5832443,
+    "seen": 1798294625.8236241,
+    "ast_hash": "599b09e16ea271b97829e18fd37a2a5b",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-22-phase4b1-payment.md": {
@@ -1467,6 +1467,12 @@
     "mtime": 1798292406.3388968,
     "seen": 1798293590.9344695,
     "ast_hash": "8c7ab5f0e5318bebc813dfbfd3d911a8",
+    "semantic_hash": ""
+  },
+  "docs/architecture/phase-4b1-payment.md": {
+    "mtime": 1798293963.4478378,
+    "seen": 1798294625.8240929,
+    "ast_hash": "e882ac4f0958144902e205a605523105",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
