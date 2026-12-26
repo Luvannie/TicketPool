@@ -1,0 +1,97 @@
+# ADR 0010 – Phase 4b-2 deviations and measured results
+
+Trạng thái: đang ghi dần (Task 0 ghi 2026-12-27); ghi theo từng task của kế hoạch `docs/superpowers/plans/2026-12-26-phase4b2-booking.md`. Mỗi mục: kết quả đo thật, lệch so với kế hoạch và ADR 0008, lý do. Nhãn: measured (đã chạy trong cây làm việc này và đọc kết quả), inferred (suy ra từ mã), guess (chưa kiểm), plan (not re-run here) (nội dung chép từ kế hoạch hoặc từ ba spike của người viết kế hoạch, chạy trong bản sao tạm `/tmp/tp-4b2/scratch`, chưa chạy lại trong cây này).
+
+## Task 0 – Mốc test, môi trường (2026-12-27, JDK 25.0.5.1, HEAD 0e50a30, nhánh feat/phase4b2-booking)
+
+### Helper môi trường (ngoài repo)
+
+- `/tmp/tp-4b2/mvnq.sh`, `bg.sh`, `env.sh` ghi bằng công cụ ghi file (không bằng heredoc của `ctx_execute`). `grep -c "mvn.cmd"` trên cả ba file ra 0, 0, 0 (measured).
+- `mvnq.sh` và `bg.sh` giống hệt `/tmp/tp-4b1/` sau `sed 's#/tmp/tp-4b1#/tmp/tp-4b2#g'` (measured: `diff` rỗng). `env.sh` hơn bản 4b-1 đúng một dòng (`:8084->` cho `BOOKING_HOST_PORT=18084`) (measured).
+- Container không phải `ticketpool-*` đang giữ cổng host (measured, `docker ps`): `ziptrip-group` giữ 8083 và 9083, `ziptrip-trip` giữ 8084. Sau `source /tmp/tp-4b2/env.sh`: `PAYMENT_HOST_PORT=18083`, `BOOKING_HOST_PORT=18084` (measured).
+- Chạy nền: `ctx_execute` với `background: true` chạy `bash /tmp/tp-4b2/bg.sh t0 ...` tới `t0.done` (measured: lệnh gọi khởi động trả về ngay với `started in background`, process vẫn chạy và `t0.done` xuất hiện sau 409 s; không dùng `nohup`, `&`).
+
+### Mốc test (step 3; measured, `bash /tmp/tp-4b2/bg.sh t0 -pl libs/messaging,services/gateway,services/event-catalog,services/seat-inventory,services/payment test`)
+
+```
+exit=0
+Tests run: 62, Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0    gateway
+Tests run: 36, Failures: 0, Errors: 0, Skipped: 0   event-catalog
+Tests run: 101, Failures: 0, Errors: 0, Skipped: 0  seat-inventory
+Tests run: 90, Failures: 0, Errors: 0, Skipped: 0   payment
+BUILD SUCCESS
+```
+
+- Tổng 293 (62 + 4 + 36 + 101 + 90), đúng số kế hoạch kỳ vọng từ ADR 0009; không lệch (measured).
+- Thời gian (measured, `/tmp/tp-4b2/t0.log`): `Total time:  06:46 min`; reactor: messaging 01:22, gateway 10.752 s, event-catalog 25.591 s, seat-inventory 02:14, payment 02:33. Từ lúc bắt đầu tới `t0.done` 409 s (gồm khởi động Maven).
+- Dòng log dài nhất của `t0.log`: 538 ký tự (measured, `awk`); giới hạn 100000. `t0.log` dài 197053 byte.
+
+### Tồn kho cho Task 9 (step 4; measured, chỉ đọc)
+
+`docker exec ticketpool-postgres-1 psql -U postgres -d inventory -At -c "select status, count(*) from seat group by 1 order by 1"` ra `AVAILABLE|208` và không có trạng thái khác. 208 ≥ 10 nên Task 9 không cần `docs/runbooks/reset-inventory.md` trước. Mỗi lần verify bán 1 ghế vĩnh viễn (E21): 208 ghế đủ cho nhiều lần chạy.
+
+### Lệch so với kế hoạch (Task 0)
+
+- Bảng "Danh sách task" (dòng 64) ghi Task 0 gồm "chạy lại hai spike nhỏ trên cây làm việc", nhưng năm bước của Task 0 không nêu spike nào cần chạy lại và kế hoạch không nói đó là hai spike nào. Làm theo năm bước; không chạy spike nào ở Task 0 (measured: không có tệp spike nào được tạo). Nếu người điều phối muốn chạy lại spike A hoặc B trên cây làm việc, cần nêu rõ là spike nào.
+- Bằng chứng ba spike (`/tmp/tp-4b2/spikes.md`, ngoài repo) được chép vào cuối file này theo dòng 17 của kế hoạch; step 5 không nhắc việc đó. Đó là nội dung của người viết kế hoạch, nhãn plan (not re-run here).
+
+## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở dưới đo lại)
+
+1. Mọi mã Java của booking, mọi đoạn Java và SQL trong file này ngoài hai thứ đã chạy trong bản sao tạm (mẫu Pact ở spike A, schema V1 ở trên): **plan**, chưa biên dịch trong cây làm việc. Không có "measured" nào về hành vi của booking.
+2. Message Pact trên Linux CI và bước `git status -- pacts` ở đó; hai consumer cùng một provider `booking` trong một `@PactFolder`; răng của bản provider dùng handler thật (spike A chỉ thấy răng ở bản dựng tay).
+3. Spike B dùng `KafkaMessageListenerContainer` thuần, một broker, ba lần; chưa đo qua autoconfig Boot, khi broker khởi động lại, hay khi nhiều consumer cùng group đang rebalance. Task 4 có test Boot thật cho "topic đến muộn".
+4. Gateway chuyển tiếp header `Authorization` xuống `booking` như xuống seat-inventory (inferred từ các script cũ PASS); route `/api/bookings/**` chưa chạy.
+5. Bộ nhớ của booking (inferred 75 đến 80 phần trăm, chưa đo); tổng stack lõi sau booking (ADR 0008: khoảng 2,8 GB, inferred).
+6. Hình dạng snapshot dùng cho chọn ghế ở Task 9 đọc từ `SeatSnapshot.java` (`A`, `H`, `S`), chưa chạy; số ghế AVAILABLE hiện có trên stack: Task 0 đo.
+7. Thời lượng task (30 đến 45 phút) là ước tính, chưa đo; Task 7 đã tách thành 7a và 7b, nhưng 7a (hai module cũ, hai provider, CI) vẫn có thể sát 45 phút.
+8. Hàng đợi: `RefundFailed` gửi lại tức thì (E6) làm cạn trần trong vài giây: ghi nhận, không sửa; throughput của job hạn và relay của booking không đo.
+9. Đường đọc của `admin` chỉ có unit test (realm không có user admin); contactEmail thiếu (E11) chỉ có unit test.
+10. Không chạy `mvn` toàn reactor trong lần viết kế hoạch này; số mốc 293 test là của ADR 0009, Task 0 đo lại.
+11. Không có giới hạn kích thước thân request ở booking (ADR 0008 không đòi; Task 5 chỉ giới hạn từng trường). Một thân JSON rất lớn được Spring đọc hết trước khi từ chối: ghi vào ADR 0010, chưa đo.
+12. Mã trạng thái gateway trả khi upstream từ chối kết nối (Task 8, `BookingRouteSecurityTest`) chưa đo; test chỉ khẳng định "không phải 401/403".
+
+Cập nhật của Task 0 cho hai mục trên (measured, xem mục Task 0 ở trên): mục 10: mốc toàn reactor trên cây làm việc là 293 test (62, 4, 36, 101, 90), 0 lỗi; mục 6: số ghế AVAILABLE hiện có là 208 (chưa kiểm hình dạng snapshot `SeatSnapshot.java`, việc của Task 9). Các mục còn lại giữ nhãn plan (not re-run here).
+
+## Bằng chứng spike của kế hoạch (chép từ `/tmp/tp-4b2/spikes.md`; plan (not re-run here): đo trong bản sao tạm `/tmp/tp-4b2/scratch`, không phải cây này)
+
+Nhãn: measured-in-scratch (đã chạy trong bản sao tạm), measured-live (lệnh chỉ đọc trên stack Compose đang chạy của người điều phối), read-in-repo (đọc file ở HEAD, chưa chạy), inferred, guess.
+
+### Spike B – consumer của topic do service khác khai báo, topic chưa tồn tại lúc khởi động
+
+Mã: /tmp/tp-4b2/scratch/libs/messaging/src/test/java/dev/ticketpool/messaging/SpikeTopicOrderTest.java (KafkaMessageListenerContainer, spring-kafka 4.2.1, kafka-clients 4.4.0, broker Testcontainers apache/kafka:3.9.1 với KAFKA_AUTO_CREATE_TOPICS_ENABLE=false; mỗi probe một group.id riêng). Lệnh: bash /tmp/tp-4b2/mvnq2.sh b1 -pl libs/messaging test -Dtest=SpikeTopicOrderTest (b1, b2, b3 cùng lệnh; b3 đặt SPIKE_DELAY_MS=90000).
+Mốc: container listener start trên topic chưa có; tạo topic (3 partition, RF 1) sau một khoảng chờ; đo từ lúc tạo topic đến lúc onPartitionsAssigned có partition của topic đó.
+
+| Lần | Chờ trước khi tạo topic | default (không đổi gì) | metadata.max.age.ms=5000 | một container hai topic (một có sẵn, một chưa có), default | missingTopicsFatal=true |
+|---|---|---|---|---|---|
+| b1 | 17,2 s | 712 ms | 622 ms | 802 ms | start() ném IllegalStateException sau 539 ms |
+| b2 | 16,0 s | 989 ms | 211 ms | 816 ms | start() ném sau 370 ms |
+| b3 | 96,4 s | 215 ms | 353 ms | 320 ms | start() ném sau 374 ms |
+
+Thêm (measured-in-scratch): container khởi động SAU khi topic đã có (missingTopicsFatal=true): gán partition sau 48 ms, 55 ms, 46 ms kể từ start().
+Kết luận (measured-in-scratch, 3 lần, một broker): với cấu hình mặc định, consumer đã subscribe một topic chưa tồn tại nhận partition trong 0,2 đến 1,0 s sau khi topic được tạo, kể cả sau 96 s chờ; không phải 5 phút của metadata.max.age.ms. Không cần missing-topics-fatal, không cần chỉnh metadata.max.age.ms, không cần depends_on service_healthy. Giữ restart: on-failure như payment cho trường hợp broker chưa sẵn sàng (admin.fail-fast: true làm context chết nếu không tới được broker).
+Chưa đo: Boot autoconfig của @KafkaListener (spike dùng container thuần), broker khởi động lại giữa chừng, nhiều consumer cùng group đang rebalance.
+
+### Spike C – sự kiện từ repo và stack
+
+C1 (read-in-repo): seat-inventory là resource server JWT (SecurityConfig.java: realm_access.roles thành ROLE_*; /actuator/health/** mở; POST /api/inventory/events/*/open cần organizer; còn lại authenticated). Payment không có JWT (SecurityConfig.java: chỉ /actuator/health/**, còn lại denyAll). Gateway (WebFlux) yêu cầu JWT cho mọi đường trừ /actuator/health/**; route trong application.yaml: Path=/api/events/** tới event-catalog, Path=/api/inventory/** tới seat-inventory; KHÔNG có filter nào (không StripPrefix, không TokenRelay), nên đường dẫn đầy đủ tới service và header Authorization đi tiếp (inferred từ việc verify-phase3/4a gọi seat-inventory qua gateway bằng Bearer và PASS ở ADR 0009).
+C2 (read-in-repo): seat-inventory application.yaml: inventory.hold-ttl PT10M, max-seats-per-hold 8, sweeper.interval PT5S; SeatTopicsConfig: seat-inventory.commands (3), .replies (3), .facts (3), .commands.DLT (1), RF 1; group seat-inventory. Payment: payment.commands (3), payment.replies (3), payment.commands.DLT (1), group payment, slow-latency PT15S. DegradingDeadLetterRecoverer: đích DLT = topic gốc + ".DLT" với partition -1 (producer tự chọn), nên DLT một partition dùng được. measured-live: kafka-topics --list trên ticketpool-kafka-1 có đúng payment.commands, payment.commands.DLT, payment.replies, seat-inventory.commands, seat-inventory.commands.DLT, seat-inventory.facts, seat-inventory.replies (và __consumer_offsets): CHƯA có seat-inventory.replies.DLT, payment.replies.DLT, booking.events.
+C3 (read-in-repo + measured-live): deploy/compose/postgres/init.sql (commit 1e1a44b, commit compose đầu tiên) tạo user và DB catalog, inventory, booking, payment, notify, keycloak. measured-live (docker exec, chỉ đọc): pg_database có booking (chủ booking), payment, ...; pg_roles có booking; DB booking có 0 bảng. Kiểm mật khẩu đúng cách: pg_hba của image là trust cho 127.0.0.1 và ::1 nên kết nối loopback không chứng minh gì; kết nối qua địa chỉ container 172.25.0.2 (scram-sha-256): user booking với mật khẩu của init.sql vào được (current_user = booking), mật khẩu sai bị "password authentication failed" (đối chứng). Vậy DB và user booking ĐÃ có trên volume ticketpool_pgdata hiện tại, đến bằng cùng đường với payment (init.sql chạy lần đầu của volume, ADR 0009 Task 7); không cần bước cấp phát, Flyway của booking tạo bảng ở lần chạy đầu. Trên volume mới, init.sql cấp phát như cũ.
+C4 (measured-live): cổng host: docker ps cho ziptrip-group giữ 0.0.0.0:8083 và 9083, ziptrip-trip giữ 0.0.0.0:8084; netstat -ano cũng thấy 8083 và 8084 LISTENING. Payment của dự án này ở 127.0.0.1:18083. Booking cần BOOKING_HOST_PORT (mặc định 8084, trên máy này dùng 18084).
+C5 (read-in-repo): Keycloak realm: client ticketpool-cli public, directAccessGrantsEnabled true; user alice (customer, email alice@example.test), olivia (organizer); realm role admin có nhưng không có user admin. Script verify lấy token bằng cùng hàm token() của verify-phase3.sh (password grant, mật khẩu dev nằm sẵn trong scripts/ của repo); token sống 300 s (ADR 0008 mục 3.3).
+C6 (read-in-repo): compose.yaml: app container không có healthcheck (chỉ postgres, redis, kafka có); seat-inventory và payment: restart: on-failure; depends_on postgres và kafka service_healthy; mem_limit 512m; JAVA_OPTS -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m; cổng host payment lấy từ biến PAYMENT_HOST_PORT (mặc định 8083).
+
+### Spike A – message Pact của pact-jvm 4.7.7 trên Boot 4.2.1 / Jackson 3 (measured-in-scratch)
+
+Cách làm: bản sao tạm, thêm vào services/seat-inventory (đã có au.com.dius.pact.consumer:junit5 4.7.7 từ CatalogClientPactTest) phụ thuộc test au.com.dius.pact.provider:junit5 4.7.7 (đã dùng ở services/event-catalog). Đọc jar (jar tf): consumer-4.7.7.jar có au/com/dius/pact/consumer/MessagePactBuilder; consumer junit5 có ProviderType (ASYNCH); provider junit5 có MessageTestTarget. Mã spike: /tmp/tp-4b2/scratch/services/seat-inventory/src/test/java/dev/ticketpool/inventory/SpikeMessagePactConsumerTest.java và SpikeMessagePactProviderTest.java.
+
+1. Consumer (a1, a4, a5): @ExtendWith(PactConsumerTestExt) + @PactTestFor(providerName, providerType = ProviderType.ASYNCH, pactVersion = V4); @Pact(consumer, provider) V4Pact m(MessagePactBuilder b) { return b.expectsToReceive("...").withMetadata(Map.of("topic", ...)).withContent(PactDslJsonBody).toPact(V4Pact.class); }; test nhận List<V4Interaction.AsynchronousMessage>, đọc contentsAsString() và giải mã bằng EnvelopeCodec THẬT của libs/messaging (Jackson 3) và record thật. Kết quả: BUILD SUCCESS, Tests run: 3, Failures: 0. Lỗi biên dịch gặp và cách tránh: PactDslJsonBody.object(...).closeObject() trả DslPart, nên các trường dùng stringMatcher phải đặt TRƯỚC khi gọi closeArray hoặc closeObject; dựng payload lồng bằng chuỗi gọi liền một mạch, không tách hàm trả DslPart.
+2. Pact ghi vào ../../pacts (thuộc tính pact.rootDir của surefire trong pom seat-inventory, đã có): một file ghi cả 3 interaction, type "Asynchronous/Messages", pactSpecification 4.0, không có timestamp, không CRLF (grep -c CR = 0; .gitattributes có pacts/*.json text eol=lf). Chạy consumer test hai lần liên tiếp (a4 rồi a5) và cmp hai file: IDENTICAL. Nghĩa là bước CI "git status --porcelain -- pacts" sẽ sạch nếu pact đã commit đúng (trên Windows; Linux chưa chạy trong spike: unverified: Task 7 sẽ thấy ở lần CI đầu).
+3. Provider (a2, a3, a6): @Provider("...") + @PactFolder("../../pacts") + @TestTemplate @ExtendWith(PactVerificationInvocationContextProvider) verify(ctx) { ctx.verifyInteraction(); } + @BeforeEach setTarget(new MessageTestTarget()) + method @PactVerifyProvider("<description>") String ... (import au.com.dius.pact.provider.PactVerifyProvider). Phiên bản thật (a6): lớp test extends InventoryIntegrationTest (SpringBootTest + Testcontainers Postgres), gọi SeatCommandHandler.handle(envelope HoldSeats) rồi đọc `select envelope::text from outbox where topic='seat-inventory.replies' and message_key=?`: tin nhắn được kiểm là dòng outbox do mã sản xuất ghi. Kết quả: Tests run: 3, Failures: 0 (SeatsHeld, SeatsHoldFailed bằng cách giữ ghế hai lần, và một tin có số nguyên). Lớp test phải nằm trong package dev.ticketpool.inventory vì InventoryIntegrationTest là package-private.
+4. Răng (a3, bản provider dựng tay): đổi tên trường expiresAt thành expires trong tin của provider làm provider test đỏ: "body: $.payload Actual map is missing the following keys: expiresAt". Răng của bản provider dùng outbox thật chưa chạy: unverified: Task 7 (teeth step đổi tên một trường của record SeatsHeldReply).
+5. Matcher: stringMatcher(regex) cho UUID và thời gian ISO; stringType cho mã; integerType("amountMinor", 2500) sinh số nguyên JSON 2500 và EnvelopeCodec (từ chối số thực và chuỗi) giải mã được thành Long; eachLike("seats", PactDslJsonRootValue.stringType("A:1:1")) cho mảng chuỗi độ dài bất kỳ: provider trả 3 ghế, ví dụ có 1 ghế, vẫn PASS. Pact chỉ liệt kê trường consumer ĐỌC; provider thêm trường khác không làm đỏ (thêm eventId và seats vào SeatsHeld của provider trong a6, pact của consumer không có chúng: PASS).
+Kết luận (measured-in-scratch): message Pact dùng được hai chiều trên stack này, không cần phương án JSON thô. Chưa đo: chạy trên Linux CI; hai pact cùng provider "booking" từ hai consumer trong một @PactFolder (Task 7 thấy).
+
+### Spike D (ngoài đề bài) – schema booking V1 (measured-in-scratch)
+Module tạm services/booking-spike (bản sao payment, V1 thay bằng schema của kế hoạch): bash /tmp/tp-4b2/mvnq2.sh s3 -pl services/booking-spike -am test -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false → BUILD SUCCESS, jOOQ DDLDatabase sinh tables/Booking.java, Outbox.java, ProcessedMessages.java (SEATS là String[]). Lần đầu dùng goal generate-sources hỏng vì reactor không resolve messaging:jar ở phase đó (đã ghi nguyên nhân; dùng phase test như ADR 0009).
+SpikeBookingSchemaTest (Testcontainers Postgres 17): áp V1, 8 insert vi phạm ràng buộc đều bị từ chối, 3 insert hợp lệ vào được; explain của truy vấn job: Seq Scan trên 3 dòng.
