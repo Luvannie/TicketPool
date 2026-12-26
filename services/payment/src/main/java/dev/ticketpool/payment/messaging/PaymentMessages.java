@@ -1,0 +1,49 @@
+package dev.ticketpool.payment.messaging;
+
+import dev.ticketpool.payment.app.PaymentFailure;
+import java.util.UUID;
+
+/** Hợp đồng thông điệp của payment (ADR 0006 mục 4, ADR 0008 mục 3 và 4). Tên topic và type là chuỗi cố định. */
+public final class PaymentMessages {
+
+  public static final String COMMANDS = "payment.commands";
+  public static final String REPLIES = "payment.replies";
+  public static final String COMMANDS_DLT = COMMANDS + ".DLT";
+
+  public static final String CHARGE_PAYMENT = "ChargePayment";
+  public static final String REFUND_PAYMENT = "RefundPayment";
+
+  public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
+  public static final String PAYMENT_FAILED = "PaymentFailed";
+  public static final String PAYMENT_REFUNDED = "PaymentRefunded";
+  public static final String REFUND_FAILED = "RefundFailed";
+
+  public static final int MAX_REPLY_MESSAGE_LENGTH = 200;
+
+  private PaymentMessages() {}
+
+  /** amountMinor là Long để thiếu trường thành null (lỗi nghiệp vụ INVALID_PAYMENT_REQUEST), không thành 0. */
+  public record ChargePayment(UUID bookingId, Long amountMinor, String currency, String paymentToken) {}
+
+  public record RefundPayment(UUID bookingId, String reason) {}
+
+  public record PaymentSucceededReply(UUID bookingId, String paymentRef) {}
+
+  /** paymentRef null khi chưa từng tính tiền. */
+  public record PaymentRefundedReply(UUID bookingId, String paymentRef) {}
+
+  /** Dùng chung cho PaymentFailed và RefundFailed. */
+  public record Failure(UUID bookingId, String code, String message) {}
+
+  public static Failure failure(UUID bookingId, PaymentFailure failure) {
+    return failure(bookingId, failure.name(), failure.message());
+  }
+
+  /** Cắt thông báo còn 200 ký tự: một dòng outbox không gửi được sẽ chặn cả relay (ADR 0006 mục 6). */
+  public static Failure failure(UUID bookingId, String code, String message) {
+    String bounded = message != null && message.length() > MAX_REPLY_MESSAGE_LENGTH
+        ? message.substring(0, MAX_REPLY_MESSAGE_LENGTH)
+        : message;
+    return new Failure(bookingId, code, bounded);
+  }
+}
