@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-26)
 
 ## Corpus Check
-- 246 files · ~122,730 words
+- 246 files · ~123,030 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: (none) 8, .example 1, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f5cdc510`
+- Built from commit: `a27833b4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -152,8 +152,8 @@
 3. `PaymentCommandKafkaTest` - 26 edges
 4. `InventoryIntegrationTest` - 25 edges
 5. `HoldServiceTest` - 25 edges
-6. `KafkaErrorHandlingTest` - 22 edges
-7. `HoldService` - 22 edges
+6. `HoldService` - 22 edges
+7. `KafkaErrorHandlingTest` - 22 edges
 8. `EventService` - 20 edges
 9. `SeatCommandHandler` - 20 edges
 10. `Event` - 20 edges
@@ -588,7 +588,7 @@ Nodes (6): ADR 0007 – Phase 4a deviations and measured results, CI findings af
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `usePolling()` connect `EventDetailPage.tsx` to `SeatRepository`?**
-  _High betweenness centrality (0.098) - this node is a cross-community bridge._
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `SeatCommandKafkaTest` (e.g. with `Task 6 – Handler, listener, retry chặn, DLT` and `Task 5b – DLT de bản ghi lớn và traceId`) actually correct?**
   _`SeatCommandKafkaTest` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
@@ -596,8 +596,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
 - **Why does `Adversarial review fixes (post phase 3)` connect `SeatRepository` to `SeatKey`, `EventDetailPage.tsx`?**
-  _High betweenness centrality (0.088) - this node is a cross-community bridge._
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.06951219512195123 - nodes in this community are weakly interconnected._
 - **Why does `ADR 0005: Phase 3 deviations from the plan` connect `SeatRepository` to `EventDetailPage.tsx`, `README.md`, `JwtRoleWiringTest`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
