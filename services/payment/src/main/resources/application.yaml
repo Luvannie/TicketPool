@@ -43,6 +43,7 @@ payment:
   random-failure-rate: 0.3
   completer:
     interval: PT0.5S
+    retry-delay: PT60S
 management:
   endpoints:
     web:

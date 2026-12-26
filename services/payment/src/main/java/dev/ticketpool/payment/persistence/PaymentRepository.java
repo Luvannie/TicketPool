@@ -67,6 +67,17 @@ public class PaymentRepository {
         .fetch(PaymentRepository::toPayment);
   }
 
+  /** Lùi complete_at của một dòng PENDING đang hỏng thêm delay (đồng hồ Postgres), để nó không đứng đầu mọi lô. Dòng không còn PENDING thì không đổi. */
+  public void postpone(UUID bookingId, Duration delay) {
+    dsl.update(PAYMENT)
+        .set(PAYMENT.COMPLETE_AT,
+            DSL.field("now() + make_interval(secs => {0})", SQLDataType.TIMESTAMPWITHTIMEZONE, DSL.val(delay.toNanos() / 1e9)))
+        .set(PAYMENT.UPDATED_AT, DSL.currentOffsetDateTime())
+        .where(PAYMENT.BOOKING_ID.eq(bookingId))
+        .and(PAYMENT.STATUS.eq(PaymentStatus.PENDING.name()))
+        .execute();
+  }
+
   public void markCharged(UUID bookingId, String paymentRef) {
     transition(bookingId, PaymentStatus.CHARGED, paymentRef, null);
   }
