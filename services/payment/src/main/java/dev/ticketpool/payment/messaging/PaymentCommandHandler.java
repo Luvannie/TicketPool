@@ -6,6 +6,7 @@ import dev.ticketpool.messaging.Inbox;
 import dev.ticketpool.messaging.MalformedMessageException;
 import dev.ticketpool.payment.app.Bounded;
 import dev.ticketpool.payment.app.ChargeRequest;
+import dev.ticketpool.payment.app.PaymentFailure;
 import dev.ticketpool.payment.app.PaymentOutcome;
 import dev.ticketpool.payment.app.PaymentReplyPublisher;
 import dev.ticketpool.payment.app.PaymentService;
@@ -57,9 +58,20 @@ public class PaymentCommandHandler {
     });
   }
 
+  /**
+   * Thiếu hoặc sai bookingId là thông điệp hỏng (không có chỗ để trả lời): DLT. Payload đọc được bookingId mà các trường
+   * còn lại sai kiểu (số tiền 10.5, "100", 1e3, [1], tiền tệ là object...) là đầu vào sai của một booking cụ thể:
+   * INVALID_PAYMENT_REQUEST, khách phải biết (ADR 0008 mục 4), không tạo dòng thanh toán.
+   */
   private void charge(Envelope envelope) {
-    PaymentMessages.ChargePayment cmd = codec.payload(envelope, PaymentMessages.ChargePayment.class);
-    UUID bookingId = requireBookingId(envelope, cmd.bookingId());
+    UUID bookingId = requireBookingId(envelope, codec.payload(envelope, PaymentMessages.BookingRef.class).bookingId());
+    PaymentMessages.ChargePayment cmd;
+    try {
+      cmd = codec.payload(envelope, PaymentMessages.ChargePayment.class);
+    } catch (MalformedMessageException e) {
+      replies.publish(new PaymentOutcome.Failed(bookingId, PaymentFailure.INVALID_PAYMENT_REQUEST), envelope.traceId());
+      return;
+    }
     PaymentOutcome outcome = payments.charge(
         new ChargeRequest(bookingId, cmd.amountMinor(), cmd.currency(), cmd.paymentToken(), envelope.traceId()));
     replies.publish(outcome, envelope.traceId());

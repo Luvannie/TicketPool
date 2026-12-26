@@ -23,6 +23,9 @@ public final class PaymentMessages {
 
   private PaymentMessages() {}
 
+  /** Chỉ phần định danh của một lệnh: đọc được thì có chỗ để trả lời, kể cả khi phần còn lại của payload sai kiểu. */
+  public record BookingRef(UUID bookingId) {}
+
   /** amountMinor là Long để thiếu trường thành null (lỗi nghiệp vụ INVALID_PAYMENT_REQUEST), không thành 0. */
   public record ChargePayment(UUID bookingId, Long amountMinor, String currency, String paymentToken) {}
 

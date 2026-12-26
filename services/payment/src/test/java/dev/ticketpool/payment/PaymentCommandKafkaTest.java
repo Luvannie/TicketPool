@@ -203,23 +203,62 @@ class PaymentCommandKafkaTest extends PaymentIntegrationTest {
   void commandsThatCannotBeUnderstoodGoStraightToTheDeadLetterTopicWithNoReplyAndDoNotBlockTheNextOne() {
     UUID notJson = UUID.randomUUID();
     UUID noBookingId = UUID.randomUUID();
-    UUID wrongAmountType = UUID.randomUUID();
+    UUID noBookingIdAndWrongAmount = UUID.randomUUID();
     UUID unknownType = UUID.randomUUID();
     UUID good = UUID.randomUUID();
 
     KafkaTestSupport.send("payment.commands", notJson.toString(), "this is not json");
     KafkaTestSupport.send("payment.commands", noBookingId.toString(), envelope(UUID.randomUUID(), "ChargePayment", noBookingId,
         "{\"amountMinor\":2500,\"currency\":\"USD\"}"));
-    send(wrongAmountType, "ChargePayment", chargePayload(wrongAmountType, "\"abc\"", "USD", "test_ok"));
+    KafkaTestSupport.send("payment.commands", noBookingIdAndWrongAmount.toString(), envelope(UUID.randomUUID(), "ChargePayment",
+        noBookingIdAndWrongAmount, "{\"amountMinor\":\"abc\",\"currency\":\"USD\"}"));
     send(unknownType, "Bogus", "{\"bookingId\":\"" + unknownType + "\"}");
     send(good, "ChargePayment", chargePayload(good, "2500", "USD", "test_ok"));
 
     assertThat(types(replies(good, 1))).containsExactly("PaymentSucceeded");
-    for (UUID bad : List.of(notJson, noBookingId, wrongAmountType, unknownType)) {
+    for (UUID bad : List.of(notJson, noBookingId, noBookingIdAndWrongAmount, unknownType)) {
       assertThat(KafkaTestSupport.consumeKey("payment.commands.DLT", bad.toString(), 1, Duration.ZERO)).as("DLT for %s", bad).hasSize(1);
       assertThat(replies(bad, 0)).as("reply for %s", bad).isEmpty();
     }
     assertThat(jdbc.queryForObject("select count(*) from processed_messages", Integer.class)).isEqualTo(1);
+  }
+
+  /** ADR 0008 mục 4: đầu vào sai là lỗi nghiệp vụ. Số tiền không phải số nguyên từng được ép thành số nguyên rồi tính tiền (10.5 thành 10, "100" thành 100, 1e3 thành 1000). */
+  @Test
+  void anAmountThatIsNotAnIntegerLiteralIsAnInvalidRequestReplyAndNeverACharge() {
+    List<String> amounts = List.of("10.5", "100.99", "\"100\"", "1e3", "10.0", "\"abc\"", "true", "[1]", "1e19", "9223372036854775808");
+    List<UUID> bookings = amounts.stream().map(a -> UUID.randomUUID()).toList();
+    for (int i = 0; i < amounts.size(); i++) {
+      send(bookings.get(i), "ChargePayment", chargePayload(bookings.get(i), amounts.get(i), "USD", "test_ok"));
+    }
+
+    for (int i = 0; i < amounts.size(); i++) {
+      List<ConsumerRecord<String, String>> reply = replies(bookings.get(i), 1);
+      assertThat(types(reply)).as("replies for amountMinor %s", amounts.get(i)).containsExactly("PaymentFailed");
+      assertThat(codeOf(reply.get(0))).as("code for amountMinor %s", amounts.get(i)).isEqualTo("INVALID_PAYMENT_REQUEST");
+      assertThat(parse(reply.get(0)).get("traceId").asString()).isEqualTo("trace-1");
+    }
+    for (UUID booking : bookings) {
+      assertThat(deadLetters(booking, Duration.ofSeconds(1))).as("DLT records for booking %s", booking).isEmpty();
+    }
+    assertThat(jdbc.queryForObject("select count(*) from payment", Integer.class)).isZero();
+    assertThat(jdbc.queryForObject("select count(*) from processed_messages", Integer.class)).isEqualTo(amounts.size());
+  }
+
+  @Test
+  void aSecondChargeForTheSameBookingWithAFractionalOrTextAmountIsNotASuccess() {
+    UUID booking = UUID.randomUUID();
+
+    send(booking, "ChargePayment", chargePayload(booking, "2500", "USD", "test_ok"));
+    send(booking, "ChargePayment", chargePayload(booking, "2500.99", "USD", "test_ok"));
+    send(booking, "ChargePayment", chargePayload(booking, "\"2500\"", "USD", "test_ok"));
+    send(booking, "ChargePayment", chargePayload(booking, "2501", "USD", "test_ok"));
+
+    List<ConsumerRecord<String, String>> all = replies(booking, 4);
+    assertThat(types(all)).containsExactly("PaymentSucceeded", "PaymentFailed", "PaymentFailed", "PaymentFailed");
+    assertThat(all.stream().skip(1).map(PaymentCommandKafkaTest::codeOf).toList())
+        .containsExactly("INVALID_PAYMENT_REQUEST", "INVALID_PAYMENT_REQUEST", "PAYMENT_ID_REUSED");
+    assertThat(jdbc.queryForObject("select amount_minor from payment where booking_id = ?::uuid", Long.class, booking)).isEqualTo(2500L);
   }
 
   @Test

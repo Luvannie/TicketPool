@@ -93,6 +93,25 @@ class PaymentCommandHandlerTest extends PaymentIntegrationTest {
   }
 
   @Test
+  void aChargePayloadThatDoesNotFitItsSchemaButNamesTheBookingIsAnInvalidRequestReply() {
+    UUID booking = UUID.randomUUID();
+    Map<String, Object> objectToken = new HashMap<>(Map.of("bookingId", booking, "amountMinor", 2500, "currency", "USD"));
+    objectToken.put("paymentToken", Map.of("a", 1));
+    Envelope fractional = charge(UUID.randomUUID(), booking, 10.5, "USD", "test_ok");
+    Envelope text = charge(UUID.randomUUID(), booking, "100", "USD", "test_ok");
+    Envelope badToken = command(UUID.randomUUID(), "ChargePayment", booking, objectToken);
+
+    for (Envelope bad : List.of(fractional, text, badToken)) {
+      handler.handle(bad);
+    }
+
+    assertThat(replyTypes(booking)).containsExactly("PaymentFailed", "PaymentFailed", "PaymentFailed");
+    assertThat(replyField(booking, "code")).isEqualTo("INVALID_PAYMENT_REQUEST");
+    assertThat(jdbc.queryForObject("select count(*) from payment", Integer.class)).isZero();
+    assertThat(inboxRows()).isEqualTo(3);
+  }
+
+  @Test
   void aSlowChargeRepliesNothingUntilTheCompleterRuns() {
     UUID booking = UUID.randomUUID();
 

@@ -3,15 +3,27 @@ package dev.ticketpool.messaging;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.type.LogicalType;
 
-/** Đọc và ghi envelope bằng Jackson 3. Bỏ qua trường lạ (ADR 0006 mục 1: thêm trường là tương thích). */
+/**
+ * Đọc và ghi envelope bằng Jackson 3. Bỏ qua trường lạ (ADR 0006 mục 1: thêm trường là tương thích). Trường số nguyên
+ * chỉ nhận số nguyên: số thực (10.5, 1e3, 10.0) và chuỗi ("100") bị từ chối thay vì bị cắt hoặc ép kiểu, vì tiền là
+ * số nguyên ở đơn vị nhỏ nhất (ADR 0006 mục 1). Trường chuỗi giữ nguyên cách đọc số và boolean thành chữ.
+ */
 public final class EnvelopeCodec {
 
   private final JsonMapper mapper;
 
   public EnvelopeCodec() {
-    this(JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build());
+    this(JsonMapper.builder()
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .withCoercionConfig(LogicalType.Integer, coercion -> coercion
+            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.String, CoercionAction.Fail))
+        .build());
   }
 
   public EnvelopeCodec(JsonMapper mapper) {
