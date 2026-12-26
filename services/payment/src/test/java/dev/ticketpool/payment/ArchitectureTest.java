@@ -24,6 +24,12 @@ class ArchitectureTest {
       .should().dependOnClassesThat().resideInAPackage("..payment.jooq..");
 
   @ArchTest
+  static final ArchRule appIsFreeOfJooqKafkaAndMessaging = noClasses()
+      .that().resideInAPackage("..payment.app..")
+      .should().dependOnClassesThat().resideInAnyPackage(
+          "org.jooq..", "org.springframework.kafka..", "org.apache.kafka..", "dev.ticketpool.messaging..", "..payment.messaging..");
+
+  @ArchTest
   static final ArchRule onlyMessagingAndConfigTouchKafkaAndTheMessagingLibrary = noClasses()
       .that().resideOutsideOfPackages("..payment.messaging..", "..payment.config..")
       .should().dependOnClassesThat().resideInAnyPackage("org.springframework.kafka..", "org.apache.kafka..", "dev.ticketpool.messaging..");
