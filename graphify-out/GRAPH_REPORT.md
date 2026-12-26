@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-26)
 
 ## Corpus Check
-- 206 files · ~110,239 words
+- 206 files · ~110,290 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: (none) 8, .example 1, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2b233153`
+- Built from commit: `ccecf26d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -479,7 +479,7 @@ Cohesion: 0.50
 Nodes (4): Bản đồ nhanh tới code, Cách tự khám phá bằng graphify, Hệ thống sau giai đoạn 4a, Kiến trúc TicketPool theo từng giai đoạn
 
 ## Knowledge Gaps
-- **12 isolated node(s):** `dev.ticketpool:messaging`, `dev.ticketpool:seat-inventory`, `ACTIVE`, `CONFIRMED`, `RELEASED` (+7 more)
+- **12 isolated node(s):** `ACTIVE`, `CONFIRMED`, `RELEASED`, `dev.ticketpool:event-catalog`, `dev.ticketpool:gateway` (+7 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 572 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **28 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -487,16 +487,16 @@ Nodes (4): Bản đồ nhanh tới code, Cách tự khám phá bằng graphify, 
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `usePolling()` connect `EventDetailPage.tsx` to `SeatRepository`?**
-  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `SeatCommandKafkaTest` (e.g. with `Task 6 – Handler, listener, retry chặn, DLT` and `Task 1: Nâng bộ xử lý lỗi Kafka lên libs/messaging`) actually correct?**
   _`SeatCommandKafkaTest` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `dev.ticketpool:messaging`, `dev.ticketpool:seat-inventory`, `ACTIVE` to the rest of the system?**
+- **What connects `ACTIVE`, `CONFIRMED`, `RELEASED` to the rest of the system?**
   _12 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
 - **Why does `Adversarial review fixes (post phase 3)` connect `SeatRepository` to `EventDetailPage.tsx`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.06951219512195123 - nodes in this community are weakly interconnected._
 - **Why does `ADR 0005: Phase 3 deviations from the plan` connect `SeatRepository` to `EventDetailPage.tsx`, `CatalogClientPactTest.java`?**
-  _High betweenness centrality (0.058) - this node is a cross-community bridge._
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
