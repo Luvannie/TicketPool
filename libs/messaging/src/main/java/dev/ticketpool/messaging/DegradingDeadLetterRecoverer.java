@@ -1,0 +1,103 @@
+package dev.ticketpool.messaging;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.header.Header;
+import org.apache.kafka.common.header.internals.RecordHeaders;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.kafka.core.KafkaOperations;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.kafka.support.SendResult;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Đẩy bản ghi lỗi sang &lt;topic&gt;.DLT. Bản ghi gốc cộng header exception (stack trace cỡ 9 KB) có thể vượt
+ * max.request.size dù broker đã nhận bản gốc; khi đó, và chỉ khi đó, đẩy bản thu gọn (cùng key, giá trị nhỏ, header nhỏ,
+ * không stack trace) để partition đi tiếp thay vì bị giao lại mãi. Mọi lỗi đẩy khác, và lỗi của chính bản thu gọn,
+ * vẫn ném ra để bản ghi được thử lại: sự cố broker thật không bị nuốt.
+ */
+final class DegradingDeadLetterRecoverer extends DeadLetterPublishingRecoverer {
+
+  static final int KEY_MAX_CHARS = 100;
+  static final int VALUE_PREFIX_CHARS = 500;
+  static final int EXCEPTION_MESSAGE_MAX_CHARS = 200;
+
+  private static final Logger log = LoggerFactory.getLogger(DegradingDeadLetterRecoverer.class);
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final Set<String> KEPT_HEADERS = Set.of(KafkaHeaders.DLT_ORIGINAL_TOPIC, KafkaHeaders.DLT_ORIGINAL_PARTITION,
+      KafkaHeaders.DLT_ORIGINAL_OFFSET, KafkaHeaders.DLT_EXCEPTION_FQCN, KafkaHeaders.DLT_EXCEPTION_CAUSE_FQCN);
+
+  private record Degraded(boolean degraded, String originalTopic, int originalPartition, long originalOffset,
+      int originalKeySize, int originalValueSize, String valuePrefix) {}
+
+  DegradingDeadLetterRecoverer(KafkaOperations<?, ?> template) {
+    super(template, (record, ex) -> new TopicPartition(record.topic() + ".DLT", -1));
+  }
+
+  @Override
+  protected void publish(ProducerRecord<Object, Object> out, KafkaOperations<Object, Object> template, ConsumerRecord<?, ?> in) {
+    try {
+      publishFull(out, template, in);
+    } catch (RuntimeException failure) {
+      RecordTooLargeException tooLarge = recordTooLarge(failure);
+      if (tooLarge == null) {
+        throw failure;
+      }
+      log.warn("Dead-letter record of {}-{}@{} is too large for {} ({}); publishing a degraded record",
+          in.topic(), in.partition(), in.offset(), out.topic(), tooLarge.getMessage());
+      super.publish(degraded(out, in), template, in);
+    }
+  }
+
+  private void publishFull(ProducerRecord<Object, Object> out, KafkaOperations<Object, Object> template, ConsumerRecord<?, ?> in) {
+    CompletableFuture<SendResult<Object, Object>> sent = null;
+    try {
+      sent = template.send(out);
+    } catch (RuntimeException e) {
+      if (recordTooLarge(e) != null) {
+        throw e;
+      }
+      log.error("Dead-letter publication to {} failed for {}-{}@{}", out.topic(), in.topic(), in.partition(), in.offset(), e);
+    }
+    verifySendResult(template, out, sent, in);
+  }
+
+  private static RecordTooLargeException recordTooLarge(Throwable failure) {
+    for (Throwable t = failure; t != null; t = t.getCause()) {
+      if (t instanceof RecordTooLargeException tooLarge) {
+        return tooLarge;
+      }
+    }
+    return null;
+  }
+
+  private static ProducerRecord<Object, Object> degraded(ProducerRecord<Object, Object> out, ConsumerRecord<?, ?> in) {
+    RecordHeaders headers = new RecordHeaders();
+    for (Header header : out.headers()) {
+      if (KEPT_HEADERS.contains(header.key())) {
+        headers.add(header);
+      }
+    }
+    Header message = out.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_MESSAGE);
+    if (message != null) {
+      headers.add(KafkaHeaders.DLT_EXCEPTION_MESSAGE,
+          Text.truncate(new String(message.value(), UTF_8), EXCEPTION_MESSAGE_MAX_CHARS).getBytes(UTF_8));
+    }
+    Object key = out.key() instanceof String text ? Text.truncate(text, KEY_MAX_CHARS) : out.key();
+    return new ProducerRecord<>(out.topic(), out.partition(), key, body(in), headers);
+  }
+
+  private static String body(ConsumerRecord<?, ?> in) {
+    String prefix = in.value() instanceof String value ? Text.truncate(value, VALUE_PREFIX_CHARS) : null;
+    return JSON.writeValueAsString(new Degraded(true, in.topic(), in.partition(), in.offset(),
+        Math.max(in.serializedKeySize(), 0), Math.max(in.serializedValueSize(), 0), prefix));
+  }
+}

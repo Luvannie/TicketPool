@@ -1062,9 +1062,9 @@
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/MessagingConfiguration.java": {
-    "mtime": 1798286632.7292876,
-    "seen": 1798286705.806857,
-    "ast_hash": "184e18855156eb2c75bc9ef7071a4b6a",
+    "mtime": 1798289628.078693,
+    "seen": 1798290229.493412,
+    "ast_hash": "1f7e3f158cafc72084b24e6086e57e43",
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/OutboxPublisher.java": {
@@ -1218,9 +1218,9 @@
     "semantic_hash": ""
   },
   "libs/messaging/src/test/java/dev/ticketpool/messaging/KafkaErrorHandlingTest.java": {
-    "mtime": 1798286277.152889,
-    "seen": 1798286705.8075545,
-    "ast_hash": "d1ebfba16641f03ba3b91345ad05f610",
+    "mtime": 1798289388.5993178,
+    "seen": 1798290229.4940424,
+    "ast_hash": "051f2ab501af2ff48178659e65099071",
     "semantic_hash": ""
   },
   "libs/messaging/src/test/java/dev/ticketpool/messaging/KafkaTestSupport.java": {
@@ -1443,6 +1443,18 @@
     "mtime": 1798287969.3639097,
     "seen": 1798288719.4077957,
     "ast_hash": "ab287293d42cfb104e9abb974d8689df",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/DegradingDeadLetterRecoverer.java": {
+    "mtime": 1798289941.466663,
+    "seen": 1798290229.4928546,
+    "ast_hash": "891f800b0a1d22d7add93841e8edc4bc",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/Text.java": {
+    "mtime": 1798289623.9622786,
+    "seen": 1798290229.4938276,
+    "ast_hash": "e82f6dc9a176ab3dd200f8aca00d10a5",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
