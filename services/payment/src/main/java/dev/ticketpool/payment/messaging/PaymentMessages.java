@@ -1,5 +1,6 @@
 package dev.ticketpool.payment.messaging;
 
+import dev.ticketpool.messaging.Text;
 import dev.ticketpool.payment.app.PaymentFailure;
 import java.util.UUID;
 
@@ -41,9 +42,6 @@ public final class PaymentMessages {
 
   /** Cắt thông báo còn 200 ký tự: một dòng outbox không gửi được sẽ chặn cả relay (ADR 0006 mục 6). */
   public static Failure failure(UUID bookingId, String code, String message) {
-    String bounded = message != null && message.length() > MAX_REPLY_MESSAGE_LENGTH
-        ? message.substring(0, MAX_REPLY_MESSAGE_LENGTH)
-        : message;
-    return new Failure(bookingId, code, bounded);
+    return new Failure(bookingId, code, Text.truncate(message, MAX_REPLY_MESSAGE_LENGTH));
   }
 }

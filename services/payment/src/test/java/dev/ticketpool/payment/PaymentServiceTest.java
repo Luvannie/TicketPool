@@ -167,4 +167,13 @@ class PaymentServiceTest extends PaymentIntegrationTest {
     assertThat(outcome).isInstanceOf(Succeeded.class);
     assertThat(column(id, "trace_id")).hasSize(100).doesNotContain("\u0000");
   }
+
+  @Test
+  void aTraceIdCutThroughASurrogatePairStoresNeitherHalfOfIt() {
+    UUID id = UUID.randomUUID();
+
+    service.charge(new ChargeRequest(id, 2500L, "USD", "test_ok", "a".repeat(99) + "\uD83D\uDE00" + "zz"));
+
+    assertThat(column(id, "trace_id")).isEqualTo("a".repeat(99));
+  }
 }

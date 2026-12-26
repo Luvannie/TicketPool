@@ -70,6 +70,20 @@ class ReplyPublisherTest extends PaymentIntegrationTest {
   }
 
   @Test
+  void aTraceIdCutThroughASurrogatePairIsRepliedWithNeitherHalfOfIt() {
+    publish(new Succeeded(UUID.randomUUID(), "pay_0123456789ab"), "a".repeat(99) + "\uD83D\uDE00" + "zz");
+
+    assertThat((String) only().get("trace_id")).isEqualTo("a".repeat(99));
+  }
+
+  @Test
+  void aReplyMessageCutThroughASurrogatePairKeepsNeitherHalfOfIt() {
+    PaymentMessages.Failure failure = PaymentMessages.failure(UUID.randomUUID(), "CODE", "x".repeat(199) + "\uD83D\uDE00" + "yy");
+
+    assertThat(failure.message()).isEqualTo("x".repeat(199));
+  }
+
+  @Test
   void aReplyMessageIsCutToTwoHundredCharacters() {
     UUID id = UUID.randomUUID();
 
