@@ -27,6 +27,7 @@
     <module>services/event-catalog</module>
     <module>services/seat-inventory</module>
     <module>services/payment</module>
+    <module>services/booking</module>
   </modules>
 
   <dependencyManagement>

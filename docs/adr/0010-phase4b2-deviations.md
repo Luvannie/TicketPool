@@ -36,7 +36,82 @@ BUILD SUCCESS
 - Bảng "Danh sách task" (dòng 64) ghi Task 0 gồm "chạy lại hai spike nhỏ trên cây làm việc", nhưng năm bước của Task 0 không nêu spike nào cần chạy lại và kế hoạch không nói đó là hai spike nào. Làm theo năm bước; không chạy spike nào ở Task 0 (measured: không có tệp spike nào được tạo). Nếu người điều phối muốn chạy lại spike A hoặc B trên cây làm việc, cần nêu rõ là spike nào.
 - Bằng chứng ba spike (`/tmp/tp-4b2/spikes.md`, ngoài repo) được chép vào cuối file này theo dòng 17 của kế hoạch; step 5 không nhắc việc đó. Đó là nội dung của người viết kế hoạch, nhãn plan (not re-run here).
 
-## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở dưới đo lại)
+## Task 1 – Khung module booking và đóng gói cho CI (2026-12-27)
+
+### Test đỏ trước (measured)
+
+- Đỏ A, trước khi module có trong pom gốc: `bash /tmp/tp-4b2/mvnq.sh t1reda -pl services/booking -am test` ra `exit=1` với `Could not find the selected project in the reactor: services/booking` (đỏ vì module chưa có, đúng lý do kế hoạch nêu).
+- Đỏ B, module đã vào pom gốc, có pom và test, chưa có mã, migration, `application.yaml`: `-Dtest=SecurityTest,BookingSchemaTest,JwtRoleWiringTest,MessagingSchemaDriftTest,ArchitectureTest` ra `Tests run: 10, Failures: 6, Errors: 4`: bốn lớp test Spring lỗi `Unable to find a @SpringBootConfiguration by searching packages upwards from the test`; sáu luật ArchUnit đỏ `verifyNoEmptyShouldIfEnabled` vì chưa có lớp nào trong `dev.ticketpool.booking`.
+- Xanh lần đầu có mã, trước khi sửa hai chỗ dưới đây: `Tests run: 21, Failures: 4`. Ba luật ArchUnit (`appIsFreeOfJooqKafkaAndMessaging`, `messagingUsesAppOnly`, `webDoesNotTouchPersistence`) đỏ vì `failed to check any classes` (gói `app`, `messaging`, `web` chưa có lớp); và `BookingSchemaTest.aFailedBookingNeedsAFailureCode` đỏ vì tôi viết `contains("outcome IS DISTINCT FROM 'FAILED'")` trong khi Postgres in `(outcome)::text IS DISTINCT FROM 'FAILED'::text` (lỗi của test, sửa thành `contains("IS DISTINCT FROM 'FAILED'")`).
+
+### Số đo (measured, `bash /tmp/tp-4b2/bg.sh t1 -pl services/booking -am test`)
+
+```
+exit=0
+Tests run: 62, Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS
+```
+
+- booking 21 test: SecurityTest 3, BookingSchemaTest 7, JwtRoleWiringTest 4, MessagingSchemaDriftTest 1, ArchitectureTest 6.
+- Thời gian: `Total time:  01:47 min` (messaging 01:21, booking 25.223 s); 109 s từ lúc bắt đầu tới `t1.done`. Dòng log dài nhất của `t1.log`: 538 ký tự (giới hạn 100000; cùng số với baseline Task 0). Dòng dài nhất của mọi lần chạy Maven trong Task 0 và Task 1 (measured, `awk` trên `t0`, `t1reda`, `t1redb`, `t1green1`, `t1`, `t1teeth-a`, `t1teeth-a-after`, `t1teeth-role`, `t1b`): 538, 185, 757, 669, 538, 306, 306, 306, 538; lớn nhất 757 (lần đỏ B, do trace lỗi), mọi giá trị dưới 100000.
+- jOOQ `DDLDatabase` sinh đủ ba bảng từ V1 và V2: `tables/Booking.java`, `tables/Outbox.java`, `tables/ProcessedMessages.java` cùng ba `tables/records/*Record.java` (measured: `find target/generated-sources/jooq -name '*.java'` ra 11 tệp, gồm `DefaultCatalog`, `DefaultSchema`, `Indexes`, `Keys`, `Tables`).
+- `V1__booking.sql` giống tệp đã chạy trong spike (`/tmp/tp-4b2/booking-v1.sql`) từng byte (measured: `cmp` không in gì, exit 0) và giống khối SQL của kế hoạch sau khi bỏ chú thích và khoảng trắng (measured: so bằng script, 1166 ký tự mỗi bên). `V2__messaging.sql` giống V2 của payment (measured: `cmp`).
+- `actionlint` cho `.github/workflows/booking.yml`: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest .github/workflows/booking.yml` exit 0, không in gì (measured). Đối chứng: một workflow cố ý sai (`github.evnt`, `shell: nosuchshell`, khóa `bogus`) cho exit 1 và ba lỗi (measured). Ảnh `rhysd/actionlint:latest` có sẵn trước task này, không phải do task này kéo về, nên không xóa.
+
+- Chạy lại toàn bộ `-pl services/booking -am test` sau khi cả hai răng đã khôi phục (measured, `t1b`): libs/messaging 62, booking 21, 0 lỗi, BUILD SUCCESS, `Total time:  01:47 min`, dòng log dài nhất 538 ký tự.
+
+### Răng (a): bỏ `unique (owner, idempotency_key)` khỏi V1 (measured)
+
+Đã `git add` V1 trước khi đột biến để `git diff` có nghĩa. Xóa đúng dòng `  unique (owner, idempotency_key),` rồi `-Dtest=BookingSchemaTest`: `Tests run: 7, Failures: 1`; chỉ `BookingSchemaTest.idempotencyKeyIsUniquePerOwner` đỏ, với thông báo `[the insert must be rejected by a constraint]` (không có lỗi cú pháp SQL; sáu test kia xanh). Khôi phục bằng `git checkout -- <V1>`: `git diff` của tệp rỗng, và chạy lại `BookingSchemaTest` ra `Tests run: 7, Failures: 0`, BUILD SUCCESS. Răng làm đỏ đúng test có tên, như dự đoán.
+
+### Cổng kiểm image từ cây sạch đã commit (measured)
+
+Cây nguồn: `git archive HEAD | tar -x -C /tmp/tp-4b2/gate` trên commit `b52cffe` (cây làm việc sạch lúc đó, `git status --short` rỗng). `MSYS_NO_PATHCONV=1 docker build --progress=plain -f services/<x>/Dockerfile -t ticketpool/<x>:gate4b2 .`, mỗi service một lệnh chạy riêng tuần tự (`/tmp/tp-4b2/gate.sh <x>`):
+
+| service | exit | giây (cả lệnh build) | bước `RUN mvn ... package` |
+|---|---|---|---|
+| gateway | 0 | 33 | 29.4 s, không cache |
+| event-catalog | 0 | 42 | 39.5 s, không cache |
+| seat-inventory | 0 | 50 | 47.0 s, không cache |
+| payment | 0 | 40 | 37.8 s, không cache |
+| booking | 0 | 54 | 37.7 s, không cache |
+
+- Cả năm exit 0. Bước `RUN mvn` của mỗi image thật sự chạy (log BuildKit ghi `DONE <giây>`, không `CACHED`); các bước tải `COPY` phía trước phần lớn có cache. Tổng thời gian build bốn image cũ cộng booking: 33 + 42 + 50 + 40 + 54 = 219 s.
+- `docker run --rm --entrypoint ls ticketpool/booking:gate4b2 -la /app` ra `app.jar` 59439231 byte. Image không được khởi động (chỉ build): chưa kiểm `booking` chạy trong container (Task 8 và 9).
+- Sau đó `docker rmi` đúng năm tag `ticketpool/<x>:gate4b2`; `docker images | grep gate4b2` ra 0. Không prune, không đụng `ziptrip-*`; stack lõi vẫn 8 container `ticketpool-*` đang chạy. Ổ C còn 8.6 GB trống trước và sau (measured, `df -h /c`).
+- Log BuildKit không có dòng kéo ảnh nền (measured: `grep -a -c -i -E 'pulling|extracting'` ra 0 trên cả năm `gate-<x>.log`); hai ảnh nền `maven:3.9-eclipse-temurin-25` và `eclipse-temurin:25-jre` lấy từ cache cục bộ (inferred). Build trên runner CI sạch sẽ lâu hơn số đo ở đây (guess).
+
+### Răng (b): bỏ dòng `COPY services/booking/pom.xml` khỏi Dockerfile của gateway (measured, chỉ trong `/tmp/tp-4b2/gate`)
+
+`sed` xóa đúng dòng đó khỏi `/tmp/tp-4b2/gate/services/gateway/Dockerfile` rồi `docker build --progress=plain`: exit 1, và câu lỗi thật của Maven trong container:
+
+```
+[ERROR] Some problems were encountered while processing the POMs:
+[ERROR] Child module /src/services/booking of /src/pom.xml does not exist @
+[ERROR] The build could not read 1 project -> [Help 1]
+```
+
+Đúng như kế hoạch dự đoán (`Child module ... does not exist`). Đây là đo trực tiếp trên cây sạch của repo này; 4b-1 chỉ có kể lại từ bản sao tạm. Cây làm việc không bị đụng (`git status --short` rỗng); không image nào được tạo từ lần build hỏng.
+
+### Hai commit cho một task
+
+Cổng image cần cây đã commit nên Task 1 có hai SHA: `b52cffe` là cây đã build (mã, test, ADR chưa có mục cổng image); commit cuối là kết quả `git commit --amend` chỉ thêm mục cổng image, răng (b) và mục này vào ADR cùng `graphify-out`. SHA cuối không thể ghi trong chính ADR; báo cáo của task ghi nó, cùng kết quả `git diff --stat b52cffe <SHA cuối>` (chỉ được liệt kê `docs/adr/0010-phase4b2-deviations.md` và `graphify-out/*`).
+
+### Lệch so với kế hoạch (Task 1)
+
+- `logback-test.xml`: kế hoạch bảo "chép từ payment", nhưng payment không có tệp này (measured: `find` chỉ thấy `libs/messaging/src/test/resources/logback-test.xml`); payment và seat-inventory nhận cấu hình qua test-jar của `libs/messaging`. Booking chép tệp của `libs/messaging` (root INFO, `org.apache.kafka` WARN, `org.testcontainers` INFO) vào `services/booking/src/test/resources/` để ràng buộc không phụ thuộc thư viện. Hệ quả (measured, `t1.log`): logback in ba dòng `|-WARN` (một dòng `Resource [logback-test.xml] occurs multiple times on the classpath`, rồi hai dòng `occurs at` cho `libs/messaging/target/test-classes` và `services/booking/target/test-classes`); vô hại, cấu hình giống nhau. Log cũng có dòng `Found resource [logback-test.xml] at [file:/D:/project/TicketPool/services/booking/target/test-classes/logback-test.xml]`, tức là bản của booking là bản được nạp (measured, `grep -a logback-test.xml /tmp/tp-4b2/t1.log`). Không có lệch về độ dài dòng log.
+- `ArchitectureTest`: năm luật của payment chép (đổi tên gói), thêm `webDoesNotTouchPersistence` (sáu luật); `doesNotDependOnOtherServices` cấm `dev.ticketpool.payment..` thay vì `dev.ticketpool.booking..`. Ba luật có `that()` rơi vào gói chưa có lớp (`app`, `messaging`, `web`) mặc định đỏ ("failed to check any classes", measured ở trên) nên mang `.allowEmptyShould(true)`. **Ba luật này đang rỗng (không kiểm gì) cho tới khi Task 2 (`app`), Task 4 (`messaging`), Task 5 (`web`) thêm lớp đầu tiên vào gói tương ứng; khi đó phải xóa `.allowEmptyShould(true)` của luật đó** để một lần đổi tên gói không làm luật rỗng trở lại âm thầm (inferred từ hành vi mặc định của ArchUnit; chưa có test nào giữ điều này).
+- Thêm `JwtRoleWiringTest` (4 test, không có trong danh sách của kế hoạch): `jwt()` của spring-security-test bỏ qua `realmRoleConverter` nên ba test của kế hoạch không chứng minh được claim `realm_access.roles` thành `ROLE_*` cũng như luật `POST /api/bookings` cần `customer`. Test mới dùng `JwtDecoder` giả trả claim kiểu Keycloak (cùng mẫu `JwtRoleWiringTest` của seat-inventory): token `customer` đi qua luật tạo (không 401, không 403), `organizer` và token không có vai nhận 403 ở `POST`, token `organizer` đọc `GET /api/bookings/{id}` nhận 404 (E12: `GET` chỉ cần `authenticated()`). Răng riêng (measured, ngoài hai răng của kế hoạch): xóa dòng `.requestMatchers(HttpMethod.POST, "/api/bookings").hasRole("customer")` khỏi `SecurityConfig` rồi `-Dtest=JwtRoleWiringTest` ra `Tests run: 4, Failures: 2`: `keycloakOrganizerTokenCannotCreateABooking` và `tokenWithoutRealmRolesCannotCreateABooking` đỏ (`expected: 403`); hai test còn lại xanh như dự đoán. Khôi phục bằng `git checkout --` (diff rỗng).
+- Thêm `BookingSchemaTest.aFinishedBookingHasNoDeadlineAndNoAttention` (test thứ bảy; kế hoạch liệt kê sáu): ràng buộc "trạng thái cuối không còn `deadline_at` và `attention`" có trong V1 và đã thử ở spike D nhưng không có test nào trong danh sách.
+- `BookingSchemaTest` chặt hơn spike D như kế hoạch dòng 47 đòi: mỗi hàng sai chỉ vi phạm một ràng buộc; test đọc tên ràng buộc từ lỗi Postgres, tra `pg_get_constraintdef` trong `pg_constraint` và khẳng định SQLState (`23505` cho unique, `23514` cho check) và một đoạn định nghĩa; mỗi hàng sai có một hàng đúng chỉ khác ở đúng điểm đó. Không khẳng định tên tự sinh kiểu `booking_check1` vì thứ tự đánh số phụ thuộc vị trí khai báo. Giới hạn: Postgres chỉ báo ràng buộc đầu tiên bị vi phạm; "đúng một ràng buộc" được bảo đảm nhờ hàng đúng tương ứng, không nhờ Postgres liệt kê hết.
+- `BookingIntegrationTest` (lớp cơ sở, không có trong danh sách file của Task 1 nhưng cần cho mọi test Spring): `@SpringBootTest` + `TestcontainersConfig`, `truncate table booking, outbox, processed_messages` trước mỗi test. Không chép `spring.datasource.hikari.maximum-pool-size=40` và `payment.completer.enabled=false` của payment (chưa có test đồng thời, chưa có job); Task 3 và Task 6 thêm khi cần.
+- `application.yaml`: có các khóa `booking.*` của kế hoạch nhưng chưa có lớp `BookingProperties` nào đọc chúng (Task 1 không liệt kê lớp đó); Spring bỏ qua khóa chưa gắn. Khóa `booking.deadline.enabled` chưa có nghĩa cho tới Task 6.
+- `SecurityConfig` dựa trên bản của seat-inventory (resource server JWT, `realmRoleConverter` chép nguyên, bản thứ ba) chứ không phải bản của payment; không chép bean `UserDetailsService noUsers` của payment vì seat-inventory cũng không có và có `JwtDecoder` thì Boot tự lui bản người dùng mặc định (measured: `t1.log` có 0 dòng `generated security password`). `pom.xml` giữ `spring-boot-starter-security` của payment và thêm `spring-boot-starter-oauth2-resource-server`: có chồng chéo, không sửa. 
+- `SecurityTest.aValidTokenPassesSecurity` khẳng định đúng 404 (kế hoạch cho phép 404 hoặc 200): chưa có controller; Task 5 vẫn trả 404 cho id không có nên test còn đúng.
+- `booking.yml`: `paths` có cả `.github/workflows/booking.yml` (bảng file của kế hoạch có, đoạn văn Task 1 thiếu) và `pacts/**`; giữ bước `git status --porcelain -- pacts`. Hai SHA action và Trivy 0.77.0 giữ nguyên từ `seat-inventory.yml` (measured: `diff` với `seat-inventory.yml` chỉ khác tên service).
+
+## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại)
 
 1. Mọi mã Java của booking, mọi đoạn Java và SQL trong file này ngoài hai thứ đã chạy trong bản sao tạm (mẫu Pact ở spike A, schema V1 ở trên): **plan**, chưa biên dịch trong cây làm việc. Không có "measured" nào về hành vi của booking.
 2. Message Pact trên Linux CI và bước `git status -- pacts` ở đó; hai consumer cùng một provider `booking` trong một `@PactFolder`; răng của bản provider dùng handler thật (spike A chỉ thấy răng ở bản dựng tay).
@@ -53,9 +128,11 @@ BUILD SUCCESS
 
 Cập nhật của Task 0 cho hai mục trên (measured, xem mục Task 0 ở trên): mục 10: mốc toàn reactor trên cây làm việc là 293 test (62, 4, 36, 101, 90), 0 lỗi; mục 6: số ghế AVAILABLE hiện có là 208 (chưa kiểm hình dạng snapshot `SeatSnapshot.java`, việc của Task 9). Các mục còn lại giữ nhãn plan (not re-run here).
 
-## Bằng chứng spike của kế hoạch (chép từ `/tmp/tp-4b2/spikes.md`; plan (not re-run here): đo trong bản sao tạm `/tmp/tp-4b2/scratch`, không phải cây này)
+## Bằng chứng spike của kế hoạch (chép từ `/tmp/tp-4b2/spikes.md`; do người viết kế hoạch đo trong bản sao tạm `/tmp/tp-4b2/scratch` hoặc đọc từ stack đang chạy; không đo lại trong cây này)
 
-Nhãn: measured-in-scratch (đã chạy trong bản sao tạm), measured-live (lệnh chỉ đọc trên stack Compose đang chạy của người điều phối), read-in-repo (đọc file ở HEAD, chưa chạy), inferred, guess.
+Mọi nhãn `measured-*` trong mục này thuộc người viết kế hoạch; với ADR này tất cả đều là plan (not re-run here).
+
+Nhãn gốc: measured-in-scratch (đã chạy trong bản sao tạm), measured-live (lệnh chỉ đọc trên stack Compose đang chạy của người điều phối), read-in-repo (đọc file ở HEAD, chưa chạy), inferred, guess.
 
 ### Spike B – consumer của topic do service khác khai báo, topic chưa tồn tại lúc khởi động
 

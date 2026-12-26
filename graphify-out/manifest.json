@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "pom.xml": {
-    "mtime": 1798304124.6510983,
-    "seen": 1798306058.6323078,
-    "ast_hash": "227def8b42a01a76f159b844d01f1e4f",
+    "mtime": 1798306710.705684,
+    "seen": 1798307198.8132124,
+    "ast_hash": "0eb591c3596a6c14ad851b39cfe19de9",
     "semantic_hash": ""
   },
   "scripts/verify-phase1.sh": {
@@ -1494,9 +1494,87 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798306576.8703532,
-    "seen": 1798306580.5548773,
-    "ast_hash": "d82bd8141939a6c4b1f87cbf1d582653",
+    "mtime": 1798307624.259848,
+    "seen": 1798307627.8665497,
+    "ast_hash": "21dc909a8dc1280b51d3597d12384ced",
+    "semantic_hash": ""
+  },
+  ".github/workflows/booking.yml": {
+    "mtime": 1798306742.385126,
+    "seen": 1798307198.809486,
+    "ast_hash": "119212fe73277c3fe51fd28257614d78",
+    "semantic_hash": ""
+  },
+  "services/booking/pom.xml": {
+    "mtime": 1798306668.18109,
+    "seen": 1798307198.8138058,
+    "ast_hash": "7d8aee0f0e8de963f61324cc0470e6ea",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/BookingApplication.java": {
+    "mtime": 1798306740.580341,
+    "seen": 1798307198.8138084,
+    "ast_hash": "6abf3344ef320fadd9decaa0ffd57988",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/config/MessagingWiring.java": {
+    "mtime": 1798306740.8380754,
+    "seen": 1798307198.81381,
+    "ast_hash": "8b7ad96dfc989a877104e8ff6dc79854",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/config/SecurityConfig.java": {
+    "mtime": 1798307071.6035044,
+    "seen": 1798307198.813812,
+    "ast_hash": "7eb02bb4458f3f125800c51ad0d0e70a",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/resources/application.yaml": {
+    "mtime": 1798306741.3598268,
+    "seen": 1798307198.8138134,
+    "ast_hash": "93f3feac20d7a9fe2f11ac22f2058e30",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/ArchitectureTest.java": {
+    "mtime": 1798306795.5277674,
+    "seen": 1798307198.8138158,
+    "ast_hash": "c877ceab4d172c9b56dff15343a000e5",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/BookingIntegrationTest.java": {
+    "mtime": 1798306668.9980757,
+    "seen": 1798307198.8138173,
+    "ast_hash": "c7d27a9b1a1d9b22d377b3d733481549",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/BookingSchemaTest.java": {
+    "mtime": 1798306794.1491783,
+    "seen": 1798307198.8138187,
+    "ast_hash": "83cb3c6ea3e6fe74ee2ec14b77e0ca75",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/JwtRoleWiringTest.java": {
+    "mtime": 1798306669.8782113,
+    "seen": 1798307198.8138201,
+    "ast_hash": "0ef20e1a4188010c945713a9f30e6243",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/MessagingSchemaDriftTest.java": {
+    "mtime": 1798306669.2716153,
+    "seen": 1798307198.8138216,
+    "ast_hash": "7a27017387364ac147d8cde0bc464653",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/SecurityTest.java": {
+    "mtime": 1798306669.5425763,
+    "seen": 1798307198.813823,
+    "ast_hash": "39dfe0a74bfac3853b3d174cc92de26d",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/TestcontainersConfig.java": {
+    "mtime": 1798306668.694646,
+    "seen": 1798307198.8138242,
+    "ast_hash": "8447570e8383cd501e531bc03f4af12c",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
