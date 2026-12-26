@@ -44,9 +44,13 @@ class SeatCommandKafkaTest extends InventoryIntegrationTest {
   }
 
   private static String envelope(UUID messageId, String type, UUID bookingId, String payload) {
+    return envelope(messageId, type, bookingId, "trace-1", payload);
+  }
+
+  private static String envelope(UUID messageId, String type, UUID bookingId, String traceId, String payload) {
     return """
-        {"messageId":"%s","type":"%s","key":"%s","occurredAt":"2026-12-20T10:00:00Z","traceId":"trace-1","payload":%s}
-        """.formatted(messageId, type, bookingId, payload);
+        {"messageId":"%s","type":"%s","key":"%s","occurredAt":"2026-12-20T10:00:00Z","traceId":"%s","payload":%s}
+        """.formatted(messageId, type, bookingId, traceId, payload);
   }
 
   private static String holdPayload(UUID bookingId, UUID eventId, String... seats) {
@@ -277,6 +281,29 @@ class SeatCommandKafkaTest extends InventoryIntegrationTest {
     await().atMost(Duration.ofSeconds(10)).until(() ->
         jdbc.queryForObject("select count(*) from outbox where sent_at is null", Integer.class) == 0);
     assertThat(jdbc.queryForObject("select count(*) from outbox", Integer.class)).isEqualTo(3);
+  }
+
+  /** traceId của lệnh được sao vào trả lời: lệnh vừa lọt broker (khóa + giá trị tối đa 1.048.489 B, đo ở libs/messaging) mà trả lời lớn hơn thì dòng outbox không gửi được chặn relay. */
+  @Test
+  void aTraceIdThatFillsTheCommandIsCutToOneHundredCharactersSoTheReplyIsSentAndDoesNotBlockTheOutbox() {
+    UUID event = openEvent();
+    UUID huge = UUID.randomUUID();
+    String payload = holdPayload(huge, event, "A:1:1");
+    int fill = 1_048_489 - huge.toString().length() - envelope(UUID.randomUUID(), "HoldSeats", huge, "", payload).length();
+    KafkaTestSupport.send("seat-inventory.commands", huge.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", huge, "t".repeat(fill), payload));
+
+    List<ConsumerRecord<String, String>> hugeReply = replies(huge, 1);
+    assertThat(hugeReply).hasSize(1);
+    assertThat(types(hugeReply)).containsExactly("SeatsHeld");
+    assertThat(parse(hugeReply.get(0)).get("traceId").asString()).isEqualTo("t".repeat(100));
+
+    UUID next = UUID.randomUUID();
+    KafkaTestSupport.send("seat-inventory.commands", next.toString(),
+        envelope(UUID.randomUUID(), "HoldSeats", next, holdPayload(next, event, "A:1:2")));
+    assertThat(types(replies(next, 1))).containsExactly("SeatsHeld");
+    await().atMost(Duration.ofSeconds(10)).until(() ->
+        jdbc.queryForObject("select count(*) from outbox where sent_at is null", Integer.class) == 0);
   }
 
   @Test

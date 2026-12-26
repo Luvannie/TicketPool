@@ -1,6 +1,6 @@
 package dev.ticketpool.messaging;
 
-/** Cắt chuỗi theo ký tự UTF-16 mà không tách đôi một cặp surrogate (nửa cặp làm jsonb của Postgres từ chối). */
+/** Cắt chuỗi theo ký tự UTF-16 mà không tách đôi một cặp surrogate (nửa cặp bị ghi thành '?'). */
 final class Text {
 
   private Text() {}
