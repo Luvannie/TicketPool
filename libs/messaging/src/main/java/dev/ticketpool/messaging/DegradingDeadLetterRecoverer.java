@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.ListenerExecutionFailedException;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.kafka.support.SendResult;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +26,8 @@ import tools.jackson.databind.json.JsonMapper;
  * max.request.size dù broker đã nhận bản gốc; khi đó, và chỉ khi đó, đẩy bản thu gọn (cùng key, giá trị nhỏ, header nhỏ,
  * không stack trace) để partition đi tiếp thay vì bị giao lại mãi. Mọi lỗi đẩy khác, và lỗi của chính bản thu gọn,
  * vẫn ném ra để bản ghi được thử lại: sự cố broker thật không bị nuốt.
+ * Mỗi bản ghi đã vào DLT (bản đầy đủ hoặc thu gọn) để lại đúng một dòng WARN, ghi sau khi đẩy thành công: toạ độ, khóa,
+ * loại và thông báo của exception, không bao giờ giá trị. Không có dòng này thì lệnh mất đi trong im lặng.
  */
 final class DegradingDeadLetterRecoverer extends DeadLetterPublishingRecoverer {
 
@@ -45,6 +49,28 @@ final class DegradingDeadLetterRecoverer extends DeadLetterPublishingRecoverer {
   }
 
   @Override
+  public void accept(ConsumerRecord<?, ?> record, Consumer<?, ?> consumer, Exception exception) {
+    super.accept(record, consumer, exception);
+    Throwable cause = exception instanceof ListenerExecutionFailedException && exception.getCause() != null ? exception.getCause() : exception;
+    log.warn("Dead-lettered {}-{}@{} key={} to {}.DLT: {}: {}", record.topic(), record.partition(), record.offset(),
+        oneLine(String.valueOf(record.key()), KEY_MAX_CHARS), record.topic(), cause.getClass().getName(),
+        oneLine(cause.getMessage(), EXCEPTION_MESSAGE_MAX_CHARS));
+  }
+
+  /** Dữ liệu client trong log: cắt không tách cặp surrogate và không xuống dòng, để một bản ghi là đúng một dòng. */
+  private static String oneLine(String value, int max) {
+    if (value == null) {
+      return null;
+    }
+    StringBuilder out = new StringBuilder(Math.min(value.length(), max + 1));
+    for (int i = 0; i < value.length() && out.length() <= max; i++) {
+      char c = value.charAt(i);
+      out.append(Character.isISOControl(c) ? ' ' : c);
+    }
+    return Text.truncate(out.toString(), max);
+  }
+
+  @Override
   protected void publish(ProducerRecord<Object, Object> out, KafkaOperations<Object, Object> template, ConsumerRecord<?, ?> in) {
     try {
       publishFull(out, template, in);
@@ -53,7 +79,7 @@ final class DegradingDeadLetterRecoverer extends DeadLetterPublishingRecoverer {
       if (tooLarge == null) {
         throw failure;
       }
-      log.warn("Dead-letter record of {}-{}@{} is too large for {} ({}); publishing a degraded record",
+      log.info("Dead-letter record of {}-{}@{} is too large for {} ({}); publishing a degraded record",
           in.topic(), in.partition(), in.offset(), out.topic(), tooLarge.getMessage());
       super.publish(degraded(out, in), template, in);
     }
