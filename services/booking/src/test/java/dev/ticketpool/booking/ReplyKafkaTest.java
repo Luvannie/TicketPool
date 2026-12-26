@@ -66,7 +66,7 @@ class ReplyKafkaTest extends BookingKafkaTest {
       String bootstrap = broker.getBootstrapServers();
       createTopics(bootstrap, "seat-inventory.commands", "seat-inventory.replies", "payment.commands");
       try (ConfigurableApplicationContext app = new SpringApplicationBuilder(BookingApplication.class).run(
-          "--server.port=0", "--spring.kafka.bootstrap-servers=" + bootstrap, "--spring.datasource.url=" + db.getJdbcUrl(),
+          "--server.port=0", "--booking.deadline.enabled=false", "--spring.kafka.bootstrap-servers=" + bootstrap, "--spring.datasource.url=" + db.getJdbcUrl(),
           "--spring.datasource.username=" + db.getUsername(), "--spring.datasource.password=" + db.getPassword())) {
         MessageListenerContainer container = app.getBean(KafkaListenerEndpointRegistry.class).getListenerContainer("booking-replies");
         await().atMost(Duration.ofSeconds(30)).until(() -> assignedTopics(container).contains(SEAT_REPLIES));

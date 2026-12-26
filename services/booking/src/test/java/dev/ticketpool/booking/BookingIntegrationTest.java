@@ -9,7 +9,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest
+/**
+ * Job hạn TẮT trong mọi context test: nó quét mọi dòng đến hạn của CÙNG một Postgres, nên một context còn sống ở cache sẽ xử lý những
+ * dòng mà test khác vừa đặt hạn bằng SQL. Test của job tự điều khiển đồng hồ (đặt deadline_at rồi gọi runOnce()); chỉ DeadlineSchedulerWiringTest
+ * bật nó, trong một context riêng bị đóng sau lớp.
+ */
+@SpringBootTest(properties = "booking.deadline.enabled=false")
 @Import(TestcontainersConfig.class)
 abstract class BookingIntegrationTest {
 
