@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 
 import dev.ticketpool.inventory.app.HoldService;
 import dev.ticketpool.inventory.app.SeatEventPublisher;
+import dev.ticketpool.messaging.KafkaTestSupport;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.List;
