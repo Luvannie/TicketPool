@@ -27,15 +27,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 final class TestInfra {
 
   static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
-  static final KafkaContainer KAFKA =
-      new KafkaContainer("apache/kafka:3.9.1").withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+  static final KafkaContainer KAFKA = KafkaTestSupport.KAFKA;
   static final HikariDataSource DATA_SOURCE;
   static final JdbcClient JDBC;
   static final TransactionTemplate TX;
 
   static {
     POSTGRES.start();
-    KAFKA.start();
     HikariConfig config = new HikariConfig();
     config.setJdbcUrl(POSTGRES.getJdbcUrl());
     config.setUsername(POSTGRES.getUsername());
@@ -63,12 +61,16 @@ final class TestInfra {
 
   static String newTopic(int partitions) {
     String name = "t-" + UUID.randomUUID();
+    createTopic(name, partitions);
+    return name;
+  }
+
+  static void createTopic(String name, int partitions) {
     try (Admin admin = Admin.create(Map.of("bootstrap.servers", KAFKA.getBootstrapServers()))) {
       admin.createTopics(List.of(new NewTopic(name, partitions, (short) 1))).all().get();
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
-    return name;
   }
 
   static KafkaTemplate<String, String> newTemplate() {

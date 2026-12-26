@@ -8,6 +8,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Ghi thông điệp vào bảng outbox trong CÙNG transaction với thay đổi nghiệp vụ của bên gọi. */
 public class OutboxWriter {
 
+  /** traceId chỉ để đối chiếu log; độ dài tối đa của nó trong mọi envelope gửi đi (một traceId khổng lồ sao từ lệnh sẽ tạo dòng outbox không bao giờ gửi được). */
+  public static final int TRACE_ID_MAX_CHARS = 100;
+
   private final JdbcClient jdbc;
   private final EnvelopeCodec codec;
   private final Clock clock;
@@ -23,7 +26,8 @@ public class OutboxWriter {
     if (!TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("OutboxWriter.write must run inside the caller's transaction");
     }
-    Envelope envelope = new Envelope(UUID.randomUUID(), type, key, clock.instant(), traceId, codec.toTree(payload));
+    Envelope envelope = new Envelope(UUID.randomUUID(), type, key, clock.instant(),
+        Text.truncate(traceId, TRACE_ID_MAX_CHARS), codec.toTree(payload));
     jdbc.sql("""
         insert into outbox (message_id, topic, message_key, type, envelope)
         values (:messageId, :topic, :key, :type, cast(:envelope as jsonb))

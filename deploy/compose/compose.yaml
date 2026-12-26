@@ -110,6 +110,24 @@ services:
     ports: ["127.0.0.1:8082:8082"]
     mem_limit: 512m
 
+  payment:
+    build:
+      context: ../..
+      dockerfile: services/payment/Dockerfile
+    profiles: [core, full]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/payment
+      DB_USER: payment
+      DB_PASSWORD: payment-dev
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
+    restart: on-failure
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    ports: ["127.0.0.1:${PAYMENT_HOST_PORT:-8083}:8083"]
+    mem_limit: 512m
+
   gateway:
     build:
       context: ../..

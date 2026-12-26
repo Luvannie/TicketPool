@@ -1,4 +1,4 @@
-package dev.ticketpool.inventory;
+package dev.ticketpool.messaging;
 
 import java.time.Duration;
 import java.util.ArrayList;
