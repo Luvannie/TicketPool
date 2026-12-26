@@ -1002,9 +1002,9 @@
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/Envelope.java": {
-    "mtime": 1797867237.324615,
-    "seen": 1797953990.986631,
-    "ast_hash": "43d5088bf2f841275ccc355399591f8d",
+    "mtime": 1798298897.4761095,
+    "seen": 1798298994.7374725,
+    "ast_hash": "e7952d81048924cd5c5461f697cf85c0",
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/EnvelopeCodec.java": {
@@ -1020,9 +1020,9 @@
     "semantic_hash": ""
   },
   "libs/messaging/src/test/java/dev/ticketpool/messaging/EnvelopeCodecTest.java": {
-    "mtime": 1798298042.2273877,
-    "seen": 1798298719.614222,
-    "ast_hash": "fd0c68fb4e63d4d87b5e3f53a66b02e4",
+    "mtime": 1798298743.2828927,
+    "seen": 1798298994.7385395,
+    "ast_hash": "6dbd49039a520ee202a24e687ac5df68",
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/Inbox.java": {
@@ -1158,9 +1158,9 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatCommandKafkaTest.java": {
-    "mtime": 1798290324.776014,
-    "seen": 1798290886.0627117,
-    "ast_hash": "0cc4d65be22ed65ba2fbe3f0f33773f1",
+    "mtime": 1798298744.6406572,
+    "seen": 1798298994.7558472,
+    "ast_hash": "13e05322e026e1250e1dedf4ed22051f",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/app/ExpirySweeper.java": {
@@ -1392,9 +1392,9 @@
     "semantic_hash": ""
   },
   "services/payment/src/main/java/dev/ticketpool/payment/messaging/PaymentMessages.java": {
-    "mtime": 1798298212.88134,
-    "seen": 1798298719.6229296,
-    "ast_hash": "08f2c57c2a3936527dbd92b04e5551bf",
+    "mtime": 1798298899.1781628,
+    "seen": 1798298994.746587,
+    "ast_hash": "3287e39e71a5d1f73a405b30f18f5fc7",
     "semantic_hash": ""
   },
   "services/payment/src/main/java/dev/ticketpool/payment/messaging/PaymentTopicsConfig.java": {
@@ -1440,9 +1440,9 @@
     "semantic_hash": ""
   },
   "services/payment/src/test/java/dev/ticketpool/payment/PaymentCommandKafkaTest.java": {
-    "mtime": 1798298064.86511,
-    "seen": 1798298719.6236188,
-    "ast_hash": "a0a58c673c535ee7e0b34e57931be278",
+    "mtime": 1798298744.3903637,
+    "seen": 1798298994.7473109,
+    "ast_hash": "4f17849b51633e45a0c05463f0b9a8c3",
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/DegradingDeadLetterRecoverer.java": {
@@ -1473,6 +1473,12 @@
     "mtime": 1798293963.4478378,
     "seen": 1798294625.8240929,
     "ast_hash": "e882ac4f0958144902e205a605523105",
+    "semantic_hash": ""
+  },
+  "libs/messaging/src/main/java/dev/ticketpool/messaging/LenientTextDeserializer.java": {
+    "mtime": 1798298897.1401968,
+    "seen": 1798298994.737793,
+    "ast_hash": "e1f08a147f16fe71e439ce4c61d9ec1e",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

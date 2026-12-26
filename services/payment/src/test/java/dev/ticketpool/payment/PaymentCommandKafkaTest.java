@@ -45,7 +45,17 @@ class PaymentCommandKafkaTest extends PaymentIntegrationTest {
   }
 
   private static String refundPayload(UUID bookingId) {
-    return "{\"bookingId\":\"" + bookingId + "\",\"reason\":\"CANCELLED\"}";
+    return refundPayload(bookingId, "\"CANCELLED\"");
+  }
+
+  private static String refundPayload(UUID bookingId, String reasonJson) {
+    return "{\"bookingId\":\"" + bookingId + "\",\"reason\":" + reasonJson + "}";
+  }
+
+  private static void sendWithTrace(UUID bookingId, String type, String traceJson, String payload) {
+    KafkaTestSupport.send("payment.commands", bookingId.toString(), """
+        {"messageId":"%s","type":"%s","key":"%s","occurredAt":"2026-12-22T10:00:00Z","traceId":%s,"payload":%s}
+        """.formatted(UUID.randomUUID(), type, bookingId, traceJson, payload));
   }
 
   private static void send(UUID bookingId, String type, String payload) {
@@ -259,6 +269,50 @@ class PaymentCommandKafkaTest extends PaymentIntegrationTest {
     assertThat(all.stream().skip(1).map(PaymentCommandKafkaTest::codeOf).toList())
         .containsExactly("INVALID_PAYMENT_REQUEST", "INVALID_PAYMENT_REQUEST", "PAYMENT_ID_REUSED");
     assertThat(jdbc.queryForObject("select amount_minor from payment where booking_id = ?::uuid", Long.class, booking)).isEqualTo(2500L);
+  }
+
+  /** reason chỉ để log (ADR 0008 Errata 5): sai kiểu từng là thông điệp hỏng, lệnh hoàn tiền sang DLT không trả lời và tiền không bao giờ được hoàn. */
+  @Test
+  void aRefundWhoseReasonIsNotTextIsStillProcessedAndRepliedOnce() {
+    List<String> reasons = List.of("{\"a\":1}", "[1,2]", "5", "true", "1.5", "null", "{\"deep\":{\"x\":[1,2,{\"y\":\"" + "z".repeat(5_000) + "\"}]}}");
+    List<UUID> bookings = reasons.stream().map(r -> UUID.randomUUID()).toList();
+    for (int i = 0; i < reasons.size(); i++) {
+      send(bookings.get(i), "RefundPayment", refundPayload(bookings.get(i), reasons.get(i)));
+    }
+
+    for (int i = 0; i < reasons.size(); i++) {
+      assertThat(types(replies(bookings.get(i), 1))).as("replies for reason %s", reasons.get(i).substring(0, Math.min(20, reasons.get(i).length())))
+          .containsExactly("PaymentRefunded");
+    }
+    for (UUID booking : bookings) {
+      assertThat(deadLetters(booking, Duration.ofSeconds(1))).as("DLT records for booking %s", booking).isEmpty();
+      assertThat(jdbc.queryForObject("select status from payment where booking_id = ?::uuid", String.class, booking)).isEqualTo("VOIDED");
+    }
+    assertThat(jdbc.queryForObject("select count(*) from processed_messages", Integer.class)).isEqualTo(reasons.size());
+  }
+
+  /** traceId chỉ để đối chiếu log: object hoặc mảng từng làm hỏng MỌI lệnh. Trả lời mang dạng chuỗi bị cắt của nó. */
+  @Test
+  void aTraceIdThatIsNotTextIsStillProcessedAndTheReplyCarriesItsBoundedForm() {
+    UUID charge = UUID.randomUUID();
+    UUID refund = UUID.randomUUID();
+    UUID number = UUID.randomUUID();
+
+    sendWithTrace(charge, "ChargePayment", "{\"a\":1}", chargePayload(charge, "2500", "USD", "test_ok"));
+    sendWithTrace(refund, "RefundPayment", "[1,2]", refundPayload(refund));
+    sendWithTrace(number, "ChargePayment", "12345", chargePayload(number, "2500", "USD", "test_ok"));
+
+    List<ConsumerRecord<String, String>> chargeReply = replies(charge, 1);
+    assertThat(types(chargeReply)).containsExactly("PaymentSucceeded");
+    assertThat(parse(chargeReply.get(0)).get("traceId").asString()).isEqualTo("{\"a\":1}");
+    List<ConsumerRecord<String, String>> refundReply = replies(refund, 1);
+    assertThat(types(refundReply)).containsExactly("PaymentRefunded");
+    assertThat(parse(refundReply.get(0)).get("traceId").asString()).isEqualTo("[1,2]");
+    assertThat(parse(replies(number, 1).get(0)).get("traceId").asString()).isEqualTo("12345");
+    for (UUID booking : List.of(charge, refund, number)) {
+      assertThat(deadLetters(booking, Duration.ofSeconds(1))).as("DLT records for booking %s", booking).isEmpty();
+    }
+    assertThat(jdbc.queryForObject("select trace_id from payment where booking_id = ?::uuid", String.class, charge)).isEqualTo("{\"a\":1}");
   }
 
   @Test

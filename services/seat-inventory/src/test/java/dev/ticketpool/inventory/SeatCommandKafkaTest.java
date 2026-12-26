@@ -306,6 +306,21 @@ class SeatCommandKafkaTest extends InventoryIntegrationTest {
         jdbc.queryForObject("select count(*) from outbox where sent_at is null", Integer.class) == 0);
   }
 
+  /** traceId chỉ để đối chiếu log: object hoặc mảng từng làm hỏng lệnh ở mọi service dùng bao thư chung. */
+  @Test
+  void aTraceIdThatIsNotTextIsStillProcessedAndRepliedOnce() {
+    UUID event = openEvent();
+    UUID booking = UUID.randomUUID();
+    KafkaTestSupport.send("seat-inventory.commands", booking.toString(), """
+        {"messageId":"%s","type":"HoldSeats","key":"%s","occurredAt":"2026-12-20T10:00:00Z","traceId":{"a":1},"payload":%s}
+        """.formatted(UUID.randomUUID(), booking, holdPayload(booking, event, "A:1:1")));
+
+    List<ConsumerRecord<String, String>> reply = replies(booking, 1);
+    assertThat(types(reply)).containsExactly("SeatsHeld");
+    assertThat(parse(reply.get(0)).get("traceId").asString()).isEqualTo("{\"a\":1}");
+    assertThat(KafkaTestSupport.consumeKey("seat-inventory.commands.DLT", booking.toString(), 0, Duration.ofSeconds(4))).isEmpty();
+  }
+
   @Test
   void ownerAndSeatKeyValuesTheDatabaseCannotStoreAreInvalidRequestRepliesNotDeadLetters() {
     UUID event = openEvent();

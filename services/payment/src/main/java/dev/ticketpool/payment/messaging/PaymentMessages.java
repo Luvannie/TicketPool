@@ -1,8 +1,10 @@
 package dev.ticketpool.payment.messaging;
 
+import dev.ticketpool.messaging.LenientTextDeserializer;
 import dev.ticketpool.messaging.Text;
 import dev.ticketpool.payment.app.PaymentFailure;
 import java.util.UUID;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** Hợp đồng thông điệp của payment (ADR 0006 mục 4, ADR 0008 mục 3 và 4). Tên topic và type là chuỗi cố định. */
 public final class PaymentMessages {
@@ -29,7 +31,8 @@ public final class PaymentMessages {
   /** amountMinor là Long để thiếu trường thành null (lỗi nghiệp vụ INVALID_PAYMENT_REQUEST), không thành 0. */
   public record ChargePayment(UUID bookingId, Long amountMinor, String currency, String paymentToken) {}
 
-  public record RefundPayment(UUID bookingId, String reason) {}
+  /** reason chỉ để log, nhận mọi giá trị JSON (ADR 0008 Errata 5: không bao giờ bị từ chối). */
+  public record RefundPayment(UUID bookingId, @JsonDeserialize(using = LenientTextDeserializer.class) String reason) {}
 
   public record PaymentSucceededReply(UUID bookingId, String paymentRef) {}
 

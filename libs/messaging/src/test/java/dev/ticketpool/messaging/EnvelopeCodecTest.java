@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class EnvelopeCodecTest {
@@ -51,6 +52,28 @@ class EnvelopeCodecTest {
     Envelope env = codec.read(json);
 
     assertThat(codec.payload(env, Sample.class)).isEqualTo(new Sample("x", 3));
+  }
+
+  private Envelope envelopeWithTrace(String traceJson) {
+    return codec.read("""
+        {"messageId":"%s","type":"T","key":"k","occurredAt":"2026-12-20T10:00:00Z","traceId":%s,"payload":{"n":1}}
+        """.formatted(UUID.randomUUID(), traceJson));
+  }
+
+  /** traceId chỉ để đối chiếu log: sai kiểu không được làm hỏng cả lệnh (từng là MalformedMessageException cho object và mảng, ở mọi service). */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', nullValues = "NULL", value = {
+      "\"abc\"|abc", "{\"a\":1}|{\"a\":1}", "[1,2]|[1,2]", "[]|[]", "5|5", "1.5|1.5", "true|true", "null|NULL"})
+  void aTraceIdOfAnyJsonTypeIsReadAsText(String json, String expected) {
+    assertThat(envelopeWithTrace(json).traceId()).isEqualTo(expected);
+  }
+
+  @Test
+  void aTraceIdThatIsAbsentIsNullAndAHugeObjectIsCutToOneHundredCharacters() {
+    Envelope absent = codec.read("{\"messageId\":\"" + UUID.randomUUID() + "\",\"type\":\"T\",\"key\":\"k\",\"payload\":{\"n\":1}}");
+
+    assertThat(absent.traceId()).isNull();
+    assertThat(envelopeWithTrace("{\"a\":\"" + "x".repeat(10_000) + "\"}").traceId()).hasSize(100).startsWith("{\"a\":\"xxx");
   }
 
   @Test
