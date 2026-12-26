@@ -2,7 +2,8 @@ package dev.ticketpool.messaging;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import java.util.Set;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -29,10 +30,11 @@ final class DegradingDeadLetterRecoverer extends DeadLetterPublishingRecoverer {
   static final int KEY_MAX_CHARS = 100;
   static final int VALUE_PREFIX_CHARS = 500;
   static final int EXCEPTION_MESSAGE_MAX_CHARS = 200;
+  static final int HEADER_MAX_BYTES = 500;
 
   private static final Logger log = LoggerFactory.getLogger(DegradingDeadLetterRecoverer.class);
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final Set<String> KEPT_HEADERS = Set.of(KafkaHeaders.DLT_ORIGINAL_TOPIC, KafkaHeaders.DLT_ORIGINAL_PARTITION,
+  private static final List<String> KEPT_HEADERS = List.of(KafkaHeaders.DLT_ORIGINAL_TOPIC, KafkaHeaders.DLT_ORIGINAL_PARTITION,
       KafkaHeaders.DLT_ORIGINAL_OFFSET, KafkaHeaders.DLT_EXCEPTION_FQCN, KafkaHeaders.DLT_EXCEPTION_CAUSE_FQCN);
 
   private record Degraded(boolean degraded, String originalTopic, int originalPartition, long originalOffset,
@@ -81,9 +83,10 @@ final class DegradingDeadLetterRecoverer extends DeadLetterPublishingRecoverer {
 
   private static ProducerRecord<Object, Object> degraded(ProducerRecord<Object, Object> out, ConsumerRecord<?, ?> in) {
     RecordHeaders headers = new RecordHeaders();
-    for (Header header : out.headers()) {
-      if (KEPT_HEADERS.contains(header.key())) {
-        headers.add(header);
+    for (String name : KEPT_HEADERS) {
+      Header header = out.headers().lastHeader(name);
+      if (header != null && header.value() != null) {
+        headers.add(name, Arrays.copyOf(header.value(), Math.min(header.value().length, HEADER_MAX_BYTES)));
       }
     }
     Header message = out.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_MESSAGE);

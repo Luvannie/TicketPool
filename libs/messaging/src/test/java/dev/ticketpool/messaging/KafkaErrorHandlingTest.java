@@ -18,7 +18,9 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.header.internals.RecordHeader;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -225,6 +227,21 @@ class KafkaErrorHandlingTest {
     List<ConsumerRecord<String, String>> dead = TestInfra.consume(topic + ".DLT", 1, Duration.ofSeconds(2));
     assertThat(dead).hasSize(1);
     assertDegraded(dead.get(0), topic, "k".repeat(100), OVERSIZED_KEY, 1, "v", IllegalStateException.class);
+    await().atMost(Duration.ofSeconds(20)).until(() -> consumed.contains("k-next"));
+  }
+
+  @Test
+  void aRecordWhoseBulkIsInItsOwnHeadersIsDeadLetteredAsADegradedRecordWithoutThemAndThePartitionMovesOn() {
+    String topic = topicWithDeadLetter();
+    List<String> consumed = listenFailingOn(topic, record -> "k-hdr".equals(record.key()), new IllegalStateException("boom"));
+
+    TestInfra.newTemplate().send(new ProducerRecord<>(topic, null, "k-hdr", "v",
+        List.of(new RecordHeader(KafkaHeaders.DLT_ORIGINAL_TOPIC, new byte[1_048_000])))).join();
+    send(topic, "k-next", "payload-next");
+
+    List<ConsumerRecord<String, String>> dead = TestInfra.consume(topic + ".DLT", 1, Duration.ofSeconds(2));
+    assertThat(dead).hasSize(1);
+    assertDegraded(dead.get(0), topic, "k-hdr", 5, 1, "v", IllegalStateException.class);
     await().atMost(Duration.ofSeconds(20)).until(() -> consumed.contains("k-next"));
   }
 
