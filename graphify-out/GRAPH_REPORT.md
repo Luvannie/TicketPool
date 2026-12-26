@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-26)
 
 ## Corpus Check
-- 230 files · ~114,811 words
+- 230 files · ~115,031 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: (none) 8, .example 1, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c8b1886e`
+- Built from commit: `90958d09`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -565,7 +565,7 @@ Cohesion: 0.50
 Nodes (4): Bản đồ nhanh tới code, Cách tự khám phá bằng graphify, Hệ thống sau giai đoạn 4a, Kiến trúc TicketPool theo từng giai đoạn
 
 ## Knowledge Gaps
-- **30 isolated node(s):** `CARD_DECLINED`, `INVALID_PAYMENT_TOKEN`, `INVALID_PAYMENT_REQUEST`, `PAYMENT_VOIDED`, `PAYMENT_ID_REUSED` (+25 more)
+- **30 isolated node(s):** `CHARGED`, `DECLINED`, `NONE`, `PENDING`, `REFUNDED` (+25 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 632 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **27 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -573,16 +573,16 @@ Nodes (4): Bản đồ nhanh tới code, Cách tự khám phá bằng graphify, 
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `usePolling()` connect `EventDetailPage.tsx` to `SeatKey`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
+  _High betweenness centrality (0.097) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `SeatCommandKafkaTest` (e.g. with `Task 6 – Handler, listener, retry chặn, DLT` and `Task 1: Nâng bộ xử lý lỗi Kafka lên libs/messaging`) actually correct?**
   _`SeatCommandKafkaTest` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `CARD_DECLINED`, `INVALID_PAYMENT_TOKEN`, `INVALID_PAYMENT_REQUEST` to the rest of the system?**
+- **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
   _30 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.14130434782608695 - nodes in this community are weakly interconnected._
 - **Why does `Adversarial review fixes (post phase 3)` connect `SeatKey` to `EventDetailPage.tsx`, `ADR 0005: Phase 3 deviations from the plan`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+  _High betweenness centrality (0.091) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
 - **Why does `ADR 0005: Phase 3 deviations from the plan` connect `ADR 0005: Phase 3 deviations from the plan` to `SeatKey`, `EventDetailPage.tsx`, `.open`?**
-  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
