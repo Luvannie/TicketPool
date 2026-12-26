@@ -53,14 +53,44 @@ abstract class BookingRestTest extends BookingIntegrationTest {
         case "bob" -> jwt(token, "bob", null, "customer");
         case "olivia" -> jwt(token, "olivia", "olivia@example.test", "organizer");
         case "admin" -> jwt(token, "root", null, "admin");
+        default -> identity(token);
+      };
+    }
+
+    /**
+     * Danh tính ngoài giới hạn của cột (CallerIdentityTest): token đúng chữ ký nhưng sub hoặc email không dùng được. Giá trị dài hoặc có ký
+     * tự điều khiển mang MARK để test thấy nó có bị phản chiếu hay không.
+     */
+    private static Jwt identity(String token) {
+      return switch (token) {
+        case "no-subject" -> jwt(token, null, "carol@example.test", "customer");
+        case "empty-subject" -> jwt(token, "", "carol@example.test", "customer");
+        case "blank-subject" -> jwt(token, "   ", "carol@example.test", "customer");
+        case "long-subject" -> jwt(token, MARK + "s".repeat(101 - MARK.length()), "carol@example.test", "customer");
+        case "limit-subject" -> jwt(token, "s".repeat(100), "carol@example.test", "customer");
+        case "control-subject" -> jwt(token, MARK + "\u0001", "carol@example.test", "customer");
+        case "nul-subject" -> jwt(token, MARK + "\u0000", "carol@example.test", "customer");
+        case "newline-subject" -> jwt(token, MARK + "\n", "carol@example.test", "customer");
+        case "line-separator-subject" -> jwt(token, MARK + "\u2028", "carol@example.test", "customer");
+        case "lone-surrogate-subject" -> jwt(token, MARK + "\ud800", "carol@example.test", "customer");
+        case "long-email" -> jwt(token, "dave", MARK + "e".repeat(255 - MARK.length()), "customer");
+        case "limit-email" -> jwt(token, "dave", MARK + "e".repeat(254 - MARK.length()), "customer");
+        case "control-email" -> jwt(token, "dave", MARK + "\u0001@example.test", "customer");
+        case "nul-email" -> jwt(token, "dave", MARK + "\u0000@example.test", "customer");
+        case "newline-email" -> jwt(token, "dave", MARK + "\n@example.test", "customer");
+        case "blank-email" -> jwt(token, "dave", "   ", "customer");
         default -> throw new BadJwtException("unknown test token");
       };
     }
 
+    /** subject null thì token không có claim sub. */
     private static Jwt jwt(String token, String subject, String email, String role) {
-      Jwt.Builder builder = Jwt.withTokenValue(token).header("alg", "none").subject(subject)
+      Jwt.Builder builder = Jwt.withTokenValue(token).header("alg", "none")
           .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300))
           .claim("realm_access", Map.of("roles", List.of(role)));
+      if (subject != null) {
+        builder.subject(subject);
+      }
       if (email != null) {
         builder.claim("email", email);
       }

@@ -58,6 +58,19 @@ public abstract sealed class BookingException extends RuntimeException {
     }
   }
 
+  /** 401: token đúng chữ ký nhưng danh tính trong nó (sub) không dùng được cho API này; xem Caller. */
+  public static final class InvalidToken extends BookingException {
+
+    public InvalidToken() {
+      super("The token cannot be used for this API");
+    }
+
+    @Override
+    public String code() {
+      return "INVALID_TOKEN";
+    }
+  }
+
   /** 422: cùng Idempotency-Key, thân khác. */
   public static final class KeyReused extends BookingException {
 

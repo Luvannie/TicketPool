@@ -54,7 +54,7 @@ public final class RequestLimits {
   }
 
   /** Không rỗng, không toàn khoảng trắng, không dài hơn max (đếm đơn vị UTF-16, không ít hơn số ký tự mà varchar đếm) và in được. */
-  private static boolean usable(String value, int max) {
+  static boolean usable(String value, int max) {
     return !value.isBlank() && value.length() <= max && printable(value);
   }
 

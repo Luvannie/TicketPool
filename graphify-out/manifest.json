@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798317206.4070544,
-    "seen": 1798317219.8106267,
-    "ast_hash": "365ff2929027de073df2b5b04f899750",
+    "mtime": 1798318105.84059,
+    "seen": 1798318110.2436917,
+    "ast_hash": "752e818806cf5917f0b8a54d5c370bd1",
     "semantic_hash": ""
   },
   ".github/workflows/booking.yml": {
@@ -1782,9 +1782,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/BookingException.java": {
-    "mtime": 1798316620.512555,
-    "seen": 1798316776.3783123,
-    "ast_hash": "67633439a29c1c80bb173e0957418b3c",
+    "mtime": 1798317495.5234394,
+    "seen": 1798318110.2164662,
+    "ast_hash": "328a3f98223b18cfdcd1d49c412c8c86",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/BookingService.java": {
@@ -1806,15 +1806,15 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/RequestLimits.java": {
-    "mtime": 1798316369.483119,
-    "seen": 1798316776.3795304,
-    "ast_hash": "4e3355fe2811be641f541e29786d4e79",
+    "mtime": 1798317495.227395,
+    "seen": 1798318110.2176611,
+    "ast_hash": "84e5226a2ea72d7af9ea5b8a9e6cd026",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingController.java": {
-    "mtime": 1798316086.4558187,
-    "seen": 1798316776.3813994,
-    "ast_hash": "f906017834f6463d319c9acb38dca63b",
+    "mtime": 1798317901.3539443,
+    "seen": 1798318110.2191355,
+    "ast_hash": "c1a5733a55b1047449eba7dcd8628543",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingView.java": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/ProblemAdvice.java": {
-    "mtime": 1798315934.2554085,
-    "seen": 1798316776.381407,
-    "ast_hash": "4a376b4a8cfe13bf8cdb5e494d22935e",
+    "mtime": 1798317499.567787,
+    "seen": 1798318110.2193542,
+    "ast_hash": "2bf56b13d657f0a780eb0e2c5ee1464e",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/AccessTest.java": {
@@ -1842,9 +1842,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingRestTest.java": {
-    "mtime": 1798314975.9839027,
-    "seen": 1798316776.3825374,
-    "ast_hash": "5c9747e90429511e7b424f59b98369be",
+    "mtime": 1798317420.0205202,
+    "seen": 1798318110.2203343,
+    "ast_hash": "94d53b91615935335dc4a066346fa82c",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/CancelTest.java": {
@@ -1881,6 +1881,18 @@
     "mtime": 1798314907.4821458,
     "seen": 1798316776.3837748,
     "ast_hash": "25abe2874b7c4f462a880e38073d5504",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/Caller.java": {
+    "mtime": 1798317834.247654,
+    "seen": 1798318110.2169082,
+    "ast_hash": "d94db71dc77a646f20bcbccef135413a",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/CallerIdentityTest.java": {
+    "mtime": 1798317728.8161433,
+    "seen": 1798318110.2204428,
+    "ast_hash": "ceafd8dcaddc2e327824a3e1ccf9254f",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

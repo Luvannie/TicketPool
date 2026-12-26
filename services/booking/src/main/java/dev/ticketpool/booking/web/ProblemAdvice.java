@@ -31,14 +31,19 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
   private static final int DETAIL_MAX = 200;
 
   @ExceptionHandler(BookingException.class)
-  ProblemDetail booking(BookingException e) {
+  ResponseEntity<ProblemDetail> booking(BookingException e) {
     HttpStatus status = switch (e) {
       case BookingException.InvalidRequest _ -> HttpStatus.BAD_REQUEST;
+      case BookingException.InvalidToken _ -> HttpStatus.UNAUTHORIZED;
       case BookingException.KeyReused _ -> HttpStatus.UNPROCESSABLE_CONTENT;
       case BookingException.NotFound _ -> HttpStatus.NOT_FOUND;
       case BookingException.NotCancellable _ -> HttpStatus.CONFLICT;
     };
-    return problem(status, e.code(), e.getMessage());
+    ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+    if (status == HttpStatus.UNAUTHORIZED) {
+      response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+    }
+    return response.body(problem(status, e.code(), e.getMessage()));
   }
 
   /**
@@ -47,14 +52,14 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
    * không được log hay trả.
    */
   @ExceptionHandler(RequestRejectedException.class)
-  ProblemDetail rejectedByTheFirewall(RequestRejectedException e) {
+  ResponseEntity<ProblemDetail> rejectedByTheFirewall(RequestRejectedException e) {
     log.warn("A request was rejected by the HTTP firewall");
     return booking(new BookingException.InvalidRequest(Reason.MALFORMED));
   }
 
   /** Mã trong đường dẫn không phải UUID: cùng 404 với booking không tồn tại, không phản chiếu giá trị. */
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail notAnId(MethodArgumentTypeMismatchException e) {
+  ResponseEntity<ProblemDetail> notAnId(MethodArgumentTypeMismatchException e) {
     return booking(new BookingException.NotFound());
   }
 
