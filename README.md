@@ -60,7 +60,7 @@ Design decisions: [ADR 0004](docs/adr/0004-seat-inventory-design.md). Deviations
 seat-inventory takes `HoldSeats`, `ConfirmSeats`, `ReleaseSeats` from Kafka and answers each exactly once. Design: [ADR 0006](docs/adr/0006-messaging-and-saga-contract.md); page with diagrams: [docs/architecture/phase-4a-messaging.md](docs/architecture/phase-4a-messaging.md).
 
 - Outbox written in the same transaction as the change; one relay per service under a transaction-level advisory lock. A redelivered command hits the inbox table and gets no second reply. A business failure is a committed reply, not a DLT entry.
-- Real Postgres and Kafka via Testcontainers: 35 tests in libs/messaging, 100 in seat-inventory, 79 in payment (gateway 4, event-catalog 36).
+- Real Postgres and Kafka via Testcontainers: 62 tests in libs/messaging, 101 in seat-inventory, 90 in payment (gateway 4, event-catalog 36).
 - Teeth, measured: removing the advisory lock fails 2 relay tests; replacing the savepoint (`NESTED`) with `REQUIRED` fails 6 handler and 3 Kafka tests; removing the sweeper's row lock fails the confirm-vs-sweeper race test (26 violations in 60 rounds).
 - Retry blocks in place (3 attempts, 1 s apart), then `seat-inventory.commands.DLT`. No JWT travels over Kafka.
 - Deviations from the plan and measured numbers: [ADR 0007](docs/adr/0007-phase4a-deviations.md).

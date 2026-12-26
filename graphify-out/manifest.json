@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798298455.5658076,
-    "seen": 1798298719.615107,
+    "mtime": 1798300582.5539842,
+    "seen": 1798301501.804855,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798293989.9177349,
-    "seen": 1798294625.8229403,
-    "ast_hash": "8515b330e145a1bec4270b19d88ee1aa",
+    "mtime": 1798301490.1332297,
+    "seen": 1798301501.8312392,
+    "ast_hash": "ae3490929444e74780fb313009a7f709",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-4a-messaging.md": {
-    "mtime": 1797867237.2978647,
-    "seen": 1797953991.0017395,
-    "ast_hash": "e9a65c16c6531d89f8d660d9c8950d48",
+    "mtime": 1798299567.5096548,
+    "seen": 1798301501.832774,
+    "ast_hash": "b2dbe086e703cc2829dfb92d11f22884",
     "semantic_hash": ""
   },
   "docs/adr/0008-phase4b-payment-and-booking-design.md": {
@@ -1206,9 +1206,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0009-phase4b1-deviations.md": {
-    "mtime": 1798294712.8160968,
-    "seen": 1798294716.3313627,
-    "ast_hash": "bb3091c1ae255c406e951244eba2448c",
+    "mtime": 1798301489.8063686,
+    "seen": 1798301501.8322296,
+    "ast_hash": "a27d9dc85b959893b3e55f5763fc2c5a",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-22-phase4b1-payment.md": {
@@ -1470,9 +1470,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-4b1-payment.md": {
-    "mtime": 1798293963.4478378,
-    "seen": 1798294625.8240929,
-    "ast_hash": "e882ac4f0958144902e205a605523105",
+    "mtime": 1798301490.7651968,
+    "seen": 1798301501.8327777,
+    "ast_hash": "88d8da9253d25ff25efa8e2184a83bae",
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/LenientTextDeserializer.java": {

@@ -139,6 +139,6 @@ seat-inventory với client Kafka: 401.1 MiB trên giới hạn 512 MiB, tức *
 |---|---|
 | Envelope, outbox, relay, inbox | libs/messaging/src/main/java/dev/ticketpool/messaging/ |
 | Vì sao handler không bị rollback-only | HoldService (PROPAGATION_NESTED) và SeatCommandHandlerTest |
-| Retry chặn và DLT | services/seat-inventory/.../messaging/KafkaErrorHandlingConfig.java |
+| Retry chặn và DLT | libs/messaging/src/main/java/dev/ticketpool/messaging/MessagingConfiguration.java (bean kafkaErrorHandler), DegradingDeadLetterRecoverer.java (DLT thu gọn, dòng WARN mỗi bản ghi) |
 | Hợp đồng topic, type, mã lỗi | docs/adr/0006-messaging-and-saga-contract.md, SeatMessages.java |
 | Chạy thử bằng tay | bash scripts/verify-phase4a.sh |
