@@ -111,6 +111,81 @@ Cổng image cần cây đã commit nên Task 1 có hai SHA: `b52cffe` là cây 
 - `SecurityTest.aValidTokenPassesSecurity` khẳng định đúng 404 (kế hoạch cho phép 404 hoặc 200): chưa có controller; Task 5 vẫn trả 404 cho id không có nên test còn đúng.
 - `booking.yml`: `paths` có cả `.github/workflows/booking.yml` (bảng file của kế hoạch có, đoạn văn Task 1 thiếu) và `pacts/**`; giữ bước `git status --porcelain -- pacts`. Hai SHA action và Trivy 0.77.0 giữ nguyên từ `seat-inventory.yml` (measured: `diff` với `seat-inventory.yml` chỉ khác tên service).
 
+## Task 2 – Saga là hàm thuần và bảng mọi cặp (2026-12-27)
+
+### Test đỏ trước (measured)
+
+- Các kiểu dữ liệu (`BookingState`, `Outcome`, `SagaInput`, `Command`, `BookingEvent`, `DeadlineRule`, `Transition`, `Booking`, `SagaTimeouts`) được viết trước test, theo quy tắc "đặt tên data shape trước"; chỉ `Saga` chưa có. Vì vậy đỏ chỉ chứng minh thiếu `Saga`, không phải thiếu cả mười lớp.
+- Đỏ (`bash /tmp/tp-4b2/bg.sh t2red -pl services/booking -am test -Dtest='Saga*' -Dsurefire.failIfNoSpecifiedTests=false`): `BUILD FAILURE`, lỗi biên dịch test, bảy lỗi `cannot find symbol ... variable Saga` (`grep symbol: | sort | uniq -c` ra đúng một dòng: 7 lần `variable Saga`). Không có lỗi nào khác.
+- Xanh lần đầu sau khi viết `Saga` (`t2a`): `Tests run: 146, Failures: 0`; không có vòng sửa mã nào giữa đỏ và xanh.
+
+### Số đo (measured, `bash /tmp/tp-4b2/bg.sh t2g -pl services/booking -am test`, trên cây đã sửa lỗ hổng bên dưới)
+
+```
+exit=0
+Tests run: 62,  Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 170, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS   Total time: 01:52 min (messaging 01:22, booking 29.5 s)
+```
+
+- booking 170 = SagaTableTest 137 + SagaInvariantsTest 10 + ArchitectureTest 8 + BookingSchemaTest 7 + JwtRoleWiringTest 4 + SecurityTest 3 + MessagingSchemaDriftTest 1. Task 1 để lại 21; Task 2 thêm 147 test của saga và 2 luật ArchUnit (6 thành 8): 21 + 147 + 2 = 170.
+- SagaTableTest 137 = 112 (`everyPairHasExactlyTheExpectedResult`, một ca mỗi cặp) + 24 (`theRetryCapAndTheThreeRefundOutcomesBehaveAsTheTableSays`: CONFIRMING × Deadline ở attempts 4, 5, và 5 kèm attention; mỗi outcome EXPIRED, CANCELLED, FAILED(PAYMENT_TIMEOUT) × {PaymentRefunded, RefundFailed, Deadline} ở attempts 0, 4, 5) + 1 (`theTableCoversEveryPairExactlyOnce`). Kế hoạch ghi "112 + 2 + 6 ca xanh"; tôi không tái tạo được cách đếm đó (guess: 112 cặp, hai test còn lại, sáu ca `attempts` 4 và 5), nên báo số thật. SagaInvariantsTest có 10 test (kế hoạch nêu 6 tên; tôi thêm `anEventDescribesTheTerminalStateThatWasEntered`, `aNewBookingStartsPendingAndAsksSeatInventoryForTheHold`, `theWalkVisitsWhatTheInvariantsNeed` và `anIgnoredStepChangesNothing`).
+- Dòng log dài nhất: 538 ký tự ở `t2g.log` (giới hạn 100000). Dài nhất của mọi lần chạy Maven trong Task 2 (measured, `awk` trên 38 log: lần đỏ, các lần xanh, và mọi log răng): 538; lớn nhất ngoài các lần chạy đủ là 517 (một log răng ArchUnit).
+
+### Hình dạng `Transition`: ba chỗ kế hoạch không chạy được hoặc để ngỏ, sửa nhỏ nhất
+
+1. **`Transition.ignored()` không biên dịch.** `Transition` là record có thành phần `boolean ignored`, nên `ignored()` đã là hàm truy cập; thêm `static Transition ignored()` cùng chữ ký bị từ chối (measured, javac 25 trên một bản thu nhỏ: `error: invalid accessor method in record T ... return type of accessor method ignored() must match the type of record component ignored`). Sửa: `static Transition ignored(Booking b)` (overload khác tham số, hợp lệ), sao chép `state`, `outcome`, `failureCode`, `attempts`, `attention`, `holdExpiresAt` từ booking, để "trạng thái, attempts, outcome không đổi" của kế hoạch là khẳng định kiểm được từng trường.
+2. **Thêm `DeadlineRule.UNCHANGED`.** Bước bị bỏ qua không được xóa hạn: `CONFIRMING × SeatsConfirmFailed(OTHER)` bị bỏ qua mà booking vẫn phải được job thử lại theo `deadline_at` cũ; `NONE` nghĩa là xóa hạn. `UNCHANGED` chỉ hợp lệ khi `ignored = true` (hàm dựng của `Transition` ném lỗi nếu lệch).
+3. **Thêm `Instant holdExpiresAt` vào `Transition`.** Hợp đồng của kế hoạch là `apply(LockedBooking, Transition)`, mà `SeatsHeld.expiresAt` (E17) và `PAYMENT_WINDOW` (E20) cần giá trị đó và `Transition` kế hoạch liệt kê không có chỗ mang nó. Giá trị là giá trị MỚI của cột `hold_expires_at`: của đầu vào khi là `SeatsHeld`, còn lại giữ của booking. **Việc cho Task 3 (inferred từ ngữ nghĩa của Postgres, chưa chạy ở đây):** trong một câu `UPDATE ... SET hold_expires_at = ..., deadline_at = LEAST(now() + ..., hold_expires_at - margin)`, vế phải thấy giá trị CŨ của cột (NULL lúc PENDING), và `LEAST` bỏ qua NULL, nên biên `margin` sẽ biến mất âm thầm; `apply` phải dùng tham số ràng buộc `t.holdExpiresAt()`, không dùng tên cột. Ghi ở đây vì không có test của Task 2 nào bắt được lỗi này.
+
+### Các quyết định khác về mã (không có trong kế hoạch, hoặc kế hoạch để ngỏ)
+
+- **`Booking` và `Transition` mang các ràng buộc check của V1 trong hàm dựng** (`REFUNDING` có `outcome` và chỉ khi đó; `FAILED` hay `outcome = FAILED` phải có `failureCode`; trạng thái cuối không có `attention`; trạng thái cuối không có hạn; `attempts` không âm). Saga không thể sinh ra một `Transition` mà dòng SQL sẽ từ chối. Hệ quả cho Task 3: mọi dòng đọc từ DB đi qua hàm dựng của `Booking`; V1 có cùng các ràng buộc nên chúng không ném (inferred từ so khớp hai danh sách ràng buộc; chưa có test đọc dòng thật, đó là việc của Task 3). `SagaTimeouts.maxAttempts` không âm là ràng buộc duy nhất của nó: **không có gì buộc nó ≤ 5 của check `attempts between 0 and 5` của V1** (inferred; `BookingProperties` của Task 3 nên kiểm).
+- `Saga.create()` trả `Transition` (PENDING, `[HoldSeats]`, `HOLD_REPLY`, attempts 0). `Saga.step` rẽ theo trạng thái rồi theo đầu vào, mọi nhánh còn lại `default -> Transition.ignored(b)`, nên thêm một `SagaInput` mới không làm `Saga` hỏng biên dịch mà làm `theTableCoversEveryPairExactlyOnce` đỏ (đúng răng (c) kế hoạch nêu). `CONFIRMING × SeatsConfirmFailed` rẽ theo mã bằng guard (`HOLD_EXPIRED`, `HOLD_NOT_FOUND`; hai mã này và `HOLD_ALREADY_CONFIRMED`, `SEAT_ALREADY_HELD`, `CARD_DECLINED`, `REFUND_REJECTED` có thật trong mã seat-inventory và payment: measured bằng `grep` trên cây này).
+- Một hàm `resend` dùng chung cho CONFIRMING và REFUNDING (trần E5 và E6 nằm một chỗ). Quá trần: giữ `attempts`, `attention = true`, `DeadlineRule.NONE`, không lệnh.
+- **`CONFIRMED × PaymentSucceeded` bị bỏ qua**, đúng bảng của kế hoạch và ADR 0008 mục 5 ("Trong REFUNDING, CONFIRMING, CONFIRMED thì bỏ qua"). Câu mô tả `aTerminalStateIsNeverLeft` của kế hoạch liệt kê CONFIRMED cùng FAILED, EXPIRED, CANCELLED; đọc theo bảng thì CONFIRMED không bao giờ ra lệnh (hoàn tiền một vé đã bán là mất tiền). Test khẳng định rõ điều này (răng M8 bên dưới).
+- Saga không ghi log và không đọc `Booking.due`: ghi INFO/WARN/ERROR của E6, E8 và `attention` thuộc người gọi (`SagaRunner`, Task 3). `Transition.ignored` không mang lý do, nên người gọi phân loại WARN theo (trạng thái, kiểu đầu vào).
+- Test: thêm `SagaSamples` (lớp phụ trợ của test, không có trong danh sách file của kế hoạch): mười bốn đầu vào mẫu, `booking(...)`, `everyPreState()` (58 trạng thái trước bước hợp lệ: ba outcome của REFUNDING, attempts 0/1/4/5, attention bật tắt, cộng các trạng thái cuối) và `applied(booking, transition)` (áp một bước như SQL của `apply`). Bảng mong đợi là 18 hàng `Transition` đầy đủ viết tay (so cả đối tượng, không chọn trường) và 94 cặp bị bỏ qua cũng liệt kê tay theo trạng thái, với kết quả mong đợi viết bằng `new Transition(true, ...)` thô, không gọi `Transition.ignored`; `theTableCoversEveryPairExactlyOnce` khẳng định 18, 94, 112, rằng hai danh sách không giao nhau mà hợp lại đúng bằng tích trạng thái × đầu vào, và rằng lớp của các đầu vào mẫu đúng bằng `SagaInput.class.getPermittedSubclasses()`. Tính chất kiểm trên hai nguồn: 58 booking trước bước × 14 đầu vào = 812 bước (đầy đủ) và một lượt đi seed cố định 20261227, 10.000 bước (30% chọn `Deadline`, 70% chọn đều trong mười bốn đầu vào; chạm trạng thái cuối thì bắt đầu lại từ `Saga.create()`); `theWalkVisitsWhatTheInvariantsNeed` khẳng định lượt đi đã vào cả tám trạng thái, cả ba outcome của REFUNDING, chạm trần ở cả CONFIRMING và REFUNDING, và có một booking rời `attention` (kết quả: xanh, measured). Số lần chạm trần cụ thể không đo.
+- `everyTransitionClearsAttention` hiểu là "mọi lần ĐỔI trạng thái xóa attention, và chỉ bước chạm trần mới đặt nó" (trần là hàng đặt `attention = true`).
+- Surefire 3.2.5 không hiện nhãn `@ParameterizedTest(name = "{0}")` trong báo cáo (chỉ `[3]`); mọi khẳng định của hai test có tham số mang `.as("%s", row.name())` để thông báo lỗi nêu `PENDING x Deadline`.
+
+### Lỗ hổng của chính test này, đo trước khi sửa (measured)
+
+Bản test ở commit đầu của Task 2 (đã thay bằng `git commit --amend`, chưa push) dựng kết quả mong đợi của 94 cặp bị bỏ qua bằng chính `Transition.ignored(before)`, và `base(state)` luôn có `attempts = 0`, `attention = false`; mọi tính chất của `SagaInvariantsTest` bỏ qua các bước `ignored`. Hệ quả: ba đột biến trong `Transition.ignored(Booking)` đều **xanh cả 146 test** (`gap1`, `gap2`, `gap3`: `Tests run: 146, Failures: 0`): `b.attempts()` thành `0`, `b.attention()` thành `false`, `b.holdExpiresAt()` thành `null`. Tức là "bước bị bỏ qua không đổi gì" (điều kế hoạch đòi) chưa được kiểm, dù bản nháp ADR của tôi đã viết là có. Sửa: (1) kết quả mong đợi của 94 cặp viết thô trong `SagaTableTest`; (2) thêm `SagaInvariantsTest.anIgnoredStepChangesNothing` trên các bước bị bỏ qua của 58 trạng thái trước bước (có attempts 1/4/5, attention bật, outcome, failureCode, hold), khẳng định từng trường bằng của booking cùng `UNCHANGED`, không lệnh, không sự kiện, và rằng nguồn dữ liệu có đủ các loại trạng thái đó. Kết quả sau sửa ở bảng răng (T1, T2, T3).
+
+### Răng (measured, chạy trên cây cuối sau khi sửa lỗ hổng; đã `git add` mọi tệp mới trước khi đột biến; mỗi đột biến chạy xong khôi phục tệp và `git diff --stat` rồi `git status --short | grep -v '^[AM]  '` đều rỗng)
+
+| # | Đột biến (tạm thời) | Lệnh | Kết quả | Như dự đoán |
+|---|---|---|---|---|
+| M1 (a) | xóa dòng `case Deadline _ -> failWith(b, HOLD_TIMEOUT, ...)` khỏi `pending()` | `-Dtest='Saga*'` | 1 đỏ trên 147: `SagaTableTest.everyPairHasExactlyTheExpectedResult` ca `[PENDING x Deadline]`; chín test tính chất khác xanh | có |
+| M2 (b) | `attempts < max` thành `attempts <= max` trong `resend` | `-Dtest='Saga*'` | 10 đỏ trên 147: tám ca của `theRetryCapAndTheThreeRefundOutcomesBehaveAsTheTableSays` ở attempts = 5 (CONFIRMING × Deadline hai lần, REFUNDING × {RefundFailed, Deadline} × ba outcome sáu lần), `attemptsNeverExceedTheCap`, `everyTransitionClearsAttention` | có |
+| M3 (c) | thêm `record Probe() implements SagaInput {}` | `-Dtest='Saga*'` | 1 đỏ: `theTableCoversEveryPairExactlyOnce`; `Saga` vẫn biên dịch | có |
+| M8 | `CONFIRMED` đi chung nhánh với FAILED, EXPIRED, CANCELLED (hoàn tiền một booking đã xác nhận) | `-Dtest='Saga*'` | 2 đỏ: `everyPairHasExactlyTheExpectedResult` `[CONFIRMED x PaymentSucceeded]` và `aTerminalStateIsNeverLeft` | có (răng thêm) |
+| T1 | `Transition.ignored` mất `attempts` | `-Dtest='Saga*'` | 1 đỏ: `anIgnoredStepChangesNothing` `[PENDING attempts=1 ... x SeatsConfirmed]`; 112 ca của bảng xanh (chỉ test tính chất bắt được) | có (răng thêm) |
+| T2 | `Transition.ignored` mất `attention` | `-Dtest='Saga*'` | 1 đỏ: `anIgnoredStepChangesNothing` `[PENDING attempts=0 attention=true x SeatsConfirmed]` | có (răng thêm) |
+| T3 | `Transition.ignored` mất `holdExpiresAt` | `-Dtest='Saga*'` | 85 đỏ trên 147 (không tách theo test) | có (răng thêm) |
+| M4 | `app/Probe.java` với trường `org.jooq.DSLContext` | `-Dtest=ArchitectureTest` | 1 đỏ trên 8: `appIsFreeOfJooqKafkaAndMessaging` | có |
+| M5 | `app/Probe.java` với trường `org.apache.kafka.clients.producer.ProducerRecord` | `-Dtest=ArchitectureTest` | 2 đỏ: `appIsFreeOfJooqKafkaAndMessaging` và `onlyMessagingAndConfigTouchKafkaAndTheMessagingLibrary` | có |
+| M6 | `Saga` gọi `java.time.Instant.now()` | `-Dtest=ArchitectureTest` | 1 đỏ: `sagaTypesNeverReadTheClockOrRandomness` | có |
+| M6b | `Saga` gọi `UUID.randomUUID()` | `-Dtest=ArchitectureTest` | 1 đỏ: `sagaTypesNeverReadTheClockOrRandomness` (`java.util` được phép nên chỉ luật gọi hàm bắt) | có |
+| M7 | `@org.springframework.stereotype.Component` trên `Saga` | `-Dtest=ArchitectureTest` | 1 đỏ: `sagaTypesKnowOnlyTheJdkCoreAndEachOther` | có |
+| M9 | `Saga` giữ `java.util.logging.Logger` | `-Dtest=ArchitectureTest` | 1 đỏ: `sagaTypesKnowOnlyTheJdkCoreAndEachOther` (`java.util` không có `..` nên không cho gói con) | có |
+| P1 | `app/Probe.java` (kiểu không thuộc saga) và `Saga` tạo `new Probe()` | `-Dtest=ArchitectureTest` | 1 đỏ: `sagaTypesKnowOnlyTheJdkCoreAndEachOther` (bản đầu của luật cho phép cả gói `app` nên bỏ sót) | có (răng thêm) |
+
+Các đột biến ArchUnit không dùng `import` suông: javac xóa import không dùng khỏi bytecode nên ArchUnit không thấy (inferred, luật của ngôn ngữ; không đo). M4, M5, M9 dùng một trường có kiểu thật, M6 và M6b một lời gọi thật, M7 một chú thích thật, P1 một lời gọi `new`.
+
+### ArchUnit: luật `app` nay kiểm lớp thật (yêu cầu của người điều phối)
+
+- `.allowEmptyShould(true)` bị xóa khỏi `appIsFreeOfJooqKafkaAndMessaging` (và chỉ khỏi luật đó); `messagingUsesAppOnly` và `webDoesNotTouchPersistence` giữ nguyên, **vẫn rỗng** cho tới Task 4 (`messaging`) và Task 5 (`web`). Gói `app` có 10 lớp cấp trên cộng các lớp lồng; chạy đủ: `ArchitectureTest` 8 test xanh.
+- Bằng chứng luật thật sự kiểm: M4 (một trường `org.jooq.DSLContext` trong lớp mới `app/Probe`) làm đúng luật đó đỏ, kèm thông báo vi phạm; M5 (Kafka) làm nó đỏ cùng luật Kafka chung. Probe bị xóa sau mỗi lần; `git status` sạch. Chưa chạy lại luật này với `app` rỗng và không có `allowEmptyShould` (Task 1 đã đo "failed to check any classes" cho trường hợp đó).
+- Hai luật mới cho saga (kế hoạch: "ArchUnit cho `app` cộng test riêng"): `sagaTypesKnowOnlyTheJdkCoreAndEachOther` (mỗi kiểu của saga chỉ phụ thuộc `java.lang..`, `java.util` không gói con, `java.time..`, hoặc một kiểu trong tập saga; **không phải** cả gói `app`, để `SagaRunner` và `BookingProperties` của Task 3 không lọt vào qua luật; mảng như `values()` hay tham số `Command...` xét theo kiểu phần tử: bản đầu không làm vậy và đỏ 16 vi phạm trên `values()`, `$values()`, `Command[]`, measured) và `sagaTypesNeverReadTheClockOrRandomness` (không gọi `*.now()` của `java.time..`, `System.currentTimeMillis/nanoTime`, `UUID.randomUUID`; không phụ thuộc `Clock`, `InstantSource`, `Random`, `SecureRandom`, `ThreadLocalRandom`). Phạm vi là mười kiểu của saga (và lớp lồng) liệt kê tay trong `SAGA_TYPES`, vì `BookingService`, `ReplyService`... của các task sau nằm cùng gói và cần Spring. **Giới hạn (inferred):** một kiểu thuần mới thêm vào `app` không được luật phủ cho tới khi ai đó thêm nó vào `SAGA_TYPES`; `java.lang..` rộng (gồm `java.lang.Thread`, `Math.random`): không có luật cấm chúng, chỉ có bốn lời gọi và năm kiểu kể trên.
+
+### Chưa kiểm
+
+- Saga chưa chạy với DB, Kafka hay Spring; mọi thứ ở trên là test thuần và ArchUnit trên bytecode. `apply`, `SagaRunner` và cách xử lý `Transition` là việc của Task 3.
+- `due` và `DeadlineRule` chưa được dùng bởi mã nào ngoài test; việc `PAYMENT_WINDOW` ra đúng `LEAST(...)` là của SQL ở Task 3 (E20 chưa có test).
+- Thời lượng task (M, 30 phút theo kế hoạch) không đo.
+
 ## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại)
 
 1. Mọi mã Java của booking, mọi đoạn Java và SQL trong file này ngoài hai thứ đã chạy trong bản sao tạm (mẫu Pact ở spike A, schema V1 ở trên): **plan**, chưa biên dịch trong cây làm việc. Không có "measured" nào về hành vi của booking.

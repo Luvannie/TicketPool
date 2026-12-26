@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798307624.259848,
-    "seen": 1798307627.8665497,
-    "ast_hash": "21dc909a8dc1280b51d3597d12384ced",
+    "mtime": 1798309659.4427435,
+    "seen": 1798309663.6958528,
+    "ast_hash": "f97b8d96a10dd7ee23c769d12716cb30",
     "semantic_hash": ""
   },
   ".github/workflows/booking.yml": {
@@ -1536,9 +1536,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/ArchitectureTest.java": {
-    "mtime": 1798306795.5277674,
-    "seen": 1798307198.8138158,
-    "ast_hash": "c877ceab4d172c9b56dff15343a000e5",
+    "mtime": 1798309479.9452448,
+    "seen": 1798309663.6698852,
+    "ast_hash": "2d449bef23edd4921d6e073a153441a0",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingIntegrationTest.java": {
@@ -1575,6 +1575,84 @@
     "mtime": 1798306668.694646,
     "seen": 1798307198.8138242,
     "ast_hash": "8447570e8383cd501e531bc03f4af12c",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/Booking.java": {
+    "mtime": 1798308069.215803,
+    "seen": 1798309040.7420332,
+    "ast_hash": "47fc854f5934e7c3fd40e25c1fe01c8c",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/BookingEvent.java": {
+    "mtime": 1798308068.9592714,
+    "seen": 1798309040.7420378,
+    "ast_hash": "8589f6784d75818fd7d073eacc38717a",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/BookingState.java": {
+    "mtime": 1798308067.3895597,
+    "seen": 1798309040.7420392,
+    "ast_hash": "79a26026a1a85228302e34d32b0ba026",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/Command.java": {
+    "mtime": 1798308068.717298,
+    "seen": 1798309040.7420404,
+    "ast_hash": "7b8057a2705ba434ffcf501fa785a3e3",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/DeadlineRule.java": {
+    "mtime": 1798308067.9654574,
+    "seen": 1798309040.7420416,
+    "ast_hash": "25ecddd6466716b5854e58b92ad52bf3",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/Outcome.java": {
+    "mtime": 1798308067.6803446,
+    "seen": 1798309040.742043,
+    "ast_hash": "ecb40ede8cc4a5527c15d012f39a042e",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/Saga.java": {
+    "mtime": 1798309466.336579,
+    "seen": 1798309663.6693926,
+    "ast_hash": "1d3b468819145d62b6c550f314d66cf6",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/SagaInput.java": {
+    "mtime": 1798309286.3373036,
+    "seen": 1798309663.6693957,
+    "ast_hash": "93aaf2f29c13f06ef1612609df72b00b",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/SagaTimeouts.java": {
+    "mtime": 1798308068.217667,
+    "seen": 1798309040.742047,
+    "ast_hash": "c557df4e2e83516747a7f530cc20923f",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/Transition.java": {
+    "mtime": 1798309343.9132912,
+    "seen": 1798309663.6695418,
+    "ast_hash": "7b5f906c6d17e078240a6bbec125668e",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/app/SagaInvariantsTest.java": {
+    "mtime": 1798309190.048597,
+    "seen": 1798309663.6706314,
+    "ast_hash": "d8dbf576ad413ff72ee0015581ad95ea",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/app/SagaSamples.java": {
+    "mtime": 1798308139.078571,
+    "seen": 1798309040.7431588,
+    "ast_hash": "65b86eb1a60213cbaac042ea719df9f8",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/app/SagaTableTest.java": {
+    "mtime": 1798309189.310475,
+    "seen": 1798309663.670755,
+    "ast_hash": "928f5068ec21fc19a713a866fe8ecf24",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
