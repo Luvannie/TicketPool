@@ -102,7 +102,7 @@ Nhánh còn lại: Charge gặp `VOIDED` hoặc `REFUNDED` trả `PAYMENT_VOIDED
 
 ## Chứng cứ (đo thật, chi tiết ở docs/adr/0009-phase4b1-deviations.md)
 
-- 90 test của module payment, 62 của libs/messaging và 101 của seat-inventory (số của lần `mvn -B test` cuối, ADR 0009 mục "Sau review đối kháng 4b-1"), Postgres và Kafka thật qua Testcontainers, ArchUnit giữ `app` không biết Kafka, jOOQ hay `libs/messaging`.
+- 90 test của module payment, 62 của libs/messaging và 101 của seat-inventory (số của lần `mvn -B test` cuối, ADR 0009 mục "Sau review đối kháng 4b-1"), Postgres và Kafka thật qua Testcontainers, ArchUnit giữ `app` không biết Kafka, jOOQ hay `libs/messaging` (trừ lớp `Text`, hàm cắt chuỗi thuần; hai luật vẫn đỏ khi `app` chạm lớp khác của thư viện, đã đo bằng đột biến).
 - Thử phá, mỗi lần đo rồi hoàn lại: bỏ `ON CONFLICT DO NOTHING` làm hai test đồng thời lỗi `DuplicateKeyException`; bỏ điều kiện `status = PENDING` của completer làm cả hai test completer đỏ; bỏ giới hạn 50 ký tự của token làm test token ~1 MB đỏ: không có trả lời; lúc đo (Task 5, trước Task 5b) lệnh cũng không sang được DLT vì bản DLT vượt `max.request.size`, và chưa đo lại sau Task 5b; bỏ savepoint, bỏ try-catch hoặc bỏ `postpone` của completer làm `PaymentCompleterIsolationTest` đỏ (sau review đối kháng).
 - `scripts/verify-phase4b1.sh` chạy trên stack Compose thật (Kafka thật): vòng đời đầy đủ, từ chối, token lạ, số tiền âm không bị phản chiếu, hoàn tiền trước tính tiền, khác số tiền, `test_slow` hoàn tất bởi completer, hoàn tiền khi còn `PENDING`, và lệnh hỏng vào DLT đúng một bản ghi.
 
