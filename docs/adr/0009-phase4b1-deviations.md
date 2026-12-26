@@ -282,3 +282,10 @@ Bằng chứng trên stack thật dùng script tạm /tmp/tp-4b1/probe-f1f2.sh (
 - Ca NUL trong traceId của lệnh seat-inventory qua Kafka thật (inferred ở Task 5b: cast jsonb thất bại, lệnh sang DLT không trả lời; thư viện chỉ cắt 100 ký tự, chỉ payment bỏ ký tự điều khiển).
 - Chạy bước pacts trên Linux: worktree Windows cho thấy pacts/seat-inventory-event-catalog.json khác biệt chỉ ở CRLF, không đổi nội dung (.gitattributes có eol=lf); chưa ai chạy trên Linux.
 - Một lần chạy GitHub Actions thật (workflow payment.yml mới chỉ qua actionlint, bước Trivy chưa chạy).
+
+## Lần chạy CI đầu tiên của PR #3 (2026-12-26)
+
+- Quan sát (measured, `gh run list` và log của job): gateway, event-catalog và secrets xanh trong khoảng 2 phút. seat-inventory và payment đứng ở bước `mvn -B -pl services/<x> -am verify` quá 20 phút, cả hai ở lớp `libs/messaging` `KafkaErrorHandlingTest` (bắt đầu 16:17:37Z, log của runner không tiến thêm sau 16:35:15Z). Các lần chạy seat-inventory của PR 4a mất khoảng 5 phút. Tôi hủy hai run bằng `gh run cancel`.
+- Nguyên nhân (log máy này là measured; cơ chế phía runner là inferred): `libs/messaging` không có cấu hình logback cho test nên root logger chạy DEBUG, và `KafkaTemplate` ghi DEBUG `Failed to send: ProducerRecord(...)` kèm mọi header. Các test bản ghi quá lớn của Task 5b sinh ra những dòng 1 đến 3,2 MB: log `mvn -B test` toàn reactor trên máy này có 6 dòng dài hơn 100.000 ký tự, dài nhất 3.193.925. Trong log CI, dòng 1,1 MB đó mang timestamp của runner 16:35:15Z trong khi JVM ghi nó lúc 16:17:39, tức là đường ống stdout nghẽn khoảng 18 phút. Tôi không đọc mã của runner; bằng chứng là chênh lệch timestamp và việc log đứng yên.
+- Sửa: `libs/messaging/src/test/resources/logback-test.xml` (root INFO, `org.apache.kafka` WARN). Các test log đọc từ WARN trở lên nên hành vi không đổi. Đo lại trên máy này (measured, `mvn -B -pl libs/messaging test`): 62 test xanh, log 36 KB (trước đó 8 đến 12 MB), dòng dài nhất 538 ký tự, 0 dòng dài hơn 100.000 ký tự.
+- Bài học: 254 rồi 293 test xanh trên máy này không báo trước điều này; chỉ CI thật mới lộ ra. Không có kiểm tra tự động nào cho độ dài dòng log.
