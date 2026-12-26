@@ -136,3 +136,47 @@ Hai khiếm khuyết cùng loại với phát hiện 4a "một dòng hoặc bả
 - `payment.yml` so với `seat-inventory.yml` (measured, `diff`): khác tên, `paths` (không có `pacts/**`), `-pl services/payment`, tag image, và không có bước `git status --porcelain -- pacts` (payment không có pact ở 4b-1). actionlint `rhysd/actionlint:latest` báo phiên bản 1.7.12 (measured, `-version`): exit 0 và không có dòng lỗi cho `payment.yml`, `seat-inventory.yml`, `gateway.yml`, `event-catalog.yml`; file cố ý sai `zz-bad.yml` (`${{ github.bogus }}`) cho exit 1 và dòng `property "bogus" is not defined in object type` (measured, đây là bằng chứng actionlint có răng). `zz-bad.yml` đã xóa, `git status --short` chỉ còn ba thay đổi dự kiến. Workflow chưa chạy trên GitHub và bước Trivy chưa chạy ở đây (UNVERIFIED, như các giai đoạn trước).
 - Path trigger (measured): cả bốn workflow (gateway, event-catalog, seat-inventory, payment) có `libs=2 pom=2`, kiểm bằng cả lệnh của kế hoạch và `grep -cF`.
 - Task 6 không chạy test Maven (build image dùng `-DskipTests`), nên không có số test mới; các số của Task 1 đến 5b giữ nguyên.
+
+## Task 7 – verify-phase4b1.sh và bộ nhớ
+
+Nhãn: measured = đã thấy trong output của lệnh chạy ở cây này; inferred = suy ra; plan = lấy từ kế hoạch (bản sao tạm, chưa chạy lại ở đây).
+
+**Trước khi bật stack (measured, một lần chụp, trước mọi thao tác)**
+- Docker VM: `docker info` MemTotal 7897952256 byte (7,36 GiB). 11 container `ziptrip-*` đang chạy (`docker ps`), tổng MemUsage của chúng khoảng 729 MiB (tính từ các dòng `docker stats`, riêng `ziptrip-kafka` 622,9 MiB). `ticketpool-seat-inventory-1` (container cũ đang restart liên tục) 274,3 MiB.
+- Ổ C: còn 13G trống (dùng 98%), ổ D: còn 164G. Không phải dừng hay xóa gì để có chỗ; không đụng vào `ziptrip-*` (sau toàn bộ Task 7 vẫn đếm được 11 container `ziptrip-*` Up).
+
+**Script**
+- `scripts/verify-phase4b1.sh` được trích nguyên từ khối mã của kế hoạch bằng chương trình (không gõ lại), ghi bằng công cụ ghi file. `bash -n` in SYNTAX_OK, `file | grep -c CRLF` in 0 (measured). Mode git 100644, giống `verify-phase4a.sh`; kế hoạch không yêu cầu chmod.
+- Không sửa script so với kế hoạch: hai lần chạy đều xanh, không có lý do sửa.
+
+**Kiểm thêm trước khi bật stack (không có trong kế hoạch)**
+- Kế hoạch đo Compose trong một project cô lập, volume mới, nên không thể lộ ra chuyện volume `ticketpool_pgdata` cũ thiếu DB `payment`. Đã bật riêng `postgres` rồi hỏi `pg_database` và `pg_roles` (measured): có cả `payment` DB lẫn role `payment`. `deploy/compose/postgres/init.sql` có hai dòng đó từ commit `1e1a44b` (measured, `git log` của file chỉ có commit đó). Nên không cần bước bổ sung nào cho volume dev hiện có.
+
+**Step 2 – bật stack lõi (measured)**
+- `PAYMENT_HOST_PORT=18083` (do `/tmp/tp-4b1/env.sh` đặt vì `ziptrip-group` giữ 8083). `docker compose --profile core up -d --build` chạy nền, exit=0 sau 115 s (kế hoạch không ghi thời gian cho bước này; nhiều lớp trúng cache vì các image đã build ở Task 6, inferred).
+- Sau thêm khoảng 110 s: tám container `ticketpool-*` Up (postgres, kafka, redis hiện `(healthy)`; event-catalog, gateway, keycloak, payment, seat-inventory chỉ hiện `Up`, không có `(healthy)`), `health=200` trên cổng 18083, đúng 3 topic `payment.commands`, `payment.commands.DLT`, `payment.replies`, dòng `Started PaymentApplication in 8.147 seconds` (plan, bản sao tạm: 6,3 s; hai con số khác điều kiện, không so được).
+- `docker inspect`: RestartCount của payment, seat-inventory, gateway, event-catalog đều 0; `Created` của seat-inventory là 13:43:10 cùng đợt với payment (container cũ đã được tạo lại; image mới là inferred, vì cùng lệnh `up --build`).
+
+**Step 3 – chạy script hai lần (measured)**
+- `PASS phase 4b-1 payment` hai lần liên tiếp, 78 s và 78 s (plan: khoảng 80 s). Kiểm "H còn PENDING và chưa có dòng outbox" bằng psql (SETTLE_SECONDS=5) qua cả hai lần.
+- Kể lại của kế hoạch về bản đầu của script đỏ vì kiểm "H chưa có trả lời" sau lần đọc Kafka chậm là: plan (bản sao tạm, chưa chạy lại ở đây). Ở đây chưa chạy phiên bản sai đó.
+- Răng của script: Task 7 không có bước đột biến, và tôi không làm đột biến nào (không có cách rẻ ngoài phá mã payment, đã phủ bằng test Java). Mỗi `expect_replies` khác rỗng so khớp chính xác dãy trả lời đọc từ topic thật nên một lần PASS nghĩa là dãy đó đã được thấy (inferred từ mã script, không chạy phản chứng). Riêng `expect_replies "$J" ""` chỉ chứng minh không có trả lời, nên được bổ trợ bằng kiểm DLT tăng đúng 1 (measured: end offset của `payment.commands.DLT` là 3 sau ba lần chạy script, tức mỗi lần thêm đúng một).
+
+**Step 4 – bộ nhớ (measured, một mẫu mỗi hàng, cùng phương pháp dòng 4a)**
+- Sau restart + 75 s: 349.2MiB / 512MiB (68.21%). Sau verify (PASS) + 200 lệnh RefundPayment + 20 s: 361.5MiB / 512MiB (70.60%). Outbox đã gửi/tổng = 257/257, RestartCount = 0.
+- Quy tắc 80% (409,6 MiB): đỉnh của hai mẫu là 361,5 MiB, thấp hơn 48,1 MiB (tính từ số đo). Đạt, không kéo đòn bẩy nào (heap, MaxDirectMemorySize, fetch.max.bytes, -Xss, relay.batch-size giữ nguyên).
+- Plan (bản sao tạm, chưa chạy lại ở đây): 346,9 MiB, 360,8 MiB (70,5%), outbox 275/275. Số ở đây gần (chênh 2,3 và 0,7 MiB, tính từ hai bên). Outbox 257 khác 275: 257 = 200 lệnh tải + 3 lần chạy script trên DB này (hai ở Step 3, một ở Step 4) × 19 trả lời mỗi lần (inferred từ số phép tính; 19 đếm từ các `expect_replies` của script, chưa đếm trực tiếp trong bảng).
+- Số đo ngoài phương pháp (measured, không phải một hàng của bảng): khoảng 6 phút sau mẫu thứ hai, sau khi chạy verify-phase1, 3 và 4a, payment ở trạng thái rảnh đọc 390,7 MiB (76,3%) trong ba lần `docker stats` cách nhau 20 s. Vẫn dưới 409,6 MiB nhưng biên chỉ 18,9 MiB, không phải 48,1 MiB như bảng gợi ý. Tôi không biết nguyên nhân tăng 29,2 MiB lúc rảnh (guess: ZGC hoặc page cache); không đo lại để tìm. Ghi cả hai con số vào runbook.
+- Stack lúc đó: 8 container ticketpool cộng 11 container ziptrip chạy cùng một Docker VM. Ổ C: vẫn 13G trống sau khi build lại (measured, `df`).
+
+**Lệch so với kế hoạch**
+1. Khối lệnh Step 4 của kế hoạch ghi vào runbook vô điều kiện, kể cả khi verify đỏ hay outbox không bằng N/N. Đã đo trước, kiểm PASS, N/N và quy tắc 80%, rồi mới ghi runbook (bằng chương trình, số lấy từ output).
+2. Kế hoạch đo `MemUsage` và `MemPerc` bằng hai lần `docker stats` riêng (`B` và `P`); ở đây mỗi mẫu là một lần gọi nên cả hai số cùng một lần đọc.
+3. Cột "peak / limit" tính theo mẫu lớn hơn trong hai mẫu (như bảng 4a: gateway 368,1 MiB là 71,9%), không mặc định theo mẫu sau tải; lần này trùng nhau.
+4. Chạy thêm verify-phase1, 3, 4a trong Task 7 (đề của người điều phối, mục p; các bước Task 7 của kế hoạch không có). Kết quả (measured): `PASS phase 1` (5 s); reset DB inventory theo `docs/runbooks/reset-inventory.md` rồi `PASS phase 3 api` (6 s); reset lần nữa rồi `PASS phase 4a messaging` (180 s). Chạy trên image seat-inventory mới (tạo lại ở Step 2). Runbook reset chỉ `DROP DATABASE inventory WITH (FORCE)` rồi `CREATE DATABASE inventory`, không đụng volume `pgdata`; tôi thêm `--profile core` và `source /tmp/tp-4b1/env.sh` vào các lệnh compose, và chờ 25 s sau `restart` (runbook nói khoảng 15 s). Chưa thử lệnh runbook không có `--profile`.
+5. Log seat-inventory có 2 dòng `ERROR ... TransactionTemplate : Application exception overridden by rollback exception` ở luồng `outbox-relay`, lúc 13:52:28 và 13:53:15 (measured). Gần giờ hai lần reset DB inventory (giờ reset suy từ thời điểm kết thúc các lần chạy script) bằng `DROP DATABASE ... WITH (FORCE)` (inferred: FORCE ngắt kết nối của relay giữa một nhịp); không có dòng ERROR nào ở payment, gateway, event-catalog.
+6. Phần ADR của kế hoạch có sẵn câu chữ; không chép, viết lại theo số đo ở đây.
+
+**Trạng thái để lại (có chủ ý)**
+- Stack lõi `ticketpool` đang chạy (8 container), cổng host payment 18083; volume `ticketpool_pgdata` giữ nguyên. DB `payment` có 257 dòng outbox và 227 dòng `payment` (CHARGED 12, DECLINED 6, REFUNDED 3, VOIDED 206; đếm bằng psql) từ ba lần chạy script và 200 lệnh tải. DB `inventory` vừa được reset và verify-phase4a chạy trên đó.
+- Chưa kiểm: `test_random` không có kịch bản end-to-end (đã có test đơn vị với bộ sinh cố định); độ trễ `test_slow` mặc định 15 s làm script chờ tới khoảng 30 s (SLOW_WAIT_SECONDS); không đo lại bộ nhớ các container khác theo phương pháp hàng-một-mẫu (chỉ payment là chủ thể).

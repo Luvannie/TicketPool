@@ -88,3 +88,16 @@ Measured 2026-12-21, one sample per row, same dev machine (16 GB, Docker Desktop
 - Gateway and event-catalog readings moved by tens of MiB between samples (ZGC releases memory), so the comparison across rows is noise-level; only the seat-inventory row is the subject of this measurement.
 - Taken before `spring.kafka.admin.fail-fast: true` and `restart: on-failure` were added; neither is expected to change memory, not re-measured. After the final recreate and one more verify-phase4a run seat-inventory read 366.4 MiB (71.6%).
 - Single sample, dev machine; not a production figure.
+
+## payment (phase 4b-1)
+
+Measured 2026-12-26, one sample per row, same dev machine (16 GB, Docker Desktop; the Docker VM sees 7.36 GiB). Config: `-Xmx128m`, `-XX:MaxDirectMemorySize=64m`, limit 512m, Kafka client active (consumer, producer, admin, outbox relay, completer). Method: `docker compose restart payment`, wait 75 s, `docker stats --no-stream` (after start); then `scripts/verify-phase4b1.sh`, 200 `RefundPayment` commands for new bookings sent through the commands topic, wait 20 s (outbox sent/total = 257/257), `docker stats --no-stream` again. Each sample is one `docker stats` call, so usage and percent come from the same reading.
+
+| Container | after start (75 s) | after verify + load | limit | peak / limit |
+|---|---|---|---|---|
+| payment | 349.2 MiB | 361.5 MiB | 512 MiB | 70.6% (measured) |
+
+- The 80% rule (409.6 MiB of 512 MiB) is judged on the peak column, the larger of the two samples, as in the phase 4a table. Payment's peak is 361.5 MiB, 48.1 MiB under the limit. The rule is met, so no lever was pulled (heap, `MaxDirectMemorySize`, `fetch.max.bytes`, `-Xss`, `relay.batch-size` unchanged).
+- Taken with the full core stack up (8 containers) and the other project's containers (`ziptrip-*`, about 730 MiB in total before the stack started) running on the same Docker VM.
+- Outside the method (not a table row): about 6 minutes after the load sample, with verify-phase1, 3 and 4a run against the other services in between, payment idle read 390.7 MiB (76.3%) on three `docker stats` calls 20 s apart. That is still under 409.6 MiB, but the margin is 18.9 MiB, not the 48.1 MiB the table suggests; the single-sample method is noisy by tens of MiB (ZGC, page cache), as the gateway and event-catalog rows above also show.
+- Single sample, dev machine; not a production figure.
