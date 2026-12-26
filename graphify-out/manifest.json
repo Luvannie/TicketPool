@@ -1206,9 +1206,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0009-phase4b1-deviations.md": {
-    "mtime": 1798287896.4415572,
-    "seen": 1798287899.836552,
-    "ast_hash": "ff1f22d5fb9c9f2a1841bb971da71517",
+    "mtime": 1798288713.8021731,
+    "seen": 1798288719.4207366,
+    "ast_hash": "38dfe71e29a01a313f41c8b500ea2a7d",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-22-phase4b1-payment.md": {
@@ -1326,8 +1326,8 @@
     "semantic_hash": ""
   },
   "services/payment/src/main/java/dev/ticketpool/payment/app/PaymentService.java": {
-    "mtime": 1798287132.7350626,
-    "seen": 1798287296.5350556,
+    "mtime": 1798288600.878716,
+    "seen": 1798288719.4064407,
     "ast_hash": "6bcbe35b848b3f7d44bb0744472ac4ef",
     "semantic_hash": ""
   },
@@ -1419,6 +1419,30 @@
     "mtime": 1798287476.5541928,
     "seen": 1798287764.7233815,
     "ast_hash": "6087d27a3ace8c82800db7cc72fd82c6",
+    "semantic_hash": ""
+  },
+  "services/payment/src/main/java/dev/ticketpool/payment/messaging/PaymentCommandHandler.java": {
+    "mtime": 1798288015.6108067,
+    "seen": 1798288719.4070134,
+    "ast_hash": "f2b233e6628d9b68b615507424de0033",
+    "semantic_hash": ""
+  },
+  "services/payment/src/main/java/dev/ticketpool/payment/messaging/PaymentCommandListener.java": {
+    "mtime": 1798288015.8659258,
+    "seen": 1798288719.4070153,
+    "ast_hash": "f67f5c86a58bdc17a38df9c80927464b",
+    "semantic_hash": ""
+  },
+  "services/payment/src/test/java/dev/ticketpool/payment/PaymentCommandHandlerTest.java": {
+    "mtime": 1798287969.115042,
+    "seen": 1798288719.4077938,
+    "ast_hash": "b023313d5788fe8b4eb02522d479e4ab",
+    "semantic_hash": ""
+  },
+  "services/payment/src/test/java/dev/ticketpool/payment/PaymentCommandKafkaTest.java": {
+    "mtime": 1798287969.3639097,
+    "seen": 1798288719.4077957,
+    "ast_hash": "ab287293d42cfb104e9abb974d8689df",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
