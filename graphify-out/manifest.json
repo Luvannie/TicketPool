@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1797866329.159149,
-    "seen": 1797866902.4802125,
+    "mtime": 1798285720.6308427,
+    "seen": 1798285962.166603,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -972,8 +972,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-1-foundation.md": {
-    "mtime": 1797778249.4173763,
-    "seen": 1797782529.4406755,
+    "mtime": 1798283648.9802072,
+    "seen": 1798285962.1845303,
     "ast_hash": "9d99d151980242b81062d7e39012a35d",
     "semantic_hash": ""
   },
@@ -1215,6 +1215,18 @@
     "mtime": 1797953965.666995,
     "seen": 1797953991.0014255,
     "ast_hash": "6b45da7092308078d6cbd23e0d276ca9",
+    "semantic_hash": ""
+  },
+  "docs/adr/0009-phase4b1-deviations.md": {
+    "mtime": 1798286035.5298543,
+    "seen": 1798286042.3834724,
+    "ast_hash": "6b8c443867b6ca964a07577be1191bd8",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-22-phase4b1-payment.md": {
+    "mtime": 1798285523.6289368,
+    "seen": 1798285962.1857157,
+    "ast_hash": "b482286487e6d24e5e46e39b3aea1574",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
