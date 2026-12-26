@@ -35,6 +35,7 @@ import dev.ticketpool.booking.app.LockedBooking;
 import dev.ticketpool.booking.app.Outcome;
 import dev.ticketpool.booking.app.Saga;
 import dev.ticketpool.booking.app.SagaInput;
+import dev.ticketpool.booking.app.SagaRunner;
 import dev.ticketpool.booking.app.SagaTimeouts;
 import dev.ticketpool.booking.app.Transition;
 import dev.ticketpool.messaging.OutboxWriter;
@@ -114,8 +115,13 @@ class ArchitectureTest {
   @ArchTest
   static final ArchRule webDoesNotTouchPersistence = noClasses()
       .that().resideInAPackage("..booking.web..")
-      .should().dependOnClassesThat().resideInAPackage("..booking.persistence..")
-      .allowEmptyShould(true);
+      .should().dependOnClassesThat().resideInAPackage("..booking.persistence..");
+
+  /** Controller mỏng: mọi quyết định ở BookingService, nên web không chạm cổng outbox, bằng chứng khóa hay bộ chạy saga (OutboxWriter đã bị luật bên dưới chặn). */
+  @ArchTest
+  static final ArchRule webDoesNotWriteTheOutboxOrRunTheSaga = noClasses()
+      .that().resideInAPackage("..booking.web..")
+      .should().dependOnClassesThat().belongToAnyOf(BookingOutbox.class, LockedBooking.class, SagaRunner.class, Saga.class);
 
   private static final String OUTBOX_BOOKING_OUTBOX = "dev.ticketpool.booking.messaging.OutboxBookingOutbox";
   private static final String LOCKED_IMPLEMENTATION = "dev.ticketpool.booking.persistence.BookingRepository$Locked";

@@ -1,0 +1,82 @@
+package dev.ticketpool.booking.web;
+
+import dev.ticketpool.booking.app.BookingException;
+import dev.ticketpool.booking.app.BookingException.Reason;
+import dev.ticketpool.messaging.Text;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.web.firewall.RequestRejectedException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+/**
+ * application/problem+json với trường code như seat-inventory. MỌI thân lỗi là văn bản cố định cộng mã: các lỗi tiêu chuẩn của Spring MVC
+ * (thân hỏng, 404, 405, 415...) có thông báo chứa giá trị client (kiểu nội dung, tên phương thức, đường dẫn) nên handleExceptionInternal
+ * bị thay MỘT lần cho tất cả. Spring 7.1.1 không điền instance cho ProblemDetail trả từ bộ xử lý lỗi (đo: bỏ dòng setInstance không làm
+ * test nào đỏ), nên không đặt; AccessTest so từng byte thân 404 của các đường khác nhau để bắt một bản Spring sau này điền đường dẫn.
+ */
+@RestControllerAdvice
+class ProblemAdvice extends ResponseEntityExceptionHandler {
+
+  private static final Logger log = LoggerFactory.getLogger(ProblemAdvice.class);
+  private static final int DETAIL_MAX = 200;
+
+  @ExceptionHandler(BookingException.class)
+  ProblemDetail booking(BookingException e) {
+    HttpStatus status = switch (e) {
+      case BookingException.InvalidRequest _ -> HttpStatus.BAD_REQUEST;
+      case BookingException.KeyReused _ -> HttpStatus.UNPROCESSABLE_CONTENT;
+      case BookingException.NotFound _ -> HttpStatus.NOT_FOUND;
+      case BookingException.NotCancellable _ -> HttpStatus.CONFLICT;
+    };
+    return problem(status, e.code(), e.getMessage());
+  }
+
+  /**
+   * Spring Security kiểm giá trị tiêu đề LÚC ĐỌC (ký tự điều khiển trong Idempotency-Key): ngoại lệ nổi lên trong controller, nơi bộ bắt mọi
+   * ngoại lệ bên dưới sẽ biến nó thành 500 và in cả giá trị tiêu đề (có thể có xuống dòng) vào log. Thông báo của nó mang giá trị đó nên
+   * không được log hay trả.
+   */
+  @ExceptionHandler(RequestRejectedException.class)
+  ProblemDetail rejectedByTheFirewall(RequestRejectedException e) {
+    log.warn("A request was rejected by the HTTP firewall");
+    return booking(new BookingException.InvalidRequest(Reason.MALFORMED));
+  }
+
+  /** Mã trong đường dẫn không phải UUID: cùng 404 với booking không tồn tại, không phản chiếu giá trị. */
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  ProblemDetail notAnId(MethodArgumentTypeMismatchException e) {
+    return booking(new BookingException.NotFound());
+  }
+
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    HttpStatus known = HttpStatus.resolve(status.value());
+    String code = status.value() == 400 ? "INVALID_BOOKING_REQUEST" : known == null ? "ERROR" : known.name();
+    String detail = ex instanceof HttpMessageNotReadableException ? Reason.BODY_NOT_OBJECT.text()
+        : status.value() == 400 ? Reason.MALFORMED.text()
+        : known == null ? "Error" : known.getReasonPhrase();
+    return ResponseEntity.status(status).headers(headers).body(problem(status, code, detail));
+  }
+
+  @ExceptionHandler(Exception.class)
+  ProblemDetail unexpected(Exception e) {
+    log.error("Unhandled exception", e);
+    return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal error");
+  }
+
+  private static ProblemDetail problem(HttpStatusCode status, String code, String detail) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, Text.truncate(detail, DETAIL_MAX));
+    problem.setProperty("code", code);
+    return problem;
+  }
+}

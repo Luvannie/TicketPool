@@ -26,7 +26,7 @@ class SecurityTest extends BookingIntegrationTest {
     mvc.perform(get("/api/bookings/" + UUID.randomUUID())).andExpect(status().isUnauthorized());
   }
 
-  /** Chưa có controller nên một token hợp lệ đi qua bảo mật và nhận 404, không phải 401 hay 403. */
+  /** Một token hợp lệ đi qua bảo mật tới controller và nhận 404 vì booking không tồn tại, không phải 401 hay 403. */
   @Test
   void aValidTokenPassesSecurity() throws Exception {
     mvc.perform(get("/api/bookings/" + UUID.randomUUID()).with(jwt())).andExpect(status().isNotFound());
