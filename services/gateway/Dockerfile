@@ -5,6 +5,7 @@ COPY libs/messaging/pom.xml libs/messaging/pom.xml
 COPY services/gateway/pom.xml services/gateway/pom.xml
 COPY services/event-catalog/pom.xml services/event-catalog/pom.xml
 COPY services/seat-inventory/pom.xml services/seat-inventory/pom.xml
+COPY services/payment/pom.xml services/payment/pom.xml
 COPY services/gateway services/gateway
 RUN mvn -q -B -pl services/gateway -am package -DskipTests
 
