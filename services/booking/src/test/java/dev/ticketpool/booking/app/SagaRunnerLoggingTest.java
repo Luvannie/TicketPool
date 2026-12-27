@@ -17,6 +17,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import dev.ticketpool.booking.persistence.BookingRepository;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -60,9 +61,10 @@ class SagaRunnerLoggingTest {
   }
 
   @Test
-  void everyIgnoredPairIsLoggedOnceAndTenOfThemAreWarnings() {
+  void everyIgnoredPairIsLoggedOnceTenOfThemAreWarningsAndThreeAreErrors() {
     Set<String> info = new TreeSet<>();
     Set<String> warn = new TreeSet<>();
+    Set<String> error = new TreeSet<>();
     for (BookingState state : BookingState.values()) {
       Booking b = base(state);
       for (SagaInput input : INPUTS) {
@@ -76,12 +78,16 @@ class SagaRunnerLoggingTest {
         assertThat(logged.list).as("%s x %s", state, label(input)).hasSize(1);
         ILoggingEvent event = logged.list.get(0);
         assertThat(event.getFormattedMessage()).contains(b.id().toString()).contains(state.name()).contains(input.getClass().getSimpleName());
-        assertThat(event.getLevel()).as("%s x %s", state, label(input)).isIn(Level.INFO, Level.WARN);
-        (event.getLevel() == Level.WARN ? warn : info).add(state + " x " + label(input));
+        assertThat(event.getLevel()).as("%s x %s", state, label(input)).isIn(Level.INFO, Level.WARN, Level.ERROR);
+        (event.getLevel() == Level.WARN ? warn : event.getLevel() == Level.ERROR ? error : info).add(state + " x " + label(input));
       }
     }
 
-    assertThat(info.size() + warn.size()).as("every ignored pair of the 112 is logged: 94").isEqualTo(94);
+    assertThat(info.size() + warn.size() + error.size()).as("every ignored pair of the 112 is logged: 94").isEqualTo(94);
+    assertThat(error).as("a rejected refund after the booking ended: money may be stuck").containsExactlyInAnyOrder(
+        "FAILED x RefundFailed(REFUND_REJECTED)",
+        "EXPIRED x RefundFailed(REFUND_REJECTED)",
+        "CANCELLED x RefundFailed(REFUND_REJECTED)");
     assertThat(warn).containsExactlyInAnyOrder(
         "PENDING x SeatsReleaseFailed(HOLD_ALREADY_CONFIRMED)",
         "PAYMENT_PENDING x SeatsReleaseFailed(HOLD_ALREADY_CONFIRMED)",
@@ -94,6 +100,36 @@ class SagaRunnerLoggingTest {
         "CONFIRMING x SeatsConfirmFailed(OTHER)",
         "CONFIRMING x PaymentFailed(CARD_DECLINED)");
     verifyNoInteractions(repo, outbox);
+  }
+
+  /** RefundFailed lúc booking đã kết thúc là hoàn tiền LATE_PAYMENT bị từ chối: Saga bỏ qua (không thử lại, không attention), nên dòng log là dấu hiệu duy nhất. Văn bản cố định, không giá trị nào của thông điệp. */
+  @Test
+  void aRefundRejectedAfterTheBookingEndedIsOneErrorWithFixedTextAndNothingFromTheMessage() {
+    for (BookingState ended : List.of(BookingState.FAILED, BookingState.EXPIRED, BookingState.CANCELLED)) {
+      logged.list.clear();
+      Booking b = base(ended);
+
+      assertThat(runner.run(locked(b), new SagaInput.RefundFailed("ZZMARKERZZ" + "x".repeat(5_000)))).isEmpty();
+
+      assertThat(logged.list).as("%s", ended).singleElement().satisfies(event -> {
+        assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+        assertThat(event.getFormattedMessage())
+            .isEqualTo("Ignored RefundFailed in state " + ended + " for booking " + b.id() + ": a refund was rejected after the booking ended, the money may be stuck");
+        assertThat(event.getThrowableProxy()).isNull();
+      });
+    }
+    verifyNoInteractions(repo, outbox);
+  }
+
+  @Test
+  void aRejectedRefundInAnyOtherStateIsNotAnErrorLine() {
+    for (BookingState state : List.of(BookingState.PENDING, BookingState.PAYMENT_PENDING, BookingState.CONFIRMING, BookingState.CONFIRMED)) {
+      logged.list.clear();
+
+      runner.run(locked(base(state)), SagaSamples.REFUND_FAILED);
+
+      assertThat(logged.list).as("%s", state).singleElement().satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.INFO));
+    }
   }
 
   @Test

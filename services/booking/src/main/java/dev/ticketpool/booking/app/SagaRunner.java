@@ -1,7 +1,9 @@
 package dev.ticketpool.booking.app;
 
 import dev.ticketpool.booking.persistence.BookingRepository;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -18,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SagaRunner {
 
   private static final int LOGGED_CODE_MAX = 100;
+  /** RefundFailed ở các trạng thái này là hoàn tiền LATE_PAYMENT bị từ chối: Saga bỏ qua nó (không thử lại, không attention), nên chỉ log mới báo được tiền có thể kẹt. */
+  private static final Set<BookingState> ENDED_WITHOUT_REFUND = EnumSet.of(BookingState.FAILED, BookingState.EXPIRED, BookingState.CANCELLED);
   private static final Logger log = LoggerFactory.getLogger(SagaRunner.class);
 
   private final BookingRepository repo;
@@ -60,6 +64,10 @@ public class SagaRunner {
   }
 
   private static void logIgnored(Booking b, SagaInput input) {
+    if (input instanceof SagaInput.RefundFailed && ENDED_WITHOUT_REFUND.contains(b.state())) {
+      log.error("Ignored RefundFailed in state {} for booking {}: a refund was rejected after the booking ended, the money may be stuck", b.state(), b.id());
+      return;
+    }
     String what = describe(input);
     if (isAnomaly(b.state(), input)) {
       log.warn("Ignored {} in state {} for booking {}", what, b.state(), b.id());
