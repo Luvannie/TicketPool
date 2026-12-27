@@ -154,7 +154,61 @@ Cả hai mutation làm đỏ đúng test mà kế hoạch nêu.
 - Mọi thứ ở trên chạy với `fetch` giả. Việc `Date` đọc được qua proxy Vite là F3 của kế hoạch (measured ở đó), tôi không đo lại.
 - Nhãn tiếng Việt do tôi viết; chưa ai đọc lại.
 
-## Task 3
+## Task 3 – Chọn ghế: reducer, SeatMap thao tác được bằng bàn phím, SelectionSummary (2026-12-27, nhánh feat/phase4c-ui)
+
+Lệnh chạy trong `web/`; log nằm ngoài repo (thư mục scratchpad của phiên).
+
+### Đỏ trước (measured)
+
+Các chuỗi `selectionText` được thêm vào `text.ts` **trước** hai lần chạy đỏ (chỉ là dữ liệu, không có hành vi), để test đỏ vì lý do nêu trong kế hoạch chứ không vì import `undefined`.
+
+1. `npx vitest run src/booking/seatSelection.test.ts src/booking/SelectionSummary.test.tsx src/components/SeatMap.test.tsx`: `exit=1`, `Test Files 3 failed (3)`, `Tests 6 failed | 6 passed (12)`. `seatSelection.test.ts` và `SelectionSummary.test.tsx` đỏ vì **import `./seatSelection` không phân giải được** (module thiếu). `SeatMap.test.tsx`: 6 trong 7 case mới đỏ vì ghế vẫn là `span` (không có role button). Case thứ bảy, "without onToggle no seat is a button", **xanh ngay từ đầu**: nó là chốt chặn hồi quy chứ không phải test đỏ-trước. Năm test cũ của tệp (4 `SeatMap` + 1 `seatKey`) vẫn xanh; cộng chốt chặn mới kể trên là sáu test xanh.
+2. `npx vitest run src/pages/EventDetailPage.test.tsx`: `Tests 5 failed | 7 passed (12)`. Cả năm case mới đỏ vì `Unable to find an accessible element with the role "button" and name "Ghế A:1:1"` (trang chưa có trạng thái chọn, ghế là span).
+
+### Xanh (measured)
+
+- Lần chạy đầu sau khi cài đặt, **chưa có** effect xóa lựa chọn khi đổi `id` (`t4c3-green1`): `Tests 2 failed | 69 passed (71)`. (a) `does not carry the selection over to another event` đỏ đúng như dự kiến (`aria-pressed` vẫn `true` ở sự kiện `e2`): đây là bằng chứng test này có răng. (b) Test ngẫu nhiên `200 seeded random toggles…` đỏ ở `refusals > 0` (0 lần từ chối): bước đi ngẫu nhiên đều trên 10 ghế chỉ chạm 8 ghế mà không có lần từ chối nào. Lỗi nằm ở test, không ở reducer; đã sửa test (75 phần trăm bước chọn ghế chưa chọn, nhóm 12 ghế; mô phỏng trong REPL trước khi sửa cho 8 ghế tối đa và 126 lần từ chối, và test khẳng định `mostSeats === 8` và `refusals > 0`).
+- Sau khi thêm effect `dispatch({ type: 'clear' })` theo `[id]`: `npx vitest run src/booking src/components src/pages`: 9 files, **71 tests** xanh.
+- `npm run typecheck` và `npm run lint`: exit 0. `npm test`: exit 0, **12 files, 96 tests** (69 sau Task 2 cộng 27 mới: `seatSelection` 9, `SelectionSummary` 6, `SeatMap` 7, `EventDetailPage` 5). Các test cũ không bị sửa; ở `EventDetailPage.test.tsx` và `SeatMap.test.tsx` chỉ thêm import và một khối `describe` ở cuối.
+- `npm run build`: exit 0, JS 334.40 kB (gzip 101.74 kB), CSS 0.96 kB. `npm run test:pact`: 1 file, 4 tests xanh. `git status`: không đổi `web/package.json`, `web/package-lock.json`, `pacts/`.
+
+### Teeth (measured)
+
+Các tệp xanh đã `git add` trước; sau mỗi mutation `git checkout --` tệp và `git diff` của nó rỗng.
+
+| Mutation | Kết quả | Test đỏ |
+|---|---|---|
+| `MAX_SEATS = 9` (`seatSelection.ts`), chạy `src/booking src/pages` | `8 failed, 46 passed (54)` | có "the ninth seat is refused with a limit notice and nothing else changes"; còn "a successful toggle…", "200 seeded random toggles…", hai test `SelectionSummary` và ba test của trang (vì `counter(2, 8)` khác "2/9") |
+| bỏ `disabled` cho ghế sold (`SeatMap.tsx`) | `1 failed, 34 passed (35)` | đúng "held, sold and unknown seats are disabled and never call onToggle" |
+| xóa dòng `dispatch({ type: 'prune', … })` (`EventDetailPage.tsx`) | `2 failed, 16 passed (18)` | "a selected seat that turns held in the next poll is removed and announced" và "keeps the lost notice through the next poll that changes nothing" |
+| (thêm) xóa effect `clear` theo `[id]` | `1 failed, 17 passed (18)` | "does not carry the selection over to another event" |
+| (thêm) effect `clear` theo `[id, token]` (mô phỏng mất lựa chọn khi làm mới token) | `1 failed, 17 passed (18)` | "a token refresh while 2 seats are selected keeps the selection" |
+
+Cả ba mutation của kế hoạch làm đỏ đúng test được nêu. Hai mutation thêm là để chứng minh hai test không có trong danh sách teeth cũng có răng. Test token refresh được kiểm bằng mutation "xóa theo token", **không** bằng mutation mà kế hoạch mô tả ("đặt state vào phần mà nhánh loading thay thế"): mutation đó cần tách thành component con, tôi không làm.
+
+### Kiểm tra trên trình duyệt thật (measured, không commit)
+
+Một spec Playwright tạm (`web/e2e/tmp-task3-check.spec.ts`, đã xóa; `git status` sạch) chạy hai lần với stack đang chạy, đăng nhập alice, chỉ đọc (không chạy script nào, không gửi booking nào; task này chưa có POST nào). Đo được: 208 `[data-seat]`; số nút ghế trống là 207 và **chỉ một** ghế không trống tồn tại (C:4:13, sold, nút `disabled`), không có ghế held, nên kiểm "held và sold đều `disabled`" ở trình duyệt chỉ chạm một ghế sold; held và unknown chỉ được test jsdom kiểm; ghế đo 18x18 px ở ghế trống đầu tiên (chưa chọn) và ở ghế trống cuối cùng (đã chọn), hai ghế khác nhau, nên nút không phình ra khi chọn (inferred từ hai phép đo, không phải cùng một ghế); Space chọn, Enter bỏ chọn, Space chọn lại, với focus đặt bằng `element.focus()` rồi gửi phím (Tab chưa được thử ở trình duyệt, chỉ ở jsdom); sau đó `:focus-visible` đúng và viền `solid 3px`; vùng `role=status` ẩn đo được 1x1 px; "2/8" xuất hiện trong đúng một `role=status`. Ảnh chụp `main` tôi xem (nằm ngoài repo, không commit): hai ghế chọn xanh đậm có dấu tích, bộ đếm hiển thị "Đã chọn 2/8 ghế" và danh sách "C:4:16 C:4:15" theo thứ tự bấm. Lần chạy đầu gộp với 5 test e2e có sẵn của `events.spec.ts` (trừ "treating an expired hold"): `6 passed (7.3 s)`, kể cả spec tạm.
+
+
+### Lệch so với kế hoạch (Task 3)
+
+1. **Xóa lựa chọn khi đổi sự kiện (thêm, không có trong kế hoạch).** `EventDetailPage` không unmount khi `/events/e1` đổi sang `/events/e2` và hai sự kiện đều có ghế `A:1:1`; không xóa thì lựa chọn của e1 sang e2, và Task 5 sẽ gửi `eventId` của e2 với ghế của e1. Thêm effect `clear` theo `id` (chỉ `id`, không theo token hay `load`) cùng một test đỏ-trước (xem "Xanh").
+2. **`SelectionSummary` có thêm bản sao nhìn thấy được.** Kế hoạch ghi bộ đếm và thông báo chỉ nằm trong vùng `role="status"` ẩn bằng `.visually-hidden` cộng danh sách ghế nhìn thấy. Như vậy người sáng mắt không thấy gì khi bấm ghế thứ chín hoặc khi một ghế bị loại. Tôi thêm một `<p aria-hidden="true">` cùng nội dung (kiểm bằng test). Hệ quả: chuỗi đếm có **hai** nơi trong DOM nên mọi truy vấn phải qua `getByRole('status')` (Testing Library) hoặc `getByRole` tương đương ở Playwright; `getByText` sẽ khớp hai phần tử và vi phạm strict mode. Task 5 và Task 7 cần biết điều này; nếu Task 5 hiển thị bộ đếm trong panel thì nên gộp lại thành một nơi.
+3. **Cách hiểu của reducer** (kế hoạch không nói): một lần bấm thành công xóa thông báo; bấm ghế thứ chín khi đã có thông báo `limit` trả về cùng đối tượng; `prune` không loại ghế nào trả về cùng đối tượng **kể cả thông báo `lost` cũ** (nếu không, lần poll 5 s kế tiếp xóa mất thông báo); một `prune` loại thêm ghế thay thông báo cũ.
+4. **Ghế không trống là `disabled` kể cả đang được chọn**, nên trong khoảnh khắc giữa snapshot mới và effect prune người dùng không bỏ chọn được; prune chạy ngay sau lần commit đó (inferred; test chỉ kiểm kết quả cuối).
+5. `aria-pressed` có trên mọi nút ghế, kể cả nút `disabled` (`false`); kế hoạch chỉ nói ghế trống.
+6. `text.ts`: các chuỗi có tham số (`counter`, `limit`, `lost`) là hàm trả về template literal, nên "không có logic" chỉ đúng tới mức nối chuỗi. Tiếng Việt không có số nhiều nên chỉ có một chuỗi `lost` (nối danh sách ghế bằng dấu phẩy ở `SelectionSummary`).
+7. Test token refresh lấy callback bằng `vi.mocked(userManager.events.addUserLoaded).mock.calls.at(-1)`; mock của tệp không đổi. Test giữ một phản hồi event/layout lơ lửng để khẳng định thấy "Đang tải…" trước khi nhả (nếu không test có thể xanh mà không đi qua nhánh loading của D9).
+8. Phần "tạm dừng prune khi đang gửi" (D5, D2) chưa làm: trạng thái đó thuộc Task 4 và 5.
+9. Kế hoạch ghi Task 3 sửa `index.css`: tôi thêm `.visually-hidden`, kiểu ghế `button`, ghế chọn (nền xanh, viền trong và dấu tích để không chỉ dựa vào màu), `:focus-visible`, `.selection-list`.
+
+### Chưa kiểm (Task 3)
+
+- Không dùng trình đọc màn hình: việc "announced" chỉ được kiểm ở mức nội dung văn bản của phần tử `role=status` trong jsdom.
+- 207 điểm dừng Tab (D5 đã ghi); không đo chi phí hay thử trình đọc màn hình.
+- Phông của dấu tích U+2713 trên nền tảng khác Chromium trên Windows (guess); độ tương phản vòng focus không đo.
+- Làm mới token thật qua `oidc-client-ts` (D9): test mô phỏng sự kiện `userLoaded` bằng mock, không chạy gia hạn thật.
 
 ## Task 4
 

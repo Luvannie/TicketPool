@@ -1,10 +1,12 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
 import { useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { describeApiError, isUnauthorized } from '../api/errors';
 import { eventsApi } from '../api/events';
 import { inventoryApi } from '../api/inventory';
 import { useAuth } from '../auth/useAuth';
+import { emptySelection, selectionReducer } from '../booking/seatSelection';
+import { SelectionSummary } from '../booking/SelectionSummary';
 import { SeatLegend } from '../components/SeatLegend';
 import { SeatMap } from '../components/SeatMap';
 import { countStatuses, statusesFromSnapshot } from '../components/seatStatus';
@@ -42,6 +44,19 @@ export function EventDetailPage() {
   useSessionGuard(seatsState);
   const statuses = useMemo(() => (seats.data ? statusesFromSnapshot(seats.data) : undefined), [seats.data]);
 
+  const [selection, dispatch] = useReducer(selectionReducer, emptySelection);
+  const selected = useMemo(() => new Set(selection.seats), [selection.seats]);
+  const available = useMemo(
+    () => (statuses ? new Set(Object.keys(statuses).filter((key) => statuses[key] === 'available')) : undefined),
+    [statuses],
+  );
+  useEffect(() => {
+    dispatch({ type: 'clear' });
+  }, [id]);
+  useEffect(() => {
+    if (available) dispatch({ type: 'prune', available });
+  }, [available]);
+
   if (state.status === 'loading') return <p>Đang tải…</p>;
   if (state.status === 'error') {
     return (
@@ -67,7 +82,13 @@ export function EventDetailPage() {
       {counts && <p>{counts.available} ghế trống</p>}
       {seatNotice && <p role="status">{seatNotice}</p>}
       <SeatLegend showUnknown={!counts || counts.unknown > 0} />
-      <SeatMap layout={layout} statuses={statuses} />
+      <SelectionSummary selection={selection} />
+      <SeatMap
+        layout={layout}
+        statuses={statuses}
+        selected={selected}
+        onToggle={(seat) => dispatch({ type: 'toggle', seat })}
+      />
     </>
   );
 }

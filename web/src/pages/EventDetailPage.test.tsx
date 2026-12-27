@@ -1,4 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { User } from 'oidc-client-ts';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +24,9 @@ vi.mock('../auth/userManager', () => ({
 }));
 
 import { AuthProvider } from '../auth/AuthContext';
+import { userManager } from '../auth/userManager';
 import { useAuth } from '../auth/useAuth';
+import { selectionText } from '../booking/text';
 import { EventDetailPage } from './EventDetailPage';
 
 const event = { id: 'e1', title: 'Đêm nhạc', startsAt: '2027-01-01T19:00:00Z', venue: { id: 'v1', name: 'Nhà hát' } };
@@ -169,5 +173,126 @@ describe('EventDetailPage seat status', () => {
 
     expect(await screen.findByText('Sự kiện e2')).toBeInTheDocument();
     expect(status('A:1:1')).toBe('unknown');
+  });
+});
+
+describe('EventDetailPage seat selection', () => {
+  const clicker = () => userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) });
+  const seatButton = (key: string) => screen.getByRole('button', { name: 'Ghế ' + key });
+
+  it('the counter reads "2/8" after two seats are selected', async () => {
+    stubApi(() => json(snapshot('AAA')));
+    renderPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:3'));
+
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.counter(2, 8));
+    expect(screen.getByRole('status')).toHaveTextContent('2/8');
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
+    expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a selected seat that turns held in the next poll is removed and announced', async () => {
+    let seats = 'AAA';
+    stubApi(() => json(snapshot(seats)));
+    renderPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:2'));
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
+
+    seats = 'HAA';
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+
+    await waitFor(() => expect(status('A:1:1')).toBe('held'));
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false');
+    expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
+    expect(screen.getByRole('status')).toHaveTextContent('1/8');
+  });
+
+  it('keeps the lost notice through the next poll that changes nothing', async () => {
+    let seats = 'AAA';
+    stubApi(() => json(snapshot(seats)));
+    renderPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    await clicker().click(seatButton('A:1:1'));
+    seats = 'HAA';
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1')));
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
+  });
+
+  it('a token refresh while 2 seats are selected keeps the selection', async () => {
+    let hold: Promise<void> | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const answer = (body: unknown) => (hold ? hold.then(() => json(body)) : Promise.resolve(json(body)));
+        if (url.endsWith('/layout')) return answer(layout);
+        if (url.endsWith('/seats')) return Promise.resolve(json(snapshot('AAA')));
+        return answer(event);
+      }),
+    );
+    renderPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:2'));
+    let release = () => {};
+    hold = new Promise<void>((resolve) => { release = resolve; });
+    const userLoaded = vi.mocked(userManager.events.addUserLoaded).mock.calls.at(-1)?.[0];
+    expect(userLoaded).toBeDefined();
+
+    act(() => { void userLoaded?.({ access_token: 'tok-renewed', expired: false, profile: {} } as unknown as User); });
+
+    expect(screen.getByText('Đang tải…')).toBeInTheDocument();
+    await act(async () => { release(); });
+    expect(await screen.findByRole('button', { name: 'Ghế A:1:1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.counter(2, 8));
+  });
+
+  it('does not carry the selection over to another event', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const id = /events\/(e\d)/.exec(url)?.[1] ?? 'e1';
+        if (url.endsWith('/layout')) return Promise.resolve(json({ ...layout, eventId: id }));
+        if (url.endsWith('/seats')) return Promise.resolve(json({ ...snapshot('AAA'), eventId: id }));
+        return Promise.resolve(json({ ...event, id, title: 'Sự kiện ' + id }));
+      }),
+    );
+    function Go() {
+      const navigate = useNavigate();
+      return <button onClick={() => void navigate('/events/e2')}>go</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/events/e1']}>
+        <AuthProvider>
+          <Go />
+          <Routes>
+            <Route path="/events/:id" element={<EventDetailPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    await clicker().click(seatButton('A:1:1'));
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
+
+    await act(async () => { screen.getByText('go').click(); });
+
+    expect(await screen.findByText('Sự kiện e2')).toBeInTheDocument();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.none);
   });
 });

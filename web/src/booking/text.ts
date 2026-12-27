@@ -14,6 +14,14 @@ export const problemText = {
   generic: 'Đã có lỗi với yêu cầu đó. Vui lòng thử lại.',
 } as const;
 
+export const selectionText = {
+  none: 'Chưa chọn ghế nào',
+  counter: (count: number, max: number) => `Đã chọn ${count}/${max} ghế`,
+  limit: (max: number) => `Bạn chỉ có thể chọn tối đa ${max} ghế.`,
+  lost: (seats: string) => `Ghế ${seats} không còn trống nên đã được bỏ khỏi lựa chọn của bạn.`,
+  listLabel: 'Danh sách ghế đã chọn',
+} as const;
+
 export const paymentModeLabels: Record<PaymentTestToken, string> = {
   test_ok: 'Thanh toán thành công',
   test_declined: 'Thẻ bị từ chối',
