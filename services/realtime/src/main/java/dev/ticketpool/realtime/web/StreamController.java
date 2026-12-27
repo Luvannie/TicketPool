@@ -6,18 +6,22 @@ import dev.ticketpool.realtime.app.StreamEvent.CloseReason;
 import dev.ticketpool.realtime.app.StreamHub;
 import dev.ticketpool.realtime.app.StreamLimits;
 import dev.ticketpool.realtime.app.Subscription;
+import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,7 +48,10 @@ class StreamController {
   }
 
   @GetMapping(path = "/api/realtime/events/{eventId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  ResponseEntity<ResponseBodyEmitter> stream(@PathVariable String eventId, @AuthenticationPrincipal Jwt jwt) throws IOException {
+  ResponseEntity<ResponseBodyEmitter> stream(HttpMethod method, @PathVariable String eventId, @AuthenticationPrincipal Jwt jwt) throws IOException, ServletException {
+    if (!HttpMethod.GET.equals(method)) {
+      throw new HttpRequestMethodNotSupportedException(method.name(), List.of(HttpMethod.GET.name()));
+    }
     UUID event = parse(eventId);
     if (jwt.getSubject() == null || jwt.getExpiresAt() == null) {
       throw new UnusableTokenException();
