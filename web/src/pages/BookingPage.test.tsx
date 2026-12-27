@@ -279,7 +279,7 @@ describe('BookingPage screens for HTTP problems', () => {
     await headline(sessionText.headline);
 
     expect(screen.getByRole('status')).toHaveTextContent(sessionText.detail);
-    expect(signOutLocally).toHaveBeenCalled();
+    await vi.waitFor(() => expect(signOutLocally).toHaveBeenCalled());
     expectLiveRegions(0);
   });
 

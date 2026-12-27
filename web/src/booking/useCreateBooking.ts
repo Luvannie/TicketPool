@@ -19,7 +19,10 @@ export interface CreateBooking {
   state: CreateState;
   /** The request of this event that was sent and has no known result: the only request that can be sent. */
   unresolved: CreateBookingBody | null;
-  /** True while the seats the request names must stay selected: a request is running or its outcome is unknown. */
+  /**
+   * True while the seats the request names must stay selected: a request is running, its outcome is unknown, or it was
+   * accepted and the page is on its way to the booking (the hold of those seats is the user's own, not a loss).
+   */
   pruningSuspended: boolean;
 }
 
@@ -33,6 +36,7 @@ export function useCreateBooking(eventId: string): CreateBooking {
   const navigate = useNavigate();
   const [state, setState] = useState<CreateState>(IDLE);
   const [unresolved, setUnresolved] = useState(() => idempotencyStore.unresolvedFor(eventId));
+  const [leaving, setLeaving] = useState(false);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -69,6 +73,7 @@ export function useCreateBooking(eventId: string): CreateBooking {
       }
       idempotencyStore.attach(body, booking.id);
       if (!mounted.current) return;
+      setLeaving(true);
       setUnresolved(null);
       setState(IDLE);
       void navigate('/bookings/' + encodeURIComponent(booking.id));
@@ -80,6 +85,6 @@ export function useCreateBooking(eventId: string): CreateBooking {
     state.status === 'failed' ? { status: 'error', error: state.cause } : { status: 'loading' };
   useSessionGuard(guarded);
 
-  const pruningSuspended = state.status === 'submitting' || unresolved !== null;
+  const pruningSuspended = state.status === 'submitting' || unresolved !== null || leaving;
   return { submit, state, unresolved, pruningSuspended };
 }

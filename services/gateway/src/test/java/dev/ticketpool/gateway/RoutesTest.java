@@ -29,4 +29,20 @@ class RoutesTest {
     assertThat(booking.getUri()).hasPort(8084);
     assertThat(booking.getFilters()).isEmpty();
   }
+
+  @Test
+  void routesIncludeRealtimeBehindTheApiPrefix() {
+    List<RouteDefinition> routes = locator.getRouteDefinitions().collectList().block();
+
+    assertThat(routes).extracting(RouteDefinition::getId)
+        .contains("event-catalog", "seat-inventory", "booking", "realtime");
+    RouteDefinition realtime = routes.stream()
+        .filter(r -> r.getId().equals("realtime")).findFirst().orElseThrow();
+    assertThat(realtime.getPredicates()).singleElement().satisfies(p -> {
+      assertThat(p.getName()).isEqualTo("Path");
+      assertThat(p.getArgs().values()).containsExactly("/api/realtime/**");
+    });
+    assertThat(realtime.getUri()).hasPort(8085);
+    assertThat(realtime.getFilters()).isEmpty();
+  }
 }

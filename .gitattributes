@@ -1,2 +1,3 @@
 pacts/*.json text eol=lf
 *.sh text eol=lf
+services/realtime/src/test/resources/contract/*.txt text eol=lf

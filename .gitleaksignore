@@ -3,3 +3,5 @@
 1407898c835df623a4577b8c8cf6b87408448bf9:services/booking/src/test/java/dev/ticketpool/booking/BookingWebPactVerificationTest.java:generic-api-key:42
 ef2988ee13d74301e866d07c7513ebe9271c29f3:web/src/booking/fixtures.ts:generic-api-key:8
 2e0688966f5406cb07116d6199a6a7ee2902d5bc:web/src/api/booking.test.ts:generic-api-key:10
+# One sentence of prose in the ADR 0012 table (decision D1), flagged by generic-api-key. Reviewed: prose, not a secret (review 5a, B-F1).
+fd3c9d867e52e67fe1619f82a2aea13fb5819919:docs/adr/0012-phase5-design.md:generic-api-key:50

@@ -130,3 +130,71 @@ Method (differs from phase 4b-1 in the first sample, see the second bullet): sam
 - Single sample per row, dev machine; not a production figure.
 
 Reproduce: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps --build booking`, wait 75 s, `docker stats --no-stream`, `bash scripts/verify-phase4b.sh`, `LOAD_BOOKINGS=100 bash scripts/verify-phase4b.sh`, wait 20 s, `docker stats --no-stream`, `docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' ticketpool-booking-1`. If booking passes 80%, change one value of its `JAVA_OPTS` in `deploy/compose/compose.yaml` per attempt (`-Xmx128m` to `112m`, then `MaxDirectMemorySize` 64m to 48m) and repeat the whole method.
+
+## realtime and gateway under 1000 streams (phase 5a)
+
+Measured 2026-12-27, one `docker stats --no-stream` call per sample (one call over all containers, so usage and percent come from one reading), same dev machine (16 GB, Docker Desktop; the other project's `ziptrip-*` containers run on the same Docker VM and are not in the tables). **Method (the same scratch script for every attempt, kept outside the repo):** `docker compose --env-file .env -f deploy/compose/compose.yaml [-f override] --profile core up -d --no-deps --force-recreate realtime gateway` (no image build); wait 75 s; sample at 0 streams; `node scripts/sse-connections.mjs 100 60` (100 streams of alice through the gateway, hold 60 s) with a sample 30 s into the hold and one 10 s after it ended; wait until the server had dropped them; `node scripts/sse-connections.mjs 1000 60` (ramp 50 streams per 100 ms, hold 60 s) with samples 30 s into the hold and 10 s after the end. A stream counts as connected only after a 200 and its `ready` frame. The per-user cap (10) would stop one user from opening 1000 streams, so every attempt used a temporary Compose override file outside the repo that raises `REALTIME_MAXSTREAMSPERUSER` to 1000 (attempts a1 to a3 also raised `REALTIME_MAXSTREAMS` to 1000; 100 of 100 and 1000 of 1000 connected is the proof that the names bind). The rule is the same as in every table above: **at most 80% of 512 MiB = 409.6 MiB in every sample**, for both containers.
+
+**Brief error found first:** the controller note asks for an explicit `-Xmx256m` on the gateway as the first lever; `deploy/compose/compose.yaml` already carried `-Xmx256m -XX:MaxDirectMemorySize=64m` for the gateway at the start of this task (read; the gateway container showed it in Task 6), and the 389.6 MiB baseline of the note was taken with it. a1 below is therefore the measurement of that lever.
+
+**Attempts.** One lever per container per attempt; both containers can fail in the same attempt, so each attempt may change one setting of each (the two JVMs share nothing but the load). `RestartCount` was 0 and `OOMKilled` false for both containers after every attempt; `OutOfMemoryError` lines in the logs: 6 in the realtime log of a1, 0 in every other log (`docker logs`, `grep -c`). Longest line of both container logs after every attempt: realtime 255, gateway 265 characters (limit 100000).
+
+| Attempt | Change for realtime | Change for gateway | What the lever was | Connected of 1000 requested | Verdict |
+|---|---|---|---|---|---|
+| a1 | HEAD: `-Xmx128m`, cap 1000 (raised for the test) | HEAD: `-Xmx256m` | none: baseline of the committed Task 6 configuration | 686 (314 never answered) | FAIL: realtime out of Java heap at about 690 streams (686 of 1000 connected, 314 never answered, 6 `OutOfMemoryError` lines); gateway 447.8 at 1000 streams |
+| a2 | `-Xmx128m` to `-Xmx192m` | unchanged | realtime heap | 1000 | FAIL: realtime 419.5 and 423.5 (over 409.6); gateway over the line from 100 streams on (413.1) |
+| a3 | `-XX:SoftMaxHeapSize=160m` added (`-Xmx192m`) | `-XX:SoftMaxHeapSize=128m` added | ZGC soft max heap on both | 1000 | FAIL: realtime unchanged (419.7, 424.0); gateway 433.7 and 436.3 |
+| a4 | soft max removed again (no effect in a2 vs a3), `REALTIME_MAXSTREAMS=600` | unchanged (soft max 128m) | realtime cap | 600 + 400 answered 503 STREAM_CAPACITY | FAIL: realtime 417.4 and 419.8 although only 600 streams were admitted; gateway 440.0 and 435.8 |
+| a5 | `REALTIME_MAXSTREAMS` back to the default 1000, `-Xmx192m` (a2 flags), plus `-Xlog:gc,gc+heap` on both (diagnostic, see below) | `-Xmx256m` + soft max 128m + `-Xlog:gc,gc+heap` | diagnostic run of the candidate | 1000 | FAIL by 3.0 MiB: realtime 412.6 in the last sample (408.5 in the one before); gateway passes (393.7, 387.2) |
+| a6 | `-Xmx176m`, `REALTIME_MAXSTREAMS=800` (override file outside the repo) | `-Xmx176m` + soft max 128m (override file) | experiment: lower heap on both, capacity sized for it | 800 + 200 answered 503 STREAM_CAPACITY | PASS (experiment): realtime max 399.6, gateway max 400.3 |
+| a7 | `-Xmx176m`, `REALTIME_MAXSTREAMS=800` (committed `compose.yaml`, per-user cap raised by the override only) | `-Xmx176m` + soft max 128m (committed) | the committed configuration, no `-Xlog` | 800 + 200 answered 503 STREAM_CAPACITY | PASS: realtime max 393.9, gateway max 401.5 |
+
+**realtime, MiB (percent of 512 MiB)**
+
+| Attempt | 0 streams (75 s after recreate) | 100 streams, 30 s into the hold | 1000 requested, 30 s into the hold | 1000 requested, 10 s after the end |
+|---|---|---|---|---|
+| a1 | 310.7 (60.7%) | 322.4 (63.0%) | 368.6 (72.0%) | 376.6 (73.6%) |
+| a2 | 333.4 (65.1%) | 344.7 (67.3%) | 419.5 (81.9%) | 423.5 (82.7%) |
+| a3 | 345.6 (67.5%) | 354.4 (69.2%) | 419.7 (82.0%) | 424.0 (82.8%) |
+| a4 | 340.7 (66.5%) | 350.2 (68.4%) | 417.4 (81.5%) | 419.8 (82.0%) |
+| a5 | 335.7 (65.6%) | 345.8 (67.5%) | 408.5 (79.8%) | 412.6 (80.6%) |
+| a6 | 351.6 (68.7%) | 367.0 (71.7%) | 396.4 (77.4%) | 399.6 (78.0%) |
+| a7 | 335.3 (65.5%) | 346.5 (67.7%) | 390.7 (76.3%) | 393.9 (76.9%) |
+
+**gateway, MiB (percent of 512 MiB)**
+
+| Attempt | 0 streams (75 s after recreate) | 100 streams, 30 s into the hold | 1000 requested, 30 s into the hold | 1000 requested, 10 s after the end |
+|---|---|---|---|---|
+| a1 | 357.1 (69.7%) | 403.2 (78.8%) | 447.8 (87.5%) | 446.9 (87.3%) |
+| a2 | 367.1 (71.7%) | 413.1 (80.7%) | 439.8 (85.9%) | 454.0 (88.7%) |
+| a3 | 293.8 (57.4%) | 331.3 (64.7%) | 433.7 (84.7%) | 436.3 (85.2%) |
+| a4 | 301.7 (58.9%) | 348.9 (68.1%) | 440.0 (85.9%) | 435.8 (85.1%) |
+| a5 | 282.7 (55.2%) | 332.4 (64.9%) | 393.7 (76.9%) | 387.2 (75.6%) |
+| a6 | 299.4 (58.5%) | 337.2 (65.9%) | 400.3 (78.2%) | 394.7 (77.1%) |
+| a7 | 289.5 (56.5%) | 355.0 (69.3%) | 388.0 (75.8%) | 401.5 (78.4%) |
+
+**Per-stream cost, as the brief defines it: (memory at the 1000 sample minus memory at 0 streams) / 1000.** This is a difference of two single samples and the memory does not grow linearly with the streams (see the next list), so it is a size of order, not a constant. a1 had 686 streams, a4 600, a6 and a7 800 admitted when the sample was taken.
+
+| Attempt | realtime (1000 sample minus 0 sample) / 1000 | gateway (same) |
+|---|---|---|
+| a1 | 57.9 MiB / 1000 = 59 KiB | 90.7 MiB / 1000 = 93 KiB |
+| a2 | 86.1 MiB / 1000 = 88 KiB | 72.7 MiB / 1000 = 74 KiB |
+| a3 | 74.1 MiB / 1000 = 76 KiB | 139.9 MiB / 1000 = 143 KiB |
+| a4 | 76.7 MiB / 1000 = 79 KiB | 138.3 MiB / 1000 = 142 KiB |
+| a5 | 72.8 MiB / 1000 = 75 KiB | 111.0 MiB / 1000 = 114 KiB |
+| a6 | 44.8 MiB / 1000 = 46 KiB | 100.9 MiB / 1000 = 103 KiB |
+| a7 | 55.4 MiB / 1000 = 57 KiB | 98.5 MiB / 1000 = 101 KiB |
+
+What the numbers say (each one labelled):
+- **The committed Task 6 configuration cannot hold its own default cap (measured).** With `-Xmx128m` the realtime JVM ran out of Java heap at about 690 open streams (a1: 686 connected, 314 requests never answered, 6 `OutOfMemoryError: Java heap space` lines in the realtime log, counted in `gate-a1.log`; the threads they came from, the Tomcat acceptor, the fact consumer and the logger, are from my reading of that container log during the run, and the log was not kept (read, not re-checkable); an uncaught error ends a thread, so the acceptor most likely stopped (inferred); the process was not restarted). The container still read 368.6 to 376.6 MiB, under the line: the memory rule alone would not have seen this failure. The default cap of 1000 streams was therefore not safe at 128 MiB of heap.
+- **The two heaps are close to their live data at 1000 streams (measured in one GC log, a5, `-Xlog:gc,gc+heap`).** realtime: heap capacity 152 MiB at 0 and 100 streams and 192 MiB (= `-Xmx`) at 1000, used after a collection 22 to 48 MiB shortly after start and mostly 164 to 168 MiB during the 1000-stream hold (minimum 144, and the heap filled to 192 MiB between collections). That is about (166 - 48) MiB / 1000 = 118 KiB of live heap per stream (inferred from two points of one log; Tomcat connection buffers, the request and security objects and the virtual thread per stream are the candidates, no profiler was run). gateway: heap capacity 120 MiB at 0 and 100 streams and 168 MiB at 1000, used after a collection 110 to 140 MiB at 1000 streams.
+- **The soft max heap lowers the idle and low-load figures of the gateway but does not bound it at 1000 streams (measured).** Gateway at 0 / 100 streams: 357.1 / 403.2 (a1) and 367.1 / 413.1 (a2) without it, 293.8 / 331.3 (a3), 301.7 / 348.9 (a4), 282.7 / 332.4 (a5) with `-XX:SoftMaxHeapSize=128m`. At 1000 streams the same flags gave 433.7 (a3) and 393.7 (a5): the heap grows past a soft limit when the connection burst allocates faster than ZGC collects, and ZGC gives memory back only after its uncommit delay (default 300 s) (both inferred from the a5 GC log and the JDK defaults, not isolated by a test). On realtime the soft max had no measured effect (a2 against a3: 419.5 and 419.7 at 1000 streams).
+- **Identical flags move by tens of MiB from one run to the next (measured).** The gateway with `-Xmx256m` plus soft max 128m read 433.7 (a3) and 393.7 (a5) at the 1000 sample, 40 MiB apart; with `-Xmx176m` plus the same soft max it read 400.3 (a6) and 388.0 (a7) at that sample, and 337.2 and 355.0 at 100 streams. The passing margins of a6 and a7 (realtime 10.0 and 15.7 MiB, gateway 9.3 and 8.1 MiB under 409.6, taken on the larger of the samples of each run) are of the size of that noise, so a pass is a pass of the rule on that run, not a bound. This matches what the table of phase 4b-1 found for payment (29 MiB apart with no traffic).
+- **The cap alone does not lower the realtime figure (measured).** At cap 600 (a4) realtime read 417.4 and 419.8 MiB, as with 1000 admitted streams at the same `-Xmx192m` (a2: 419.5 and 423.5): the heap expands to its limit during the connection burst, so the figure follows `-Xmx`, not the stream count. What made realtime pass was lowering the heap to 176 MiB **and** the cap to 800 together, so that the live data (about 48 + 800 x 0.118 = 142 MiB, inferred) still fits with room to spare.
+- **The 10 s after the end sample still has every stream open on the server (measured).** A client that disappears holds its slot until the server's second heartbeat write fails: in a4 all 100 streams of the 100-stream run were closed within 26 ms of each other, 29.9 s after the clients left (`stream closed` lines, `reason=CLIENT`, seconds 89 and 90). The "server open=" figure printed beside each sample in the scratch log is the `open=` value of the last log line, which is wrong while many threads log at once (it read 95 and 92 during a 100-stream hold and 32 and 1 after the drain wait), so it is not used here; the numbers of connected streams come from the client script (`summary` line) and from the `stream opened` / `stream closed` counts.
+
+**The configuration committed with this task (a7):** realtime `-Xmx176m` and `REALTIME_MAXSTREAMS=800` (the Spring default stays 1000, the per-user cap stays 10), gateway `-Xmx176m -XX:SoftMaxHeapSize=128m`, `mem_limit` 512m unchanged, `MaxDirectMemorySize=64m` unchanged. One instance of realtime therefore admits at most 800 streams (the 801st gets 503 `STREAM_CAPACITY` and the web falls back to polling); a second instance would double that, by design. After a recreate from `compose.yaml` alone (no override), 75 s after start, with no stream: realtime 359.2 MiB (70.16%), gateway 292.5 MiB (57.13%); `docker inspect` shows exactly those flags and `REALTIME_MAXSTREAMS=800`, and no `REALTIME_MAXSTREAMSPERUSER`, so the cap is back to 10 (`scripts/verify-phase5a.sh` then showed 10 streams of one user accepted and the 11th refused with 503 `STREAM_CAPACITY`).
+
+**Not verified.** Anything above 800 streams on the committed configuration; more than two samples of it (a6 and a7 ran the same JVM flags and the same realtime cap, a6 through the override file and with GC logging on both); streams that carry traffic (the held streams only received heartbeats: no seat changed during the holds); CPU under load beyond the `cpu=` column of the scratch log (0.3 to 0.9% in every sample); Kafka, Keycloak and the other containers while the streams were open (the sum over the ten ticketpool containers read 3001.6 to 3092.1 MiB at 0 streams and 3167.6 to 3251.0 MiB at the 1000 sample over the seven attempts; the other containers move by tens of MiB on their own); a production-like JVM or machine; the Windows working set, which says nothing about Linux hosts (the same caveat as every table in this file).
+
+**Reproduce:** `docker compose --env-file .env -f deploy/compose/compose.yaml -f <override with REALTIME_MAXSTREAMSPERUSER: "1000"> --profile core up -d --no-deps --force-recreate realtime gateway`, wait 75 s, `docker stats --no-stream`, `SSE_USER=alice SSE_PASSWORD=... node scripts/sse-connections.mjs 100 60` and `... 1000 60` with a sample 30 s after the line `holding`, and `docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}'` for both containers; then recreate from `compose.yaml` alone. If a container passes 80%, change one value of its `JAVA_OPTS` or the realtime cap per attempt and repeat the whole method; `mem_limit` is not changed without a decision (ADR 0012 D27).

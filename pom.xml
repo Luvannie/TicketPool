@@ -28,6 +28,7 @@
     <module>services/seat-inventory</module>
     <module>services/payment</module>
     <module>services/booking</module>
+    <module>services/realtime</module>
   </modules>
 
   <dependencyManagement>

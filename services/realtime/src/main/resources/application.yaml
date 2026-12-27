@@ -1,0 +1,42 @@
+server:
+  port: 8085
+  shutdown: graceful
+  tomcat:
+    # Tomcat applies this to every blocked socket write too: a client that stops reading loses its thread and connection after this long.
+    connection-timeout: 10s
+    keep-alive-timeout: 60s
+spring:
+  application:
+    name: realtime
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      enable-auto-commit: false
+      properties:
+        fetch.max.bytes: 1048576
+        max.partition.fetch.bytes: 262144
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/ticketpool}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/ticketpool/protocol/openid-connect/certs}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

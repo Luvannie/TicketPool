@@ -30,6 +30,7 @@ import { useAuth } from '../auth/useAuth';
 import { bookingView } from '../booking/fixtures';
 import { idempotencyStore } from '../booking/idempotencyKeys';
 import { paymentModeLabels, panelText, problemText, selectionText } from '../booking/text';
+import { realtimeText } from '../realtime/text';
 import { EventDetailPage } from './EventDetailPage';
 
 const event = { id: 'e1', title: 'Đêm nhạc', startsAt: '2027-01-01T19:00:00Z', venue: { id: 'v1', name: 'Nhà hát' } };
@@ -69,6 +70,13 @@ function renderPage() {
 }
 
 const status = (key: string) => screen.getByLabelText('Ghế ' + key).getAttribute('data-status');
+const realtimeTexts: readonly string[] = [...Object.values(realtimeText), ''];
+const panelStatuses = () => screen.getAllByRole('status').filter((element) => !realtimeTexts.includes(element.textContent ?? ''));
+const panelStatus = () => {
+  const found = panelStatuses();
+  expect(found).toHaveLength(1);
+  return found[0];
+};
 
 beforeEach(() => {
   removeUser.mockClear();
@@ -192,8 +200,8 @@ describe('EventDetailPage seat selection', () => {
     await user.click(seatButton('A:1:1'));
     await user.click(seatButton('A:1:3'));
 
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.counter(2, 8));
-    expect(screen.getByRole('status')).toHaveTextContent('2/8');
+    expect(panelStatus()).toHaveTextContent(selectionText.counter(2, 8));
+    expect(panelStatus()).toHaveTextContent('2/8');
     expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
     expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'false');
   });
@@ -214,8 +222,8 @@ describe('EventDetailPage seat selection', () => {
     await waitFor(() => expect(status('A:1:1')).toBe('held'));
     expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false');
     expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
-    expect(screen.getByRole('status')).toHaveTextContent('1/8');
+    expect(panelStatus()).toHaveTextContent(selectionText.lost('A:1:1'));
+    expect(panelStatus()).toHaveTextContent('1/8');
   });
 
   it('keeps the lost notice through the next poll that changes nothing', async () => {
@@ -226,11 +234,11 @@ describe('EventDetailPage seat selection', () => {
     await clicker().click(seatButton('A:1:1'));
     seats = 'HAA';
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1')));
+    await waitFor(() => expect(panelStatus()).toHaveTextContent(selectionText.lost('A:1:1')));
 
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
 
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
+    expect(panelStatus()).toHaveTextContent(selectionText.lost('A:1:1'));
   });
 
   it('a token refresh keeps the seat map mounted: the focused seat keeps focus and the selection stays', async () => {
@@ -267,7 +275,7 @@ describe('EventDetailPage seat selection', () => {
     expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
     expect(seatButton('A:1:2')).toBe(focused);
     expect(document.activeElement).toBe(focused);
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.counter(2, 8));
+    expect(panelStatus()).toHaveTextContent(selectionText.counter(2, 8));
   });
 
   it('does not carry the selection over to another event', async () => {
@@ -303,7 +311,7 @@ describe('EventDetailPage seat selection', () => {
     expect(await screen.findByText('Sự kiện e2')).toBeInTheDocument();
     await waitFor(() => expect(status('A:1:1')).toBe('available'));
     expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.none);
+    expect(panelStatus()).toHaveTextContent(selectionText.none);
   });
 });
 
@@ -446,7 +454,7 @@ describe('EventDetailPage booking panel', () => {
 
     await waitFor(() => expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false'));
     expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
+    expect(panelStatus()).toHaveTextContent(selectionText.lost('A:1:1'));
     expect(screen.getByRole('alert')).toHaveTextContent(problemText.rejected);
   });
 
@@ -546,7 +554,7 @@ describe('EventDetailPage booking panel', () => {
 
       expect(await screen.findByRole('link', { name: panelText.createdLink })).toHaveAttribute('href', '/bookings/late');
       expect(screen.getByText(panelText.created, { exact: false })).toBeInTheDocument();
-      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(panelStatuses()).toHaveLength(1);
       expect(screen.getByRole('button', { name: panelText.submit })).toBeInTheDocument();
     });
 
@@ -575,7 +583,7 @@ describe('EventDetailPage booking panel', () => {
 
     expect(await screen.findByText('Chưa mở bán.')).toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(panelStatuses()).toHaveLength(1);
   });
 
   it('puts a failed seat refresh into the one status region of the panel', async () => {
@@ -588,9 +596,9 @@ describe('EventDetailPage booking panel', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
 
     const notice = await screen.findByText('Không cập nhật được trạng thái ghế.');
-    expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getByRole('status')).toContainElement(notice);
-    expect(screen.getByRole('status')).toHaveTextContent(selectionText.none);
+    expect(panelStatuses()).toHaveLength(1);
+    expect(panelStatus()).toContainElement(notice);
+    expect(panelStatus()).toHaveTextContent(selectionText.none);
   });
 
   it('under StrictMode one click sends one POST and opens the booking', async () => {
