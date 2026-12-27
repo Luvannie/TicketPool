@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1798343622.5666275,
-    "seen": 1798345070.5873156,
-    "ast_hash": "f3b89543a72c0c39f4be681bcd16eb19",
+    "mtime": 1798376432.591638,
+    "seen": 1798376938.7055163,
+    "ast_hash": "8e8f901f21e8fd47007ecff5bed83726",
     "semantic_hash": ""
   },
   "deploy/compose/keycloak/ticketpool-realm.json": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "services/gateway/src/main/resources/application.yaml": {
-    "mtime": 1798343622.6227217,
-    "seen": 1798345070.6034133,
-    "ast_hash": "57ecae82792dce415a5088fd7099999c",
+    "mtime": 1798376302.1792758,
+    "seen": 1798376938.7299385,
+    "ast_hash": "71abdb4b9b8465cdae1fab7741ec8704",
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/ArchitectureTest.java": {
@@ -2058,9 +2058,9 @@
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/RoutesTest.java": {
-    "mtime": 1798343622.6238484,
-    "seen": 1798345070.6035874,
-    "ast_hash": "f5619b3528122fe03343cac91658fcbe",
+    "mtime": 1798376145.228246,
+    "seen": 1798376938.7304263,
+    "ast_hash": "b97a797ddb82b89825e3eaf325916487",
     "semantic_hash": ""
   },
   "scripts/verify-phase4b.sh": {
@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798375805.389573,
-    "seen": 1798375811.9968293,
-    "ast_hash": "ecc79e89f5f46bd0b5f677482fa34f5e",
+    "mtime": 1798377033.7862506,
+    "seen": 1798377039.5708537,
+    "ast_hash": "fe5867fb82bc73b0ecc25de99c99dd87",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2703,6 +2703,18 @@
     "mtime": 1798375477.6535602,
     "seen": 1798375811.9728482,
     "ast_hash": "8c266cbd62551132d318fdb73ad914ed",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/RealtimeRouteSecurityTest.java": {
+    "mtime": 1798376145.496447,
+    "seen": 1798376938.7304184,
+    "ast_hash": "da0c0ac8486850b7256e03f8697fc5c1",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/RealtimeStreamingTest.java": {
+    "mtime": 1798376199.5052803,
+    "seen": 1798376938.7304225,
+    "ast_hash": "8defe80563985f8760697d8f7f7b2464",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

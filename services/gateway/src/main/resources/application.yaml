@@ -20,6 +20,10 @@ spring:
               uri: ${BOOKING_URI:http://localhost:8084}
               predicates:
                 - Path=/api/bookings/**
+            - id: realtime
+              uri: ${REALTIME_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/realtime/**
   security:
     oauth2:
       resourceserver:

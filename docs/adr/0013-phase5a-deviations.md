@@ -392,11 +392,81 @@ Stream endpoint, security, errors, shutdown, logging, 2026-12-27, branch `feat/p
 
 ## Task 6
 
-(not started)
+Gateway route and Compose service, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 5 commit. Test counts (measured, `mvn -B -pl services/gateway test`, final run after every mutation was undone, BUILD SUCCESS): **gateway 12** (`ArchitectureTest` 1, `BookingRouteSecurityTest` 2, `RealtimeRouteSecurityTest` 2, `RealtimeStreamingTest` 2, `RoutesTest` 2, `SecurityTest` 3; the module had 7 before, by counting the files, not run). The realtime and messaging modules were not touched and not re-run. Longest line of the Maven logs of this task: **350** (the seven gateway runs: 349, 306, 350, 350, 350, 306, 350); longest line of `docker logs`: realtime 255, gateway 265 (measured; limit 100000).
+
+### Red run (measured)
+
+Tests first, route not yet configured: 12 tests, **4 failures**. `RoutesTest.routesIncludeRealtimeBehindTheApiPrefix` (the route list is "event-catalog, seat-inventory, booking", "realtime" missing); `RealtimeRouteSecurityTest` mock-JWT test (404 where a 5xx from the dead upstream is expected); both `RealtimeStreamingTest` tests (first run: "Expecting actual not to be null", an empty 404 body read as no frame; I then made `open()` assert the status, and the red reads "[the route answers the stream request] expected: 200 but was: 404"). **The no-token test was never red:** `anyExchange().authenticated()` already answers 401 for any path, route or not, so the plan's "both security tests red" holds for one of them only. The test stays as the pin that the new route is not a hole.
+
+### Teeth (measured; the changed files were staged first, so `git diff` proves the restore; `git status` shows only the intended files afterwards)
+
+| Mutation | Result |
+|---|---|
+| **Plan:** route path `/api/realtime/x/**` | 4 red: `RoutesTest` (line of the predicate-argument assertion), the mock-JWT security test (404), both streaming tests (404). `git diff --stat` of `application.yaml` empty after |
+| **Plan:** a `GlobalFilter` (order -2, so it runs before `NettyWriteResponseFilter` at -1) whose response decorator joins the body (`DataBufferUtils.join`) in both `writeWith` and `writeAndFlushWith` | 2 red, the two streaming tests and nothing else. `theFirstEventArrives...` failed at the **chunked** assertion (a joined body leaves with a Content-Length), not at the timing one; `aClientThatLeaves...` failed because the upstream never saw its client go within 5 s |
+| the same filter, but collecting the buffers and re-emitting them as several (the response stays chunked) | 2 red; the first frame arrived at **3024 ms** against the 500 ms limit. So the timing assertion has teeth on its own, which the first mutation did not show |
+
+The filter was a temporary class in `src/main`, deleted afterwards; `find services/gateway/target/classes -name 'Aggregating*'` finds nothing after the final run.
+
+### Built (measured unless marked)
+
+- **Route** `realtime`: `Path=/api/realtime/**` to `${REALTIME_URI:http://localhost:8085}`, no filters, no timeout; `SecurityConfig` untouched.
+- **`RealtimeStreamingTest`:** the plan says "through the route with a mock JWT". A mock JWT (`mockJwt()`) works only on a mock server, which also hides the chunked framing, so the test runs the gateway on a **real port** (`RANDOM_PORT`) with a `ReactiveJwtDecoder` stub (a `@TestConfiguration` bean that accepts any bearer text), a JDK `HttpClient` forced to HTTP/1.1, and a JDK `HttpServer` upstream (loopback only, `sendResponseHeaders(200, 0)`, `ready` at once, 15 frames 200 ms apart, flush after each). One untimed warm-up request comes first (Task 5 measured 378 ms for the first request of a cold JVM). It asserts: 200, `Content-Type` starts with `text/event-stream`, `Transfer-Encoding: chunked` and no `Content-Length`, 16 frames in order, the first frame under 500 ms, the last about 3 s after the first, frames 2 to 8 paced 1 to 2 s apart, and that the upstream received the `Authorization` and `Accept` headers unchanged (the token must reach realtime, which verifies it again, D5).
+- **Extra test, not in the plan:** `aClientThatLeavesClosesTheUpstreamStreamToo`: the client reads `ready` and closes; the upstream, which writes every 200 ms, must see its connection fail within 5 s. It passed first time (the gateway passes the client's departure upstream) and went red under both aggregating mutations.
+- **Compose:** service `realtime` (profiles core and full, image built from `services/realtime/Dockerfile`, `KAFKA_BOOTSTRAP_SERVERS=kafka:19092`, the issuer and JWKS pair as booking, `restart: on-failure`, `depends_on kafka healthy`, host port `127.0.0.1:${REALTIME_HOST_PORT:-8085}:8085`, `mem_limit: 512m`); gateway gets `REALTIME_URI: http://realtime:8085` and `depends_on realtime: service_started` (not `service_healthy`: the web falls back to polling, so a sick realtime must not keep the gateway from starting). `docker compose ... config --quiet` exits 0 for profile core and for profile full (not plain `config`, which prints the interpolated passwords); the resolved service shows published port 18085, memory 536870912 and the gateway variable.
+- **JVM flags (D7; closes Task 1 item 9 and Task 5 item 13):** set in Compose, as every other service does: `JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m`. The `Dockerfile` keeps its default `JAVA_OPTS` (booking's). `/proc/1/cmdline` of the running container reads exactly that flag list (measured); the gateway container shows `-Xmx256m -XX:MaxDirectMemorySize=64m` as before.
+- **Health check.** The plan asks for none; the controller asked for one on `/actuator/health/readiness`. the realtime image has **no curl and no wget** (measured: `docker exec ticketpool-realtime-1 sh -c 'command -v ...'` prints `/usr/bin/bash`, `/usr/bin/head`, `/usr/bin/grep` and nothing for curl and wget; `readlink -f /bin/sh` is `/usr/bin/dash`). The base image's own install layer adds fontconfig, ca-certificates, p11-kit, tzdata and locales (`docker history`), and `grep -ci curl` on that history gives 0. The check is therefore `bash -c` with `/dev/tcp/127.0.0.1/8085`, an HTTP/1.0 request (no Host line, because a colon-space inside the plain YAML scalar would not parse) and `head -n1 | grep -q ' 200 '`; it is written as `CMD`, not `CMD-SHELL`, because `sh` is dash (measured above) and dash has no `/dev/tcp` (inferred from what I know of dash, not tried). Interval 10 s, timeout 5 s, 6 retries, start period 40 s. Proof it checks something: inside the running container the same probe against readiness exits 0, against `/actuator/env` exits 1 (the status line is `HTTP/1.1 401`); `docker inspect` reports `healthy` 13 s after the start, restart count 0.
+- **Healthy is not stream-ready (inferred, not tested).** Nothing in the realtime sources touches the readiness state (`grep` for `ReadinessState|AvailabilityChangeEvent|HealthIndicator|AvailabilityState` in `src/main`: 0 matches), so `healthy` says the web server is up, not that the Kafka consumer is positioned; a stream opened in that window answers 503 `NOT_READY` (Task 5, tested there). The live check below opened its stream about 2 minutes after the start and never saw that window.
+
+### Controller action: build and recreate (measured)
+
+- `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps --build realtime gateway`, run verbatim from a script (the exit code is written to a file; `bg.sh` writes "finished" even on failure) through `ctx_execute`, `/tmp/tp-4b2/env.sh` sourced (it holds `REALTIME_HOST_PORT=18085`, as the controller said). Exit 0 after **77 s** for both images (the poll interval was 15 s, so 62 to 77 s). No hook rewrote or blocked it.
+- **Disk, `df -h /c`:** 5.8G free before (at the start and again just before the build), **5.1G** after; the lowest value seen while polling every 15 s was 5.1G. The 2.5G floor was never close. `docker system df` before the build: build cache 26.3 GB of which 21.47 GB reclaimable (not mine, not touched).
+- **Containers.** Before: 9 ticketpool containers, after: 10. **Eight containers other than the gateway were running before, not seven as the brief says** (booking, event-catalog, kafka, keycloak, payment, postgres, redis, seat-inventory); for each, id, `StartedAt`, restart count (0) and `OOMKilled` (false) are identical before and after (`diff` of two `docker inspect` listings shows only the gateway's new id and start time and the new realtime line). Uptimes after: booking 7 h, event-catalog 21 h, payment 21 h, seat-inventory 10 h, kafka, keycloak, postgres and redis 23 h. Booking answers `GET http://localhost:18084/actuator/health` with 200 `UP`. No `ziptrip-*` container was touched.
+
+### Live check through the gateway (measured, one run; event id masked)
+
+The script that produced this was run three times: the first two stopped on Windows path errors in the scratch script (node and curl given `/tmp/...` paths) before any stream was opened or any booking was posted; the figures below are from the third run, the only one that created a booking (exactly one).
+
+- No token: **401**; a bearer text that is not a JWT: **401**.
+- Alice's token by the password grant of `scripts/verify-phase4b.sh` (read from the script inside the shell, not printed). The snapshot gave the last available seat of the last rows, C:4:16; `curl -N` on `GET /api/realtime/events/<eventId>/stream` with `Accept: text/event-stream, application/problem+json;q=0.9`: **200**, headers `transfer-encoding: chunked`, `Content-Type: text/event-stream;charset=UTF-8`, `Cache-Control: no-store`, `X-Accel-Buffering: no`, no `Content-Length`.
+- **One** booking (the only one of this task): `POST /api/bookings`, seat C:4:16, `paymentToken test_declined`, **202** (the answer took 531 ms). Frames seen on the stream, in ms after the POST answer (the `ready` frame arrived before the POST was sent):
+
+```
+-809  event: ready
+-762  data: {"heartbeatSeconds":15}
+ 329  event: seats
+ 373  data: {"eventId":"<eventId>","status":"HELD","seats":["C:4:16"],"version":7409}
+ 888  event: seats
+ 930  data: {"eventId":"<eventId>","status":"AVAILABLE","seats":["C:4:16"],"version":7410,"reason":"RELEASED"}
+```
+
+  The timestamps are per line (the first line of a frame is stamped a few tens of ms before its data line). The snapshot afterwards shows C:4:16 as `A` again: the booking was declined and nothing was sold. These numbers say the frames pass through the gateway as the facts come out of the relay (F5: p50 180 ms); they are not the Task 10 latency measurement.
+- **Logs** (counts only, never the text): the realtime and gateway container logs hold 0 occurrences of the token, 0 of `eyJ`, 0 of `Bearer`. Realtime logged one `stream opened id=00000001 ... open=1` and one `stream closed id=00000001 ... reason=CLIENT seconds=61 sent=2 open=0`, no ERROR line in either container log at the end of the task (measured: `grep -c ' ERROR '` gives 0 for realtime and 0 for the gateway; realtime has 0 WARN lines, the gateway 3, all Hibernate Validator HV000271 deprecation notes printed at start-up about the route properties `routes`, `filters` and `predicates`; whether the old gateway printed them too was not checked). The consumer log shows `groupId=null` and positions `[0@0, 1@413, 2@0]` (the end of each partition at start).
+- **docker stats --no-stream** (one sample each): realtime **333.3 MiB (65.1 %)** with one stream open, 333.4 to 334.1 MiB (65.1 to 65.3 %) with none, 5 minutes after the start; gateway **389.2 MiB (76.0 %)** about two minutes after the recreate (13:02:16 to 13:04) and 389.6 MiB (76.1 %) five minutes after; booking 372.6 to 372.9 MiB (72.8 %). For comparison the gateway read 275.8 MiB (53.9 %) just before the recreate (it had run 10 hours). Split by `memory.stat` inside the containers: gateway anon 199.4 MiB plus file 187.2 MiB (of which shmem 186.0 MiB), realtime anon 199.2 MiB plus file 143.2 MiB (shmem 120.0 MiB). ZGC keeps its heap in shared memory, so shmem tracks the **committed** heap; my reading is that a fresh gateway JVM has committed more heap than a settled one (inferred; not tested, for example by sampling again after ZGC's uncommit delay or under load). **For Task 12:** the gateway is 4 points under the 80 % rule (409.6 MiB) before a single stream, and realtime is at 65 % with an empty hub; both need the 1000-stream sample, not these.
+
+### Task 5 concerns, as seen through the gateway
+
+1. **A disconnect frees its slot only after about two heartbeats, and the gateway does not change that (measured, n = 1).** The client (curl, ended by its own `--max-time`) left 40 s after the open; realtime logged `reason=CLIENT` **21.5 s later** (22.0 s raw; the Docker clock read at most 0.5 s ahead of the host's at the open, an upper bound that includes the connect time, which I subtracted), heartbeat 15 s. The stream's `seconds=61` (the close was logged 61.7 s after the open) fits pings at about 16.7, 31.7, 46.7 and 61.7 s (the 15 s wait restarts after each delta, and the last delta came about 1.7 s after the open) with the ping at 46.7 s accepted by the socket and the one at 61.7 s failing (inferred). So a stream that dies without a clean close holds a slot of the per-user cap of 10 for 15 to 30 s here. The new streaming test shows the gateway does pass the departure upstream (a 200 ms writer sees it within 5 s), so the delay is the heartbeat, not the proxy. Task 8's reconnect loop must expect up to 10 stale slots per user after a burst of drops.
+2. **Clock skew (60 s): not re-measured through the gateway** (needs an expired real token; not run). The gateway's default decoder very likely has the same 60 s tolerance (inferred from the Spring Security defaults; neither read in the source nor run here: only realtime's skew was measured, in Task 5). The requirement for Task 7 is recorded in its section.
+3. **Plan wording errors found in Task 6:** "both security tests red" (one cannot be); "through the route with a mock JWT ... chunked" (a mock server cannot show chunked; real port, stub decoder); "add a filter that aggregates the response body" needs order below -1 and an override of `writeAndFlushWith` as well as `writeWith`, and one mutation does not exercise both assertions (see the teeth table); D14 and Task 6 name no health check and the base image cannot run `curl`.
+
+### Not verified in Task 6
+
+- A cold `docker compose up` of the whole stack (start order, `depends_on`): only a `--no-deps` recreate of two services ran.
+- The 503 `NOT_READY` window after a start, and the stream with Kafka down or restarted.
+- Anything with more than one stream through the gateway (Task 12); the gateway's behaviour at 1000 streams (F9 is a spike, not this image).
+- An expired or near-expiry token through the gateway; a stream held past the token's `exp` (Task 5 tests it against realtime directly).
+- A browser, the Vite proxy, `verify-phase4b.sh` and the other verify scripts (the controller runs them).
+- The Trivy and CI paths of the new Dockerfile; the `realtime.yml` workflow has not run.
+- That the gateway's higher memory figure is the committed ZGC heap (inferred above).
+- Credentials: the dev password of alice sits in plain text in `scripts/verify-phase4b.sh` (a committed dev value). One of my earlier orientation prints of that script echoed a line that contained it; I did not repeat it afterwards and no token was ever printed.
 
 ## Task 7
 
 (not started)
+
+Requirement carried from Tasks 5 and 6 (written by Task 6): the reconnect after `resync TOKEN_EXPIRED` must never reuse a token whose `exp` has passed. Realtime accepts a token up to 60 s past its `exp` (the decoder skew, measured in Task 5) and then ends the stream at once with `TOKEN_EXPIRED`; the gateway very likely accepts it too (inferred, not measured), so a client that reconnects with the same token loops with no pause. Reconnect only with a token whose `exp` is still in the future (wait for the renewed one), and test it (Task 7 `reconnect`/`seatStream`, Task 8 `aTokenExpiredResyncReconnectsAtOnce...`).
 
 ## Task 8
 
