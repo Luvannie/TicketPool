@@ -1,14 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
-
-async function loginAs(page: Page, username: string, password: string) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng nhập' }).click();
-  await page.locator('#username').fill(username);
-  await page.locator('#password').fill(password);
-  await page.locator('#kc-login').click();
-  await expect(page.getByRole('heading', { name: 'Sự kiện' })).toBeVisible();
-}
+import { expect, test } from '@playwright/test';
+import { loginAs } from './support';
 
 test('anonymous visitor is asked to sign in', async ({ page }) => {
   await page.goto('/');

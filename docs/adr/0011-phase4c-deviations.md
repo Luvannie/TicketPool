@@ -456,7 +456,115 @@ Số trong dấu ngoặc vuông là thứ tự ca trong báo cáo surefire = th�
 - Hướng ngược của phép đo cùng tên provider (bài HTTP với pact tin nhắn) không đo.
 - Cơ chế vì sao `MessageTestTarget` không bỏ qua tương tác HTTP là inferred.
 
-## Task 7
+## Task 7 – Luồng Playwright (xác nhận, từ chối, hủy) và ba ảnh bằng chứng (2026-12-27, nhánh feat/phase4c-ui)
+
+Lệnh chạy trong `web/` từ Git Bash, sau `source /tmp/tp-4b2/env.sh`; log nằm ngoài repo (thư mục scratchpad của phiên). Stack đang chạy; container booking do người điều phối dựng lại (health 200 trên `http://localhost:18084/actuator/health`, measured trước khi bắt đầu). Tôi không dựng lại hay tạo lại container nào, không chạy script nào ngoài `scripts/demo-inventory.sh` (qua `beforeAll` của spec, đúng như `events.spec.ts`; người điều phối đã cho phép). Không đụng `web/package.json`, `web/package-lock.json`, `pacts/` (measured: `git status --porcelain` rỗng cho ba đường dẫn này sau các lần chạy).
+
+### Đỏ trước (measured)
+
+Không có đỏ tự nhiên (đúng kế hoạch: e2e viết sau UI). Lần chạy đầu của `booking.spec.ts` xanh ngay: **3 passed (15.0 s)**, từng test 4.4 s, 2.6 s, 4.3 s. Bằng chứng răng nằm ở bảng teeth.
+
+### Xanh (measured)
+
+- **Ba lần chạy liên tiếp toàn bộ bộ e2e** (`npx playwright test`, không biến môi trường nào, không `--grep-invert`, 1 worker): mỗi lần **9 passed**, 0 failed, 0 flaky, 0 skipped; tổng thời gian do Playwright báo 17.9 s, 18.6 s, 17.3 s. Test thứ sáu cũ ("treating an expired hold", chạy `demo-inventory.sh`) lần này đã chạy và xanh cả ba lần (2.0 s, 2.1 s, 2.0 s), nên "6 trên 6" của `events.spec.ts` nay là measured.
+- Thời gian từng test (ms; ba lần chạy):
+
+| Test | Lần 1 | Lần 2 | Lần 3 |
+|---|---|---|---|
+| booking: xác nhận | 2774 | 3595 | 2569 |
+| booking: từ chối thẻ | 2442 | 2467 | 2424 |
+| booking: hủy khi chờ thanh toán | 4103 | 4047 | 4089 |
+| events: anonymous | 238 | 275 | 250 |
+| events: browses | 807 | 855 | 774 |
+| events: 401 | 857 | 753 | 803 |
+| events: signing out | 787 | 764 | 718 |
+| events: expired hold | 1963 | 2065 | 2016 |
+| events: not open | 740 | 756 | 839 |
+
+  Kế hoạch đoán "khoảng 30 s" cho ba test mới (guess); đo được 2.4 đến 4.1 s mỗi test ba test mới (một phần lớn là đăng nhập Keycloak; `test_ok` tự nó xong sau khoảng 1.2 s, F7).
+- `npm run typecheck`, `npm run lint` (oxlint, không in cảnh báo), `npm run build` (132 modules, JS 350.32 kB, CSS 1.43 kB: không đổi so với Task 5 và 6, vì `e2e/` không nằm trong bundle) exit 0. `npm test`: **21 files, 337 tests** (không đổi: `vite.config.ts` đặt `include: ['src/**/*.test.{ts,tsx}']` và `exclude` có `e2e/**`, đọc tệp). `npm run test:pact`: **2 files, 12 tests**.
+- `npm run typecheck` **không phủ `e2e/`** (`tsconfig.app.json` chỉ gồm `src`, `tsconfig.node.json` chỉ gồm `vite.config.ts`; measured, đọc tệp). Kiểm tra một lần bằng `npx tsc --noEmit --ignoreConfig --strict --module esnext --moduleResolution bundler --target es2023 --lib es2023,dom --skipLibCheck --types node --verbatimModuleSyntax --erasableSyntaxOnly --noUnusedLocals --noUnusedParameters e2e/support.ts e2e/booking.spec.ts e2e/events.spec.ts`: exit 0, không in gì. Phép kiểm này có răng: một tệp thử có `return 'not a number'` ở hàm `Promise<number>` làm nó in `TS2322` (đã xóa tệp thử). Không đổi tsconfig. oxlint có phủ `e2e/` (chạy ở thư mục `web/` không đối số).
+- Dòng dài nhất của log (`awk`, giới hạn 100000): vitest 131, test:pact 161, Playwright (cả bốn log) 153. Không chạy Maven.
+- Ảnh: `docs/evidence/phase4c-*.png` có đúng 3 tệp: `phase4c-confirmed.png` 8578 byte, `phase4c-declined.png` 8679 byte, `phase4c-payment-pending.png` 11214 byte; `find docs/evidence -name 'phase4c-*.png' -size +200k` không in gì (measured). Các lần chạy không đặt `E2E_SCREENSHOTS=1` không đổi ảnh (`sha256sum` trước và sau ba lần chạy đầy đủ trùng nhau).
+- `web/test-results/` và `web/playwright-report/` nằm trong `.gitignore` gốc (`git check-ignore -v` in dòng 8); `git ls-files web/test-results web/playwright-report` rỗng; không có gì của Playwright được stage.
+
+### Hành vi thật của trình duyệt (measured; lần đầu các đường này chạy trên stack thật)
+
+- POST đi qua proxy Vite (cổng 5173) và gateway trả 202 trong cả ba journey, trình duyệt điều hướng tới `/bookings/<uuid>` (mục "Chưa kiểm" 6 của kế hoạch nay đo được cho đường 202; F15 đã hết là suy luận ở Task 5 và các test này lặp lại nó).
+- Khóa Idempotency-Key: POST thành công trong Chromium trên `http://localhost:5173` (chỉ suy ra được rằng `crypto.randomUUID` chạy trong ngữ cảnh an toàn của localhost, inferred từ việc POST có header hợp lệ; không đọc giá trị khóa).
+- Tải lại `/bookings/:id` giữ phiên (token nằm trong `sessionStorage` của tab: read-in-repo, `userManager.ts` dòng 11 `userStore: new WebStorageStateStore({ store: window.sessionStorage })`; việc phiên sống sót qua tải lại là measured bởi test 3) và màn hình trở lại đúng trạng thái và đúng bộ đếm (test 3: `page.goto(bookingUrl)` rồi `page.reload()`). **Không** đo: đăng nhập lại từ trạng thái đã đăng xuất rồi quay về `/bookings/:id` (D1, F13: chỉ đọc mã).
+- Hủy: "Giữ đặt chỗ" có focus khi hộp xác nhận mở (`toBeFocused` xanh, D13); bấm "Có, hủy đặt chỗ" đi tới "Đã hủy đặt chỗ" trong cửa sổ test_slow và ghế quay lại `available` trong snapshot. Việc nút "Hủy đặt chỗ" hiện lại thoáng chốc sau khi hủy (bàn giao Task 5) tôi **không** quan sát lại; test chờ tiêu đề MỚI, không chờ nút biến mất.
+- Ghế trong snapshot (hiệu ứng ở backend): test 1 thấy `sold`; test 3 thấy `held` **trong lúc chờ thanh toán** (đi sang trang sự kiện rồi quay lại), rồi `available` sau khi hủy; test 2 thấy `available` sau khi bị từ chối. **Ở test 2 không quan sát được `held`** (lời từ chối đến rất nhanh sau khi tạo: test 2 cả đăng nhập kéo dài 2.4 s, và F7 cho `test_ok` xong sau 1.2 s; không đo riêng thời gian giữ của `test_declined`, inferred; quá ngắn để điều hướng tới trang sự kiện đáng tin), nên khẳng định "ghế được nhả" của test 2 một mình có thể xanh cả khi ghế chưa bao giờ bị giữ; việc booking thật sự giữ ghế được chứng minh bởi test 1 (`sold`) và test 3 (`held`), không phải bởi test 2.
+- Cửa sổ hủy (measured, một lần chạy có đo, đã bỏ mã đo): từ lúc tiêu đề "Đang chờ thanh toán" và bộ đếm hiện, qua trang sự kiện (`held`), trang booking, tải lại, mở hộp xác nhận, kiểm tra focus, tới khi bấm "Có, hủy đặt chỗ": **357 ms**. `test_slow` trả tiền sau 15 s (F6) nên còn dư khoảng 14.6 s (15 s − 0.36 s); thêm ảnh chụp (`E2E_SCREENSHOTS=1`) cộng khoảng 0.3 s (inferred). Nếu bấm hủy quá muộn, server trả 409 và test đỏ ở tiêu đề "Đã hủy đặt chỗ": hành vi đó là mutation 4 bên dưới (cùng triệu chứng).
+
+### Bộ đếm ngược so với hạn thanh toán thật (measured, một lần chạy thăm dò; tệp thăm dò đã xóa)
+
+Các truy vấn DB dưới đây chạy bằng `docker compose exec postgres psql` từ shell của REPL (không qua `ctx_execute`; hook không chặn; chỉ đọc, không chọn `contact_email`). Một spec tạm đặt `test_slow`, chờ PAYMENT_PENDING, đọc bộ đếm bốn lần cách nhau 1 s, ghi các phản hồi GET (header `Date`, `holdExpiresAt`) và chạy **một** truy vấn đọc (`select state, created_at, hold_expires_at, deadline_at, now(), attempts, attention from booking where id = …`; không chọn `contact_email`) trên DB `booking`:
+
+| Số đo | Giá trị |
+|---|---|
+| Bộ đếm hiển thị (cách nhau khoảng 1.02 s) | `10:00`, `9:59`, `9:58`, `9:57` |
+| `createdAt` / PAYMENT_PENDING `updatedAt` | 06:03:30.240552Z / 06:03:30.673453Z (PAYMENT_PENDING sau 0.43 s) |
+| `holdExpiresAt` − `createdAt` | 600.206 s (TTL giữ ghế 10 phút, F6) |
+| `deadline_at` − `updated_at` (DB) | **120.000 s** (`payment-timeout: PT120S`; trong đời thật là LEAST(120 s, hold − 30 s), ở đây hold còn rất dài) |
+| Header `Date` của 6 phản hồi GET | luôn là giây tròn (độ phân giải 1 s), ví dụ `Sun, 27 Dec 2026 06:03:31 GMT` |
+| Khóa JSON của GET | 11 khóa, có `holdExpiresAt` (container mới đã phục vụ trường này) |
+
+Kết luận:
+
+- Bộ đếm trên stack thật hoạt động và đếm xuống 1 s mỗi giây (measured). Giá trị đầu `10:00` được đọc lúc 06:03:31.588, tức +1.35 s sau `createdAt` và +1.14 s sau thời điểm bắt đầu giữ ghế (`holdExpiresAt` − 600 s): đúng theo đồng hồ server còn 598.86 s, `ceil` ra `9:59`, nên bộ đếm **cao hơn 1 s** so với sự thật (measured từ các số trong bảng). Hai nguồn sai số cùng chiều (inferred từ mã, không đo riêng): `Date` bị cắt về giây làm độ lệch ước tính sai tới 1 s (ở đây khoảng −0.30 s), và `nowMs` của `BookingPage` chỉ cập nhật mỗi 1 s nên có thể cũ tới 1 s; cận sai số vì thế khoảng 2 s, không phải 1 s. Đồng hồ trình duyệt và server cùng một máy nên độ lệch thật xấp xỉ 0; hiệu chỉnh lệch đồng hồ giữa hai máy **chưa** chạy trên trình duyệt (chỉ có test đơn vị).
+- **Bộ đếm là cận trên rất lỏng.** Nó trừ từ 10:00 (hạn giữ ghế) trong khi hạn thanh toán thật chỉ 120 s kể từ khi vào PAYMENT_PENDING: ở thời điểm đo hạn thanh toán còn khoảng 2 phút, bộ đếm còn 10 phút, tức **hiển thị gấp khoảng 5 lần hạn thật** (600 s so với 120 s). Một booking không bao giờ được trả tiền sẽ thất bại với PAYMENT_TIMEOUT khi bộ đếm còn khoảng 8 phút. Chữ hiện tại ("Ghế còn được giữ trong m:ss") đúng với hạn giữ ghế nhưng dễ bị đọc là hạn thanh toán. Đây là điều D4 đã nói ("upper bound"), nay có số đo; **quyết định sản phẩm của người điều phối**: đổi chữ, hoặc bỏ bộ đếm, hoặc lộ `deadline_at` (view không có, và `deadline_at` còn là thời điểm gửi lại ở CONFIRMING, F17). Tôi không đổi gì ở mã sản phẩm.
+- Việc hết hạn 120 s **không** được quan sát: `test_slow` trả tiền sau 15 s, và không có token nào giữ PAYMENT_PENDING đến hết hạn trong thời gian cho phép của test. Con số 120 s ở trên là giá trị `deadline_at` trong DB và cấu hình (measured), không phải một lần thấy booking hết hạn (PAYMENT_TIMEOUT vẫn chưa từng xảy ra; một booking đã kết thúc ở trạng thái EXPIRED vì một lý do khác, xem mục ảnh hưởng lên stack dev).
+
+### Ảnh bằng chứng (measured; đã mở từng ảnh bằng công cụ Read)
+
+Mỗi ảnh là `page.locator('main')` (`main` không chứa header nên ảnh không có tên người dùng; không có token hay email trong ảnh, đã mở và đọc từng ảnh). Chụp mới sau khi thêm `width: fit-content` cho h1. Ba ảnh nhỏ, nền trắng, chữ serif mặc định của trình duyệt (app chưa có kiểu chữ riêng); kích thước điểm ảnh (`file`, measured) 1264×111, 1264×111 và 1264×170:
+
+1. `phase4c-confirmed.png`: tiêu đề "Đặt chỗ thành công"; dòng "Ghế C:4:16. Tổng cộng $25.00. Mã tham chiếu 0cc3bddc-dc12-4f71-b661-03b1adabc303."; liên kết "Về danh sách sự kiện".
+2. `phase4c-declined.png`: tiêu đề "Đặt chỗ không thành công"; dòng chữ đỏ "Thẻ bị từ chối. Ghế của bạn đã được nhả. Bạn có thể thử lại." (vai trò alert); liên kết "Chọn ghế khác".
+3. `phase4c-payment-pending.png`: tiêu đề "Đang chờ thanh toán"; "Ghế của bạn đã được giữ. Khoản thanh toán đang được xử lý (chế độ thử nghiệm)."; "Ghế còn được giữ trong 10:00"; hộp xác nhận hủy "Hủy đặt chỗ này? Ghế của bạn sẽ được nhả." với hai nút "Giữ đặt chỗ" và "Có, hủy đặt chỗ".
+
+Vòng focus của h1 **không** hiện ở ảnh 1 và 2 (focus vào h1 là theo mã, sau một cú nhấp chuột của người dùng; trình duyệt không bật `:focus-visible`; measured bằng hai ảnh, chỉ Chromium). Nút "Giữ đặt chỗ" có focus theo test (`toBeFocused`) nhưng vòng focus cũng không hiện ở ảnh 3 vì cùng lý do. Mã đã có quy tắc `:focus-visible`; ảnh không chứng minh nó.
+
+### Teeth (measured)
+
+Các tệp xanh đã `git add` trước. Mỗi mutation: sửa một chỗ, chạy `npx playwright test e2e/booking.spec.ts -g "<tên>"`, `git checkout --` tệp, `git diff -- <tệp>` rỗng (0 byte, đã kiểm sau từng mutation). **Cả bốn mutation đều làm đỏ test có tên, đúng chỗ.**
+
+| # | Mutation | Kết quả |
+|---|---|---|
+| 1 | `paymentModes.ts`: mục "Thẻ bị từ chối" mang token `test_ok` (kế hoạch) | test 2 đỏ sau 31.7 s: `getByRole('heading', { name: 'Đặt chỗ không thành công' })` không thấy; ngữ cảnh lỗi (`error-context.md`) cho thấy trang đang hiện tiêu đề "Đặt chỗ thành công" của ghế C:4:16. Tức booking đã thật sự được xác nhận, không phải đỏ vì không bấm được radio. |
+| 2 | `useBookingFeed.ts`: `stopPolling` dừng ngay khi có dữ liệu đầu (`data !== undefined \|\| 404`) (kế hoạch) | test 1 đỏ sau 31.3 s: tiêu đề "Đặt chỗ thành công" không thấy; trang kẹt ở "Đang giữ ghế cho bạn" (PENDING, trạng thái chưa kết thúc). |
+| 3 | `HoldCountdown.tsx`: trả `null` (thêm; chứng minh khẳng định "bộ đếm hiện" của test 3) | test 3 đỏ sau 7.7 s ở `getByText(/^Ghế còn được giữ trong \d+:\d{2}$/)` (timeout 5000 ms). |
+| 4 | `CancelControl.tsx`: "Có, hủy đặt chỗ" không gọi `onConfirm` (thêm) | test 3 đỏ sau 33.0 s ở tiêu đề "Đã hủy đặt chỗ"; trang hiện "Đặt chỗ thành công" (booking được trả tiền sau 15 s). |
+
+**Không có răng** cho các khẳng định ghế "được nhả" (test 2 và 3): không có mutation nào ở phía web làm backend không nhả ghế. Chúng bắt được lỗi "không nhả" (ghế sẽ còn `held` và test đỏ), và test 3 đã chứng minh ghế từng `held`; nhưng tôi **không** thử làm hỏng backend. Mutation 1, 2 và 4 mỗi lần để lại một booking CONFIRMED và một ghế `sold` trên stack dev, được dọn bởi lần `demo-inventory.sh` kế tiếp.
+
+### Lệch so với kế hoạch (Task 7)
+
+1. **Ảnh thứ ba tên `phase4c-payment-pending.png`, không phải `phase4c-cancelled.png`.** Lời dặn của người điều phối yêu cầu bộ đếm hiện trong ảnh PAYMENT_PENDING và đúng ba ảnh. Ảnh chụp lúc hộp xác nhận hủy đang mở ở PAYMENT_PENDING (bộ đếm và luồng hủy trong một ảnh); màn "Đã hủy đặt chỗ" chỉ là một tiêu đề và một dòng, và hiệu ứng ở backend của nó được khẳng định bằng test, không cần ảnh. **Task 8 (README, `docs/architecture/phase-4c-ui.md`) phải dùng ba tên: `phase4c-confirmed.png`, `phase4c-declined.png`, `phase4c-payment-pending.png`.**
+2. **Lỗi kế hoạch: cổng ở Task 7 và Task 8 chạy `find ../docs/images` và `find docs/images`**, nhưng D16 đặt ảnh ở `docs/evidence/`; `docs/images` không tồn tại (measured: `ls` báo no such file), nên `find` chỉ in lỗi ra stderr và không in gì ra stdout: phép kiểm kích thước ở Task 7 không kiểm gì, và phép đếm ở Task 8 sẽ ra 0 thay vì 3. Tôi dùng `find docs/evidence -name 'phase4c-*.png' -size +200k` (rỗng) và đếm `phase4c-*.png` (3). Task 8 nên sửa hai lệnh đó.
+   Cùng loại lỗi, **nặng hơn ở Task 8: ba cổng dùng ref `main`** (`git diff --stat main -- web/package.json web/package-lock.json`, `git diff --name-only main -- pacts`, `git diff main | grep -iE "password|secret|token="`). Repo không có nhánh cục bộ `main` (có `master`; `git branch -a`) nên `git diff main` in `fatal: bad revision 'main'` (measured, lần tôi chạy cổng này); `| wc -l` ra 0 và `| grep` không có đầu vào, tức cả ba cổng xanh mà không kiểm gì. Ref dùng được là `origin/main` (`git rev-parse --verify origin/main` = 39ec04a, đúng HEAD mà kế hoạch ghi). Đo với `origin/main` sau commit Task 7 (measured): `git diff --stat origin/main -- web/package.json web/package-lock.json` rỗng; `git diff --name-only origin/main -- pacts` chỉ có `pacts/ticketpool-web-booking-rest.json` (tên đã khác kế hoạch từ Task 6); quét `password|secret|token=` trên dòng thêm vào (bỏ `graphify-out` và ảnh) chỉ trúng tham số `password` của `loginAs` chuyển từ `events.spec.ts`, định danh `paymentToken` và chữ của chính kế hoạch (không có bí mật thật). Thêm: trong cổng Task 8 "8 passed (5 + 3)" nay là **9 passed** (bộ đầy đủ, gồm test "treating an expired hold"; không còn `--grep-invert`).
+3. **Test 3 dài hơn kế hoạch** (mỗi bước thêm đều nằm trong cửa sổ 357 ms): kiểm ghế `held` ở trang sự kiện trong lúc chờ thanh toán (để "ghế `available` lúc cuối" không rỗng nghĩa), `page.goto(bookingUrl)` **và** `page.reload()` (kế hoạch chỉ có `reload`), kiểm "Giữ đặt chỗ" có focus, và ảnh chụp lúc hộp xác nhận mở. Cả ba test kết thúc bằng một khẳng định về ghế, nên không còn ghi muộn nào của saga có thể đua với lần reset kho của `events.spec.ts`.
+4. **`pickLastAvailableSeat` đọc `data-seat` của ghế cuối trước rồi bấm đúng ghế đó theo `data-seat` và khẳng định `aria-pressed="true"`**, thay vì giữ locator `.last()` (locator đó được tính lại mỗi lần và có thể trỏ sang ghế khác sau khi snapshot đổi). Hàm trả đúng khóa ghế đã bấm.
+5. **Test 1 đi từ "Về danh sách sự kiện" qua danh sách rồi mới vào sự kiện** (hành động tiếp theo của CONFIRMED là `/`, không phải `/events/:id`). Kế hoạch ghi "back on the event".
+6. **Chuỗi lấy từ `text.ts` (D14)**, tên role có `exact: true` ("Hủy đặt chỗ" là chuỗi con không phân biệt hoa thường của "Có, hủy đặt chỗ"); bộ đếm khớp bằng regex dựng từ `countdownText.remaining` (không chép chữ). Chuỗi cố định trong spec chỉ còn `'$25.00'`, tên sự kiện, `alice` và các mã dịch vụ (`Hòa nhạc Mùa Xuân`, `alice-dev` là dữ liệu dev công khai, đã có sẵn ở `events.spec.ts`).
+7. **Không thêm `retries`** (retry sẽ che một test flaky); `workers: 1` như D15.
+8. **Cổng chuyển thành thủ công cho e2e**: `npm run typecheck` không phủ `e2e/` (xem trên).
+
+### Ảnh hưởng lên stack dev (measured trừ khi ghi khác)
+
+- Mỗi lần `beforeAll` (và test "treating an expired hold") chạy `demo-inventory.sh`: đặt lại mọi ghế của sự kiện `e0000000-0000-4000-8000-000000000001`. **Hai ghế C:4:13 và C:4:16 trước đó SOLD (do các spike) nay là AVAILABLE, trong khi các booking đã bán chúng vẫn là CONFIRMED** trong DB booking (inferred: script chỉ ghi bảng `seat` của inventory; không kiểm DB booking sau đó). Booking và kho ghế vì thế không còn khớp cho hai ghế đó; việc dọn là quyết định của người điều phối.
+- Số booking tôi tạo trên stack dev: **20** (đếm bằng một truy vấn đọc DB `booking`, `created_at > 06:00Z`, nhóm theo trạng thái; khớp với số test đã chạy: 3 lần chạy đầu + 1 thăm dò + 4 teeth + 3 chạy ảnh + 9 ba lần chạy đầy đủ). Theo trạng thái cuối (measured, truy vấn lúc 06:11Z): CONFIRMED `test_ok` 7, CANCELLED `test_slow` 6, FAILED `CARD_DECLINED` 5 (`test_declined`), CONFIRMED `test_slow` 1, **EXPIRED `test_slow` 1**. Không còn booking nào ở trạng thái chưa kết thúc.
+- **Booking EXPIRED duy nhất** (id bắt đầu bằng `53abda37`): tạo 06:06:00.1, `updated_at` 06:06:16.8 (tức khoảng 16.7 s sau khi tạo, ngay sau khi `test_slow` trả tiền ở giây thứ 15), `hold_expires_at` danh nghĩa 06:16:00 và hạn thanh toán 06:08:00: **không phải hết hạn do đồng hồ**. Nguồn gốc (inferred từ thời điểm, không truy vết saga): đây là booking của lần chạy mutation 3 (bộ đếm trả `null`), bị bỏ dở ở PAYMENT_PENDING khi test đỏ ở giây thứ 7.7; lần chạy mutation 4 ngay sau đó chạy `demo-inventory.sh` trong `beforeAll`, xóa hold của ghế trong bảng `seat`, và khi tiền đến thì xác nhận không còn giữ được ghế, nên booking kết thúc EXPIRED. Hệ quả thực hành: **một lần chạy e2e đỏ giữa chừng để lại một booking đang chờ, và lần reset kho của lần chạy kế tiếp làm hỏng nó**; cũng là một lần EXPIRED được thấy ở DB (không qua UI, không qua hạn thời gian). Tôi không kiểm khoản thanh toán của booking này đã được hoàn hay chưa (không truy vấn DB payment).
+- Trạng thái kho cuối cùng: lần chạy đầy đủ thứ ba kết thúc bằng test "treating an expired hold" rồi một test chỉ đọc, nên kho đang ở **trạng thái demo** (A:1:1 và A:1:2 HELD 1 giờ kể từ lần reset đó, A:1:3 SOLD, A:1:4 hết hạn giữ, mọi ghế khác AVAILABLE); inferred từ thứ tự test (không truy vấn lại kho).
+
+### Chưa kiểm (Task 7)
+
+- Chỉ Chromium (một dự án), chỉ trên trình duyệt headless qua `npm run dev` của Vite (có StrictMode), không có build sản xuất, không có CI (D15). Không có trình đọc màn hình: "announced" vẫn chỉ được kiểm ở mức role và nội dung.
+- Không chạy: `test_refund_fails`, `test_random`, màn hình EXPIRED (booking EXPIRED của mục trên chỉ được thấy trong DB, không qua UI), HOLD_TIMEOUT, PAYMENT_TIMEOUT, `attention`, 401 giữa phiên, đăng nhập lại rồi quay về `/bookings/:id`, hai tab, mất mạng giữa POST (kho khóa Idempotency-Key và nút "Gửi lại đúng yêu cầu vừa rồi" chỉ có test đơn vị).
+- Hiệu chỉnh lệch đồng hồ giữa trình duyệt và server khác máy; hạn thanh toán 120 s hết hạn thật (xem trên).
+- Cửa sổ hủy 357 ms đo một lần (mã đo đã gỡ), tức độ ổn định về thời gian dựa trên 5 lần chạy xanh của `booking.spec.ts` (1 đầu, 1 có ảnh, 3 đầy đủ; chưa tính các lần chạy teeth đỏ có chủ ý và lần thăm dò) và không có lần nào flaky; không phải bằng chứng cho tải nặng hơn hay máy chậm hơn.
+- Không đo dung lượng ảnh trên màn hình độ phân giải khác (ảnh rộng 1264 px, `deviceScaleFactor` 1).
 
 ## Task 8
 
