@@ -54,6 +54,12 @@ function failed(detail: string): Presentation {
   };
 }
 
+function refundingDetail(code: (typeof KNOWN_CODES)[number]): string {
+  return code === 'PAYMENT_TIMEOUT'
+    ? stateText.REFUNDING.FAILED.paymentTimeout
+    : failureText[code] + ' ' + stateText.REFUNDING.FAILED.progress;
+}
+
 function refundingWithCode(code: string | null, detail: string): Row {
   return {
     name: 'REFUNDING after FAILED, ' + String(code),
@@ -97,13 +103,13 @@ const table: Record<BookingState, Row[]> = {
       view: bookingView({ state: 'REFUNDING', outcome: 'EXPIRED' }),
       expected: inProgress(stateText.REFUNDING.EXPIRED.headline, stateText.REFUNDING.EXPIRED.detail, false),
     },
-    ...KNOWN_CODES.map((code) => refundingWithCode(code, failureText[code])),
-    refundingWithCode('SOMETHING_NEW', failureFallback.withCode('SOMETHING_NEW')),
-    refundingWithCode(null, failureFallback.withoutCode),
+    ...KNOWN_CODES.map((code) => refundingWithCode(code, refundingDetail(code))),
+    refundingWithCode('SOMETHING_NEW', failureFallback.withCode('SOMETHING_NEW') + ' ' + stateText.REFUNDING.FAILED.progress),
+    refundingWithCode(null, failureFallback.withoutCode + ' ' + stateText.REFUNDING.FAILED.progress),
     {
       name: 'REFUNDING with no outcome is treated as a failed booking',
       view: bookingView({ state: 'REFUNDING', outcome: null, failureCode: 'CARD_DECLINED' }),
-      expected: inProgress(stateText.REFUNDING.FAILED.headline, failureText.CARD_DECLINED, false),
+      expected: inProgress(stateText.REFUNDING.FAILED.headline, refundingDetail('CARD_DECLINED'), false),
     },
   ],
   CONFIRMED: [
@@ -229,6 +235,29 @@ describe('failure texts', () => {
 
       expect(detail, state).not.toMatch(/null|undefined/);
     }
+  });
+});
+
+describe('REFUNDING wording', () => {
+  const codes = [...KNOWN_CODES, ...CODES_WITHOUT_A_TEXT, 'SOMETHING_NEW', null];
+  const outcomes: Array<BookingOutcome | null> = ['CANCELLED', 'EXPIRED', 'FAILED', null];
+  const refunding = outcomes.flatMap((outcome) =>
+    codes.map((code) => ({
+      name: String(outcome) + ' / ' + String(code),
+      view: bookingView({ state: 'REFUNDING', outcome, failureCode: code }),
+    })),
+  );
+
+  it.each(refunding.map((row) => [row.name, row.view] as const))('%s says the refund is still in progress, never that it is done', (_name, view) => {
+    const { detail } = presentBooking(view, FRESH_NOW);
+
+    expect(detail).toMatch(/đang[^.]*hoàn lại/);
+    expect(detail).not.toMatch(/đã (được )?hoàn lại/);
+  });
+
+  it('the finished states keep saying the refund is done', () => {
+    expect(presentBooking(bookingView({ state: 'FAILED', failureCode: 'PAYMENT_TIMEOUT' }), FRESH_NOW).detail).toMatch(/đã được hoàn lại/);
+    expect(presentBooking(bookingView({ state: 'EXPIRED' }), FRESH_NOW).detail).toMatch(/đã được hoàn lại/);
   });
 });
 

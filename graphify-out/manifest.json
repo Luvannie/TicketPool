@@ -2124,9 +2124,9 @@
     "semantic_hash": ""
   },
   "web/src/booking/text.ts": {
-    "mtime": 1798358188.8670135,
-    "seen": 1798358477.805107,
-    "ast_hash": "b45bbdb4b528d3c8eafe8ed81cc55dab",
+    "mtime": 1798358565.9071026,
+    "seen": 1798358584.2243178,
+    "ast_hash": "b90494396ef8fbaaeaf53c47260f1e20",
     "semantic_hash": ""
   },
   "web/src/booking/SelectionSummary.test.tsx": {
@@ -2196,15 +2196,15 @@
     "semantic_hash": ""
   },
   "web/src/booking/presentBooking.test.ts": {
-    "mtime": 1798356877.8727453,
-    "seen": 1798358057.8515184,
-    "ast_hash": "6bc09f06397f14c66131402402edd129",
+    "mtime": 1798358540.8529782,
+    "seen": 1798358584.2240126,
+    "ast_hash": "b8dd5060662abef88ab15685ff5d6562",
     "semantic_hash": ""
   },
   "web/src/booking/presentBooking.ts": {
-    "mtime": 1798356877.274527,
-    "seen": 1798358057.8515205,
-    "ast_hash": "5453b4509866d0d0258799325870005e",
+    "mtime": 1798358561.8264213,
+    "seen": 1798358584.224016,
+    "ast_hash": "36081194c82888fa49a882ab3d2f2bf4",
     "semantic_hash": ""
   },
   "web/src/booking/testing.tsx": {
@@ -2274,9 +2274,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/BookingPage.test.tsx": {
-    "mtime": 1798358455.2929783,
-    "seen": 1798358477.806908,
-    "ast_hash": "11e25a552728a486e0e920821cc25d92",
+    "mtime": 1798358574.1834402,
+    "seen": 1798358584.2264714,
+    "ast_hash": "08cfd354417a228a3e6a66194d07e11e",
     "semantic_hash": ""
   },
   "web/src/pages/BookingPage.tsx": {

@@ -247,6 +247,18 @@ describe('BookingPage failure', () => {
   });
 });
 
+describe('BookingPage refunding after a payment timeout', () => {
+  it('says the refund is in progress while the server state is still REFUNDING', async () => {
+    serve({ get: [view({ state: 'REFUNDING', outcome: 'FAILED', failureCode: 'PAYMENT_TIMEOUT' })] });
+    renderPage();
+
+    await headline(stateText.REFUNDING.FAILED.headline);
+
+    expect(screen.getByRole('status')).toHaveTextContent(stateText.REFUNDING.FAILED.paymentTimeout);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/đã được hoàn lại/);
+  });
+});
+
 describe('BookingPage screens for HTTP problems', () => {
   it('shows its own screen for a 404 with one alert and a link back to the events', async () => {
     serve({ get: [{ status: 404, body: PROBLEM_404 }] });

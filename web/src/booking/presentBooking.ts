@@ -55,6 +55,11 @@ function progress(headline: string, detail: string, canCancel = false): StatePre
   return { headline, detail, live: 'status', tone: 'progress', canCancel, next: null };
 }
 
+function refundingFailureDetail(code: string | null): string {
+  if (code === 'PAYMENT_TIMEOUT') return stateText.REFUNDING.FAILED.paymentTimeout;
+  return failureDetail(code) + ' ' + stateText.REFUNDING.FAILED.progress;
+}
+
 function refunding(view: BookingView): StatePresentation {
   const outcome: BookingOutcome = view.outcome ?? 'FAILED';
   switch (outcome) {
@@ -63,7 +68,7 @@ function refunding(view: BookingView): StatePresentation {
     case 'EXPIRED':
       return progress(stateText.REFUNDING.EXPIRED.headline, stateText.REFUNDING.EXPIRED.detail);
     case 'FAILED':
-      return progress(stateText.REFUNDING.FAILED.headline, failureDetail(view.failureCode));
+      return progress(stateText.REFUNDING.FAILED.headline, refundingFailureDetail(view.failureCode));
     default:
       return assertNever(outcome);
   }

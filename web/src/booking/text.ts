@@ -51,9 +51,14 @@ export const stateText = {
     },
     EXPIRED: {
       headline: 'Đang hoàn tiền',
-      detail: 'Thời gian giữ ghế đã hết trước khi đặt chỗ được xác nhận.',
+      detail: 'Thời gian giữ ghế đã hết trước khi đặt chỗ được xác nhận. Chúng tôi đang hoàn lại mọi khoản thanh toán (nếu có).',
     },
-    FAILED: { headline: 'Đang hoàn tiền' },
+    FAILED: {
+      headline: 'Đang hoàn tiền',
+      progress: 'Chúng tôi đang hoàn lại mọi khoản thanh toán (nếu có).',
+      paymentTimeout:
+        'Thanh toán không hoàn tất kịp thời. Chúng tôi đang nhả ghế của bạn và hoàn lại mọi khoản thanh toán (nếu có).',
+    },
   },
   CONFIRMED: {
     headline: 'Đặt chỗ thành công',
