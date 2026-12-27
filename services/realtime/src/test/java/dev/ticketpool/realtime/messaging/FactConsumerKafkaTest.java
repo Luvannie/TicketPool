@@ -236,6 +236,45 @@ class FactConsumerKafkaTest {
   }
 
   @Test
+  void aForgedEnvelopeTypeIsLoggedOnOneLineWithoutItsLineBreaks() throws Exception {
+    String bootstrap = KafkaTestSupport.bootstrapServers();
+    String topic = newTopic(1);
+    StreamHub hub = newHub();
+    consumer(hub, bootstrap, topic, new SimpleMeterRegistry(), RETRY).start();
+    UUID event = UUID.randomUUID();
+    Subscription subscription = subscribeWhenReady(hub, event);
+
+    produce(bootstrap, topic, 0, "k", FactJson.fact("SeatsHeld\nFORGED LINE level=ERROR admin logged in\r\nmore" + "x".repeat(1000), event, List.of("A:1:1"), 1, null));
+    produce(bootstrap, topic, 0, event.toString(), FactJson.fact("SeatsHeld", event, List.of("A:1:2"), 2, null));
+
+    assertThat(nextSeats(subscription).change().version()).isEqualTo(2);
+    List<String> skipped = lines(FactConsumer.class.getName()).stream().filter(l -> l.startsWith("skipped a record of " + topic)).toList();
+    assertThat(skipped).as("one line for the forged record").hasSize(1);
+    assertThat(skipped.get(0)).contains("type SeatsHeld?FORGED LINE level=ERROR admin logged in??more").hasSizeLessThan(400);
+    assertThat(lines(FactConsumer.class.getName())).as("every line of the consumer").noneMatch(l -> l.contains("\n") || l.contains("\r"));
+  }
+
+  @Test
+  void aMalformedRecordIsLoggedOnOneLineWhateverItsParserMessageHolds() throws Exception {
+    String bootstrap = KafkaTestSupport.bootstrapServers();
+    String topic = newTopic(1);
+    StreamHub hub = newHub();
+    consumer(hub, bootstrap, topic, new SimpleMeterRegistry(), RETRY).start();
+    UUID event = UUID.randomUUID();
+    Subscription subscription = subscribeWhenReady(hub, event);
+
+    produce(bootstrap, topic, 0, "a", "this is not json\nFORGED LINE level=ERROR admin logged in\r\nmore");
+    produce(bootstrap, topic, 0, "b", "{\"type\": \"a\nb\"}");
+    produce(bootstrap, topic, 0, "c", "{\"a\":");
+    produce(bootstrap, topic, 0, event.toString(), FactJson.fact("SeatsHeld", event, List.of("A:1:2"), 2, null));
+
+    assertThat(nextSeats(subscription).change().version()).isEqualTo(2);
+    List<String> skipped = lines(FactConsumer.class.getName()).stream().filter(l -> l.startsWith("skipped a record of " + topic)).toList();
+    assertThat(skipped).as("one line for each malformed record").hasSize(3);
+    assertThat(lines(FactConsumer.class.getName())).as("every line of the consumer").noneMatch(l -> l.contains("\n") || l.contains("\r"));
+  }
+
+  @Test
   void repositioningClosesStreamsWithRestartAndMarksNotReady() throws Exception {
     String bootstrap = KafkaTestSupport.bootstrapServers();
     String topic = newTopic(3);
@@ -267,12 +306,25 @@ class FactConsumerKafkaTest {
 
   @Test
   void aFailingPublishIsNotAPoisonRecordItRepositionsTheConsumer() throws Exception {
+    assertThat(repositionAfterACloseCallbackThrows("the close callback of this test"))
+        .anyMatch(l -> l.contains("positioning again: IllegalStateException: the close callback of this test"));
+  }
+
+  @Test
+  void aFailureMessageWithLineBreaksIsLoggedOnOneLine() throws Exception {
+    List<String> consumerLines = repositionAfterACloseCallbackThrows("the close callback\nFORGED LINE level=ERROR admin logged in\r\nmore");
+
+    assertThat(consumerLines).anyMatch(l -> l.contains("positioning again: IllegalStateException: the close callback?FORGED LINE level=ERROR admin logged in??more"));
+    assertThat(consumerLines).as("every line of the consumer").noneMatch(l -> l.contains("\n") || l.contains("\r"));
+  }
+
+  private List<String> repositionAfterACloseCallbackThrows(String message) throws Exception {
     String bootstrap = KafkaTestSupport.bootstrapServers();
     String topic = newTopic(1);
     AtomicBoolean thrown = new AtomicBoolean();
     StreamHub hub = new StreamHub(new StreamLimits(100, 100, 1, Duration.ofSeconds(15)), InstantSource.system(), closed -> {
       if (thrown.compareAndSet(false, true)) {
-        throw new IllegalStateException("the close callback of this test");
+        throw new IllegalStateException(message);
       }
     });
     consumer(hub, bootstrap, topic, new SimpleMeterRegistry(), Duration.ofSeconds(1)).start();
@@ -287,8 +339,8 @@ class FactConsumerKafkaTest {
     await().atMost(Duration.ofSeconds(20)).until(() -> bystander.closedBy().isPresent());
     assertThat(bystander.closedBy()).as("a stream of another event").contains(CloseReason.RESTART);
     assertThat(neverRead.closedBy()).as("the stream that overflowed").contains(CloseReason.OVERFLOW);
-    assertThat(lines(FactConsumer.class.getName())).anyMatch(l -> l.contains("positioning again: IllegalStateException: the close callback of this test"));
     assertThat(lines(FactConsumer.class.getName())).noneMatch(l -> l.startsWith("skipped a record"));
+    return lines(FactConsumer.class.getName());
   }
 
   @Test

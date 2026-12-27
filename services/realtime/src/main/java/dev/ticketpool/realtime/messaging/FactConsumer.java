@@ -2,7 +2,7 @@ package dev.ticketpool.realtime.messaging;
 
 import dev.ticketpool.messaging.Envelope;
 import dev.ticketpool.messaging.EnvelopeCodec;
-import dev.ticketpool.messaging.Text;
+import dev.ticketpool.realtime.app.LogText;
 import dev.ticketpool.realtime.app.SeatChange;
 import dev.ticketpool.realtime.app.StreamHub;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -226,7 +226,7 @@ public final class FactConsumer implements SmartLifecycle {
       return;
     }
     if (change.isEmpty()) {
-      skipped(record, "not a seat fact, type " + Text.truncate(envelope.type(), LOG_TEXT_MAX));
+      skipped(record, "not a seat fact, type " + LogText.oneLine(envelope.type(), LOG_TEXT_MAX));
       return;
     }
     meters.counter("realtime.facts.consumed", "type", envelope.type()).increment();
@@ -239,7 +239,7 @@ public final class FactConsumer implements SmartLifecycle {
 
   private static String describe(Throwable e) {
     String cause = e.getCause() == null ? "" : " caused by " + e.getCause().getClass().getSimpleName();
-    return e.getClass().getSimpleName() + ": " + Text.truncate(e.getMessage(), LOG_TEXT_MAX) + cause;
+    return e.getClass().getSimpleName() + ": " + LogText.oneLine(e.getMessage(), LOG_TEXT_MAX) + cause;
   }
 
   private static final class Escalate implements CommonErrorHandler {
