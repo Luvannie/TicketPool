@@ -1,0 +1,391 @@
+{
+  "consumer": {
+    "name": "booking"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsConfirmFailedCarriesItsCode(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "code": "HOLD_NOT_FOUND"
+          },
+          "type": "SeatsConfirmFailed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsConfirmFailed reply",
+      "key": "abb3e61f",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.code": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsConfirmedNeedsNoMoreThanTheBookingId(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001"
+          },
+          "type": "SeatsConfirmed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsConfirmed reply",
+      "key": "5694961",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsHeldCarriesTheHoldExpiry(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "expiresAt": "2026-12-27T00:10:00Z"
+          },
+          "type": "SeatsHeld"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsHeld reply",
+      "key": "adc462f5",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.expiresAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsHoldFailedCarriesItsCode(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "code": "SEAT_ALREADY_HELD"
+          },
+          "type": "SeatsHoldFailed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsHoldFailed reply",
+      "key": "a4e50d1c",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.code": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsReleaseFailedCarriesItsCode(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "code": "HOLD_ALREADY_CONFIRMED"
+          },
+          "type": "SeatsReleaseFailed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsReleaseFailed reply",
+      "key": "270174e6",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.code": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsReleasedNeedsNoMoreThanTheBookingId(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001"
+          },
+          "type": "SeatsReleased"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsReleased reply",
+      "key": "9753477d",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "seat-inventory"
+  }
+}
