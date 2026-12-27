@@ -216,7 +216,92 @@ So the stress test **does** catch the ready race, but only in a minority of repe
 
 ## Task 4
 
-(not started)
+Kafka fact consumer, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 3 commit. Test counts (measured, full run `mvn -B -pl services/realtime -am test`, BUILD SUCCESS): **messaging 62, realtime 139** (`ArchitectureTest` 10, `FactConsumerKafkaTest` 9, `FactMapperTest` 51, `KafkaConsumerConfigTest` 1, `NoDatabaseTest` 1, `SseFramesTest` 11, `StreamHubStressTest` 20 repetitions, `StreamHubTest` 19, `SubscriptionTest` 17). Longest line of that log: **538 characters**; longest over the 29 Maven logs of this task (probes, red runs, greens, 13 mutation logs, repeat runs; the second full run, after the last edit, also gave 538): **569** (measured with awk; some mutation logs hold bytes that awk reports as invalid multibyte, so those counts may be bytes; the limit is 100000). Before the last round of edits (the advisor review: container liveness, group assertion, fetch limits) the Kafka tests ran green three times in a row (10 of 10 each: `FactConsumerKafkaTest` 8, `KafkaConsumerConfigTest` 1, `NoDatabaseTest` 1); after it, `FactConsumerKafkaTest` ran green once alone (9 of 9) and once in the full run above. Not repeated three times after the last edit.
+
+### The "no group.id" claim and the fallback decision (measured)
+
+A throwaway test (deleted before the commit) ran a spring-kafka 4.2.1 `KafkaMessageListenerContainer` with manual partitions `TopicPartitionOffset(topic, partition, absolute end offset)`, `DefaultKafkaConsumerFactory` with **no `group.id`**, `enable.auto.commit=false`, `auto.offset.reset=none`, on the Testcontainers broker, three partitions, three records before the start and three after:
+
+| Probe | Result |
+|---|---|
+| Container, `AckMode.MANUAL` | starts; reads exactly the 3 new records, none of the 3 old ones; `Admin.listConsumerGroups()` is empty; the error handler was never called |
+| Container, default `AckMode` (BATCH) | the same: starts, 3 new records, no group, no error handler call, no exception |
+| `container.getAssignedPartitions()` | lists all 3 partitions **0 ms after `start()`**: it is not a signal that the consumer is positioned |
+| `consumer.partitionsFor(missingTopic, 5 s)` | returns an empty list in **11 ms** (no exception, no 5 s wait) |
+| Topic deleted and recreated with a shorter log, `auto.offset.reset=none` | `OffsetOutOfRangeException` reaches `CommonErrorHandler.handleOtherException`, **3395 calls** counted in the 2 s the probe slept after the first call (a tight loop until the container is stopped; the time to the first call was not logged) |
+| The same with `auto.offset.reset=latest` | **silent loss**: the container read `[live-before-delete, new1, new2]` and `new0` never arrived, no error handler call |
+
+**Decision: the spring-kafka container stays; the plan's fallback (a plain `KafkaConsumer` loop) is not used**, because the container accepted a missing `group.id` (the condition the plan names). Nothing in the container refused to start.
+
+No image was pulled: `Pulling docker image` appears in none of the 29 logs (measured, grep); `apache/kafka:3.9.1` was already local.
+
+### Red run (measured)
+
+Tests first (`FactConsumerKafkaTest`, `KafkaConsumerConfigTest`, `FactJson`) and no `FactConsumer`: `BUILD FAILURE` at test compilation, 24 "cannot find symbol" lines for `FactConsumer` (a missing class is the red reason, as the plan expects). **Honest note:** I had written a first `FactConsumer` before the tests while probing; for the red run I moved that file out of the tree and moved it back afterwards, so the red run is real but the code was not written after it.
+
+### Design as built
+
+- **`FactConsumer`** (`messaging`, `SmartLifecycle`, phase 0): `start()` returns at once and starts one supervisor thread (`fact-consumer`). Cycle: (1) one probe consumer for the life of the supervisor; `partitionsFor(topic, 5 s)` until the topic exists (empty list: one INFO line on attempt 1 and on every 15th, wait `retry`); (2) `endOffsets` of every partition, resolved **before** the container starts; (3) a `KafkaMessageListenerContainer` with those absolute offsets, no `group.id`, `AckMode.MANUAL`, then `hub.setReady(true)`; (4) wait for the first failure the container reports, **checking once a second that the container is still running** (a container that dies without calling the error handler is reported as a failure too); (5) `hub.setReady(false)` (closes every stream with RESTART), stop the container from the supervisor thread, wait `retry`, go to 1. `stop()` interrupts the supervisor and joins it (15 s); it also ends with `setReady(false)`.
+- **Consumer properties** are forced in one place (`FactConsumer.consumerProperties`), so tests and production use the same code: `group.id` removed, `enable.auto.commit=false`, `auto.offset.reset=none`, `allow.auto.create.topics=false`, String deserializers.
+- **Escalation**: the container's `CommonErrorHandler` (`handleOne` and `handleOtherException`) completes one future; the supervisor owns the stop. `ListenerExecutionFailedException` is unwrapped so the log line names the real cause. **A container that dies without calling the handler** (spring-kafka's consumer thread logs "Stopping container due to an Error" for an `Error` and ends; measured, `AssertionError` thrown out of the hub's close callback) is caught by the one-second liveness check (`isRunning()` false) and goes down the same path. Before that check existed the same test was red: the supervisor waited for ever, the hub stayed ready and the bystander stream stayed open (ConditionTimeout 20 s). The realistic trigger is an `OutOfMemoryError` under the planned `-Xmx128m` (inferred; not run).
+- **Per record**: decode with `EnvelopeCodec` and map with `FactMapper` inside a `catch (RuntimeException)`: a failure logs one line (`skipped a record of <topic>-<partition>@<offset>: <class>: <message cut to 200> [caused by <class>]`, no stack trace) and goes on. **`hub.publish` is outside that guard**: a failing publish is not a poison record; it escalates and repositions.
+- **Counter** `realtime.facts.consumed{type}` (D11) is registered here, after a record mapped and before it is published. Task 5 must not register it again.
+- **`KafkaConsumerConfig`** wires `FactConsumer` from Boot's `KafkaProperties.buildConsumerProperties()` and `RealtimeMessages.FACTS`, retry 2 s (a constant: no property yet).
+
+### Deviations from the plan, and decisions where it is silent
+
+1. **Start offsets are absolute and resolved before the container starts**, not `SeekPosition.END` (a seek to the end is lazy: ready could be set before the position is fixed). **Ready is set right after `container.start()`**, because the probe above shows no signal of "positioned" (`getAssignedPartitions()` is full at 0 ms). Why that is safe (inferred, not provable by a test): every record at an offset at or after the fixed start is read, so a fact committed after a stream registered is delivered; a delay between ready and the first poll only delays a delta. The plan's "ready when all partitions are positioned" therefore means "the start offsets are fixed and the container started".
+2. **`auto.offset.reset=none`** (plan: silent). `latest` is a silent gap (measured above). Out-of-range offsets now reposition.
+3. **`hub.closeAll(RESTART)` + `setReady(false)` is one call** (`setReady(false)`), as Task 3 note 6 said.
+4. **The consumer catches `RuntimeException`** around decode and map, not only `MalformedMessageException`: a record with a null value (a tombstone) throws `IllegalArgumentException: argument "content" is null` from Jackson (measured in the log of the poison test).
+5. **"A 1 MB value"** is 1 000 000 characters: a value of 1 048 576 bytes plus the record overhead is over the producer's default `max.request.size` (inferred from the limit, not run).
+6. **Files outside the Task 4 list, and why:**
+   - `config/KafkaConsumerConfig` also declares the `InstantSource` bean and a **`StreamHub` bean** (`StreamLimits.defaults()`, a no-op close callback). **Plan gap:** neither Task 4 nor Task 5 lists a class that creates the hub, and the consumer bean cannot exist without one. Task 5 replaces the callback with the D11 logging and metrics (it must not throw, Task 3 note 7) and binds `RealtimeProperties`.
+   - `NoDatabaseTest` now has `properties = "spring.kafka.bootstrap-servers=localhost:1"`. Without it the context's `FactConsumer` would connect to `localhost:9092`, which on this machine is the controller's live Kafka. The test also shows that the context starts in about 1 s (1.011 s, measured) with a dead broker; closing the context (the supervisor interrupted while its probe waits) happens at JVM exit and is not timed.
+   - New test classes the plan does not list: `KafkaConsumerConfigTest` (the Spring wiring: bean to hub from the real topic name) and `FactJson` (builds facts from parts, no UUID in a `"key"` literal).
+7. **`everyInstanceSeesEveryFact`** sends events 0, 1 and 2 to partitions 0, 1 and 2 explicitly: three random keys can all hash to one partition. It also checks the `realtime.facts.consumed` count (30 per consumer).
+8. **`startsAtTheEnd...` asserts on the counter, not only on the hub**: the hub drops a fact that has no subscriber and a test can only subscribe after ready, so with a seek to the beginning the 5 old records could pass before the subscription exists and the test would stay green.
+9. **`noConsumerGroup...` was wrong in its first version.** It compared the set of groups before and after; under the group mutation it stayed green (8 tests, nothing red) because an earlier test of the same class on the same broker had already created the mutant's group before the snapshot was taken. A first rewrite asked every group for its committed offsets and required none on this test's topic, which dropped the plan's literal check; it now asserts both, while the consumer runs and after it stopped: `listConsumerGroups()` is empty (safe because nothing else in this module's tests creates a group; a later test that does must filter), and no group holds an offset of this test's topic.
+10. **`aTopicThatAppears...`** uses its own `apache/kafka:3.9.1` broker (auto-create off) and the real topic name; the other tests share the JVM broker of `KafkaTestSupport` with one topic per test. Retry is 200 ms in the tests, 2 s in `KafkaConsumerConfig`. Measured over 15 runs (this test ran in 15 Maven runs of this task): the consumer was ready **124 to 148 ms** after the topic was created and the first fact reached the hub **286 to 326 ms** after it was created. ADR 0010 measured 0.2 to 1.0 s for booking. With the production 2 s retry the wait is up to about 2 s (inferred from the loop, not measured).
+11. **`repositioningClosesStreamsWithRestartAndMarksNotReady`** uses the real trigger (topic deleted and recreated on the shared broker, unique topic name), not a test hook. It asserts the old stream closes with RESTART, `subscribe` throws `NotReadyException` right after (the retry is 1 s in that test, so the window is open), and that the consumer reads again afterwards. A fact produced between the recreation and the new end offsets is skipped by design (the log shows `[0@1, 1@0, 2@0]` after the reposition: the recreated topic already held that fact).
+12. **`aFailingPublishIsNotAPoisonRecord...` and `aContainerThatDiesWithoutTellingTheErrorHandler...`** are tests the plan does not list. The first follows from keeping `publish` outside the guard: a hub whose close callback throws once makes `publish` throw; the consumer must reposition, not log a skipped record. The second throws an `Error` the same way and checks that the consumer repositions and delivers again (item above, liveness check).
+13. **The test consumers get the production fetch limits** (`fetch.max.bytes` 1048576, `max.partition.fetch.bytes` 262144, as `application.yaml`), so the 1 000 000-character poison record meets them.
+14. **`-Dtest=A+B` runs nothing** (BUILD SUCCESS, no tests, 17 s): `+` joins methods, not classes. Use a comma. I lost one run to it.
+
+### Teeth (measured; the mutated file was restored each time and `git diff -- <file>` was empty afterwards, bytes 0)
+
+| Mutation | Result |
+|---|---|
+| **Plan:** `endOffsets` replaced by `beginningOffsets` | 2 red: `startsAtTheEndAndIgnoresOldRecords` (the counter) and `repositioning...` |
+| **Plan, first attempt:** group id set and `AckMode.BATCH` | **8 tests, 0 failures: the tooth did not bite** (item 9). After the rewrite: red `noConsumerGroupAndNoCommittedOffsetsAreCreated` (first at the offsets check, then, with the broad check placed first, at `[groups on the broker while the consumer runs]`). A direct probe confirmed the mutant really commits: group `realtime-mutant`, simple, state Empty, committed offset 3 |
+| **Plan:** guard around decode and map removed | red `aPoisonRecordIsSkippedAndTheNextOneIsDelivered` (the good fact never arrives) |
+| **Advisor:** `auto.offset.reset` `latest` | red `repositioning...` (ConditionTimeout 20 s) |
+| `hub.setReady(false)` removed from the supervisor's `finally` | 3 red: `notReadyUntilPositionedThenReady`, `repositioning...`, `aFailingPublish...` |
+| `hub.publish` moved inside the guard | red `aFailingPublishIsNotAPoisonRecordItRepositionsTheConsumer` (ConditionTimeout) |
+| `handleOtherException` does nothing | red `repositioning...` |
+| `setReady(true)` before the topic is found | red `aTopicThatAppearsAfterTheContextStartsIsPickedUpAndOnlyThenReady` |
+| the one-second liveness check disabled (`if (false && !next.isRunning())`) | red `aContainerThatDiesWithoutTellingTheErrorHandlerRepositionsTheConsumer` (ConditionTimeout 20 s); the same test was red before the check was written |
+| `KafkaConsumerConfig` reads `seat-inventory.fact` | red `KafkaConsumerConfigTest` (ConditionTimeout 30 s) |
+
+### Findings that are not fixed (for the controller)
+
+- **Log flood while the topic is deleted (measured).** When the facts topic was deleted under a running consumer, kafka-clients' `FetchCollector` logged **517 WARN lines in 346 ms** ("Received unknown topic or partition error in fetch"), a tight loop. They are not our lines and each is about 250 characters, but the rate is unbounded for as long as the topic is missing. Not fixed: the options are a `logging.level` override for that class in `application.yaml` (a Task 1 file), or a periodic topic check in the supervisor. Deleting the facts topic under a running service is an operator action, not a normal path.
+- **A recreated topic that is longer than the old position gives no error (guess, not run).** The offset is then valid and the consumer silently skips the head of the new log. Likewise a topic whose partition count grows is not noticed (inferred from the code: the partitions are fixed at start).
+- **A running consumer on a broker that goes away** printed three `NetworkClient` WARN lines in one run (the first version of the late-topic test closed its broker before the consumer); recovery after a real broker restart was **not tested**.
+
+### Notes for Task 5
+
+- The `StreamHub` bean is in `KafkaConsumerConfig` with a no-op callback; move it, bind the limits, add the D11 callback.
+- Any `@SpringBootTest` now starts a `FactConsumer`: point `spring.kafka.bootstrap-servers` at a dead port (as `NoDatabaseTest`) or at `KafkaTestSupport.bootstrapServers()` (as `KafkaConsumerConfigTest`), never leave the default (the controller's broker). A hub that is never ready answers 503 `NOT_READY`: that path needs no broker.
+- `FactConsumer.PHASE = 0`: it stops after the web server (**read**, `javap -c` on the Boot 4.2.1 `spring-boot-web-server` jar: `WebServerGracefulShutdownLifecycle.getPhase()` returns 2147482623 = `Integer.MAX_VALUE` - 1024, the servlet `WebServerStartStopLifecycle` 2147481599 = `Integer.MAX_VALUE` - 2048; higher phases stop first). `StreamShutdown` needs a phase **above 2147482623** to run before the graceful phase, and so it also runs before `FactConsumer`. It must stop **before** the consumer and do `closeAll(SHUTDOWN)` then `setReady(false)`; `FactConsumer.stop()` ends with `setReady(false)`, which would otherwise close the streams with RESTART instead of SHUTDOWN.
+- The counter `realtime.facts.consumed{type}` exists; `realtime.streams.open` and `realtime.streams.closed{reason}` do not yet.
+
+### Not verified in Task 4
+
+- Any read of the real `seat-inventory.facts` on the controller's Kafka (forbidden for tests; the controller's Kafka shows only the groups booking, seat-inventory and payment after my runs, measured with `kafka-consumer-groups --list`, so no group of ours exists there).
+- Test order on CI (Linux): in the full run the dead-port context of `NoDatabaseTest` ran after `FactConsumerKafkaTest`; its supervisor logs one WARN per 15 failures, and the log assertions filter on this test's own topic or message, but another order was not run.
+- Behaviour on a broker restart, topic expansion and the production 2 s retry (above).
+- C: free space is 7.1G (99 percent) after the Task 4 runs, against 7.8G in Task 0 (measured, `df -h`); I did not find which of Maven, Testcontainers or Docker used the difference.
 
 ## Task 5
 
