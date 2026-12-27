@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "web/src/api/types.ts": {
-    "mtime": 1798361044.2838368,
-    "seen": 1798362629.5631495,
-    "ast_hash": "c73bce0b9262a1c7ca5de7f4d05b3ead",
+    "mtime": 1798378659.46057,
+    "seen": 1798379526.6103556,
+    "ast_hash": "fa1cdc250e8f11c5bfc538e013f4fce6",
     "semantic_hash": ""
   },
   "web/src/auth/AuthContext.tsx": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.tsx": {
-    "mtime": 1798361044.302833,
-    "seen": 1798362629.5646167,
-    "ast_hash": "cc77ecbaa1e649f645b58411236d732b",
+    "mtime": 1798379230.6224985,
+    "seen": 1798379526.6158335,
+    "ast_hash": "a2e1d6c1c2de8c08e8075079295c0137",
     "semantic_hash": ""
   },
   "web/src/pages/EventListPage.tsx": {
@@ -924,9 +924,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.test.tsx": {
-    "mtime": 1798361044.3013878,
-    "seen": 1798362629.564614,
-    "ast_hash": "c1362c3b4d9d3d218ac40e3ea599f1b2",
+    "mtime": 1798378779.2786915,
+    "seen": 1798379526.6158311,
+    "ast_hash": "6150d61618833c31386a04045bdc3add",
     "semantic_hash": ""
   },
   "docs/evidence/phase3-seat-status.png": {
@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798378026.2461162,
-    "seen": 1798378033.6398478,
-    "ast_hash": "162771cfeb94f144f2df6cc0107e9e54",
+    "mtime": 1798379740.44037,
+    "seen": 1798379762.9906826,
+    "ast_hash": "1b1286ad12f3b74474a859b7eeb6731a",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2760,9 +2760,57 @@
     "semantic_hash": ""
   },
   "web/src/realtime/streamLayer.test.ts": {
-    "mtime": 1798377624.2113924,
-    "seen": 1798377866.6762247,
-    "ast_hash": "e409dc431b9b9c30911188dd7a6db26a",
+    "mtime": 1798378962.4032753,
+    "seen": 1798379526.6168938,
+    "ast_hash": "3a669290e08eaf7e089f6fc795067e96",
+    "semantic_hash": ""
+  },
+  "web/src/pages/EventDetailPage.realtime.test.tsx": {
+    "mtime": 1798379682.085044,
+    "seen": 1798379762.98708,
+    "ast_hash": "c8fd9566625aabb393b11331a68ba23d",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/seatState.test.ts": {
+    "mtime": 1798378660.07011,
+    "seen": 1798379526.6164663,
+    "ast_hash": "2c15cb6dd5ac1ff70169758f8bb1a2f0",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/seatState.ts": {
+    "mtime": 1798379702.822611,
+    "seen": 1798379762.9880686,
+    "ast_hash": "28b14b0bbea2cf3eb1799000afb4f2ec",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/streamHarness.fixture.tsx": {
+    "mtime": 1798378893.8304577,
+    "seen": 1798379526.616891,
+    "ast_hash": "c1be5f63d413085d6159a3467bc03e56",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/text.ts": {
+    "mtime": 1798378659.7684357,
+    "seen": 1798379526.6168957,
+    "ast_hash": "661c625ed4c6cea11d048be54e0a2abc",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/useSeatMap.test.tsx": {
+    "mtime": 1798379682.3639557,
+    "seen": 1798379762.988814,
+    "ast_hash": "198078f3015a1138733654473a90758e",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/useSeatMap.ts": {
+    "mtime": 1798379719.6556256,
+    "seen": 1798379762.9888184,
+    "ast_hash": "119787885a75b6b3f04cb5cb502d3fa2",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/useSeatStream.ts": {
+    "mtime": 1798379698.9633822,
+    "seen": 1798379762.9888225,
+    "ast_hash": "ad5752303df3fe5d7cb0fc3b6dab09b7",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

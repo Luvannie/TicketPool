@@ -36,6 +36,17 @@ export interface SeatSnapshot {
   sections: { code: string; rows: { label: string; seats: string }[] }[];
 }
 
+export type SeatDeltaStatus = 'HELD' | 'SOLD' | 'AVAILABLE';
+
+/** One `seats` frame of the realtime stream: seats that changed to one status. `version` is informational (ADR 0012 D3). */
+export interface SeatDelta {
+  eventId: string;
+  status: SeatDeltaStatus;
+  seats: string[];
+  version: number;
+  reason?: 'RELEASED' | 'EXPIRED';
+}
+
 export interface EventLayout {
   eventId: string;
   sections: SectionLayout[];

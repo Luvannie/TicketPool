@@ -4,7 +4,6 @@ import { ApiError } from '../api/client';
 import type { PaymentTestToken } from '../api/types';
 import { describeApiError, isUnauthorized } from '../api/errors';
 import { eventsApi } from '../api/events';
-import { inventoryApi } from '../api/inventory';
 import { useAuth } from '../auth/useAuth';
 import { BookingPanel } from '../booking/BookingPanel';
 import { idempotencyStore } from '../booking/idempotencyKeys';
@@ -14,12 +13,11 @@ import { panelText } from '../booking/text';
 import { useCreateBooking } from '../booking/useCreateBooking';
 import { SeatLegend } from '../components/SeatLegend';
 import { SeatMap } from '../components/SeatMap';
-import { countStatuses, statusesFromSnapshot } from '../components/seatStatus';
+import { countStatuses } from '../components/seatStatus';
 import { useAsync, type AsyncState } from '../hooks/useAsync';
-import { usePolling } from '../hooks/usePolling';
 import { useSessionGuard } from '../hooks/useSessionGuard';
-
-const POLL_INTERVAL_MS = 5000;
+import { realtimeText } from '../realtime/text';
+import { useSeatMap } from '../realtime/useSeatMap';
 
 function isNotOpen(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404 && error.body?.code === 'EVENT_NOT_OPEN';
@@ -46,12 +44,11 @@ function EventScreen({ id }: { id: string }) {
   const state = useAsync(load, id);
   useSessionGuard(state);
 
-  const loadSeats = useCallback((signal: AbortSignal) => inventoryApi.snapshot(token, id, signal), [token, id]);
-  const seats = usePolling(loadSeats, POLL_INTERVAL_MS, id);
+  const seats = useSeatMap(id);
   const seatsState: AsyncState<unknown> =
     seats.error === undefined ? { status: 'loading' } : { status: 'error', error: seats.error };
   useSessionGuard(seatsState);
-  const statuses = useMemo(() => (seats.data ? statusesFromSnapshot(seats.data) : undefined), [seats.data]);
+  const { statuses } = seats;
 
   const [selection, dispatch] = useReducer(selectionReducer, emptySelection);
   const selected = useMemo(() => new Set(selection.seats), [selection.seats]);
@@ -80,7 +77,7 @@ function EventScreen({ id }: { id: string }) {
   const seatTotal = layout.sections.reduce((n, s) => n + s.rows.reduce((m, r) => m + r.seatCount, 0), 0);
   const counts = statuses ? countStatuses(statuses) : undefined;
   const seatsFailed = seats.error !== undefined && !isUnauthorized(seats.error);
-  const notOpen = seatsFailed && !seats.data && isNotOpen(seats.error);
+  const notOpen = seatsFailed && !statuses && isNotOpen(seats.error);
   const refreshNotice = seatsFailed && !notOpen ? 'Không cập nhật được trạng thái ghế.' : undefined;
   return (
     <>
@@ -88,6 +85,7 @@ function EventScreen({ id }: { id: string }) {
       <p>{event.venue.name}</p>
       <p>{seatTotal} ghế</p>
       {counts && <p>{counts.available} ghế trống</p>}
+      <p role="status">{realtimeText[seats.mode]}</p>
       {notOpen && <p role="status">Chưa mở bán.</p>}
       <SeatLegend showUnknown={!counts || counts.unknown > 0} />
       <SeatMap
