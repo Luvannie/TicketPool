@@ -385,7 +385,76 @@ Có (đối chứng dương): `tp.idem.v1`, `/api/bookings`, `Idempotency-Key`, 
 - Chữ tiếng Việt mới ("Gửi lại đúng yêu cầu vừa rồi", "Phiên đăng nhập đã hết hạn", "Đang tải đơn đặt chỗ…") chưa được người bản ngữ đọc lại.
 - Chưa có ảnh bằng chứng trong `docs/evidence/` (việc của Task 7, D16).
 
-## Task 6
+## Task 6 – Pact: consumer web và provider `booking-rest` (2026-12-27, nhánh feat/phase4c-ui)
+
+Lệnh Maven chạy qua `bash /tmp/tp-4b2/bg.sh <tên> ...` (nền, `ctx_execute`), log ở `/tmp/tp-4b2/<tên>.log`; lệnh web chạy trong `web/`.
+
+### Đo trước: hai bài kiểm cùng tên provider "booking" (measured, `t4c6-coex`)
+
+Mục "NOT verified" của kế hoạch: `BookingCommandPactVerificationTest` (`MessageTestTarget`) và bài HTTP có bỏ qua tương tác của nhau khi cùng `@PactFolder("../../pacts")` và cùng provider `booking` không. Cách đo: viết consumer test trước (provider `booking`, sinh `pacts/ticketpool-web-booking.json`, 8 tương tác), rồi chạy **nguyên trạng** `BookingCommandPactVerificationTest`: `-pl services/booking -am test -Dtest=BookingCommandPactVerificationTest -Dsurefire.failIfNoSpecifiedTests=false`.
+
+- Kết quả: `exit=1`, `Tests run: 14, Failures: 7, Errors: 1`. Trước đó lớp này chạy 6 ca (báo cáo `surefire-reports` có sẵn trong `services/booking/target` trước phép đo: `Tests run: 6`, `testcase` [1] đến [6]); nay có 6 ca tin nhắn xanh cộng **8 tương tác HTTP đỏ**: 7 ca có state lỗi `MissingStateChangeMethod: Did not find a test class method annotated with @State("booking ...")`, 1 ca không có state (create) lỗi `UnsupportedOperationException: No test target has been configured for SynchronousHttp interactions`.
+- Kết luận (measured): `MessageTestTarget` **không** bỏ qua tương tác HTTP trong cùng thư mục và cùng provider. `supportsInteraction` có trong jar (F14, javap) nhưng không đủ ở đây. Cơ chế là inferred, chưa đọc mã pact-jvm: target được đặt trong `@BeforeEach`, sau khi các lần gọi của `@TestTemplate` đã được liệt kê.
+- Hướng ngược (bài HTTP thấy 6 tương tác tin nhắn) **không đo**: sau khi đổi tên provider nó không còn áp dụng.
+- Áp dụng phương án dự phòng của kế hoạch: consumer `provider: 'booking-rest'`, provider test `@Provider("booking-rest")`, tệp `pacts/ticketpool-web-booking-rest.json`. Tệp `ticketpool-web-booking.json` (chưa từng git add) bị xóa. `BookingCommandPactVerificationTest` và bốn pact tin nhắn không bị sửa; sau đổi tên bài đó lại 6 ca xanh (xem dưới).
+- **Task 8 phải đổi tên tệp trong cổng của nó**: kế hoạch dòng 143 (bảng tệp) và dòng 269 (`git diff --name-only main -- pacts` chỉ liệt kê `pacts/ticketpool-web-booking.json`) nay là `pacts/ticketpool-web-booking-rest.json`. Không sửa kế hoạch.
+
+### Consumer (measured, `npm run test:pact`)
+
+- `web/src/api/booking.pact.test.ts` gọi mã client THẬT: `createBookingApi(mockServer.url)` rồi `create`, `get`, `cancel`; không có `fetch` viết tay. Id, khóa idempotency, thân tạo và các instant mẫu import từ `web/src/booking/fixtures.ts` (giá trị F7 đến F10 của kế hoạch).
+- Tám tương tác (đã sắp theo mô tả trong tệp pact, kiểm `grep -c '"description"'` = 8): 202 tạo; GET PAYMENT_PENDING có `holdExpiresAt`; GET CONFIRMED; GET FAILED `failureCode` `like("SEAT_ALREADY_HELD")`; GET 404 `BOOKING_NOT_FOUND`; hủy PAYMENT_PENDING 200 REFUNDING/CANCELLED; hủy CONFIRMED 409 `BOOKING_NOT_CANCELLABLE`; tạo với khóa dùng lại và ghế khác 422 `IDEMPOTENCY_KEY_REUSED`.
+- Header yêu cầu liệt kê `Authorization: Bearer alice` và `Accept: application/json` (và `Idempotency-Key` ở hai lần tạo). Mock server chỉ so header được liệt kê: `events.pact.test.ts` chỉ liệt kê `Authorization` trong khi client luôn gửi thêm `Accept` và `Content-Type`, và bốn test đó xanh (measured: `test:pact` 4 test ở Task 0). Hệ quả (inferred): một header bị client bỏ sẽ không đỏ nếu thiếu dòng liệt kê. `alice` là **bí danh** của `BookingRestTest.Tokens` ở provider, không phải JWT hay bí mật.
+- Matcher: `regex` cho id, eventId, instant (`^\d{4}-...T...(\.\d+)?Z$`: phần thập phân không cố định độ dài; lý do là Java in 0, 3, 6 hoặc 9 chữ số tùy giá trị, inferred, chưa đọc mã `Instant`) và `Location` (`^/api/bookings/<uuid>$`); `integer` cho `amountMinor`; `string` cho `currency` và từng ghế (`eachLike`); `like` cho `failureCode` của ca GET FAILED. `state`, `outcome` và `code` của lỗi là **literal đúng chữ**: với `like` trên `state`, teeth #1 (chỉ đổi state, giữ `failureCode`) sẽ vẫn xanh vì `like` chỉ đòi một chuỗi (inferred, không thử). Seed của provider ghi eventId ngẫu nhiên, `amount_minor` 5000 và hai ghế `A:1:1,A:1:2`, nên các trường đó không được là literal.
+- Không đỏ tự nhiên (đúng kế hoạch): lần chạy đầu xanh ngay, `Test Files 2 passed (2)`, `Tests 12 passed (12)` (4 cũ cộng 8 mới). Bằng chứng nó có răng là hàng teeth thứ hai.
+- Ổn định từng byte (measured): A = xóa tệp rồi chạy; B = chạy lại đè lên A; C = xóa rồi chạy. `cmp` A=B và A=C đều trùng. Bản thân commit đầu (còn `updatedAt`): md5 `c5bc61dbb40fdf9c9761d0bc570b7cf6`, 21198 byte, 0 byte CR. Bản sau thu gọn (lệch 7, bản được commit): md5 `a2022cd76947b777ebd822ce8aa8b655`, 19538 byte, 0 byte CR, `cmp` A2=B2 và A2=C2 trùng. `git diff --exit-code` không dùng được cho tệp chưa tracked, nên dùng `cmp`; sau khi `git add`, `git diff --exit-code -- pacts` thoát 0.
+- Nội dung tệp (measured, `grep` trên `ticketpool-web-booking-rest.json` sau lần thu gọn ở lệch 7): `grep -c eyJ` 0, `grep -c @` 0 (không email); chuỗi `Bearer alice` xuất hiện ở cả tám tương tác (bí danh test, xem trên; `grep -c` ra 8 dòng); không instant nào đổi theo lần chạy (tất cả là ví dụ cố định của `fixtures.ts`). Ví dụ `holdExpiresAt` (`2026-12-27T04:08:19.612345Z`) là giá trị Task 4 tự đặt, **không** đo trên dây (Task 4, lệch 12).
+
+### Provider (measured)
+
+`BookingWebPactVerificationTest`: cùng chú thích lớp như `WireEdgeTest` (`@SpringBootTest(RANDOM_PORT, booking.deadline.enabled=false)`, `@Import(BookingRestTest.Tokens.class)`, `extends BookingIntegrationTest`) nên dùng lại context Spring (inferred từ cùng khóa cấu hình; không đo số context). `HttpTestTarget("localhost", port)`. State: đặt hàng bằng `seed(new Seed()...)` rồi `update booking set id = ?` sang id cố định của pact; tương tác 8 gửi trước một POST thật (`java.net.http`, `Bearer alice`, cùng khóa, ghế `C:4:13`) và khẳng định 202.
+
+| Lần chạy | Lệnh | Kết quả |
+|---|---|---|
+| Đỏ 1, chưa có `@State` (`t4c6-red`) | `-pl services/booking -am test -Dtest=BookingWebPactVerificationTest` | `Tests run: 8, Failures: 7`: cả 7 ca có state lỗi `MissingStateChangeMethod`; ca tạo (không state) xanh. **Khác kế hoạch**: kế hoạch dự đoán 404 hoặc thân rỗng cho tương tác 2 đến 8. |
+| Đỏ 2, `@State` rỗng, không seed (`t4c6-red2`) | như trên | `Tests run: 8, Failures: 6`: ca [2] đến [5] (bốn ca GET và hủy PAYMENT_PENDING, mong 200) `status: expected 200 but was 404` kèm lệch `Content-Type`; ca [6] hủy CONFIRMED `expected 409 but was 404` (`$.code` `BOOKING_NOT_FOUND`); ca [8] khóa dùng lại `expected 422 but was 202`. Hai ca xanh hợp lệ: [1] id không tồn tại (404 đúng) và [7] tạo. |
+| Xanh (`t4c6-green`) | `-Dtest=BookingWebPactVerificationTest,BookingCommandPactVerificationTest` | `Tests run: 14, Failures: 0` (8 + 6). |
+
+Tên state do tôi đặt (kế hoạch không ghi chuỗi nào): `booking <id> is PAYMENT_PENDING`, `booking <id> is CONFIRMED`, `booking <id> is FAILED with SEAT_ALREADY_HELD`, `booking <id> does not exist`, `Idempotency-Key <key> was used to book seat C:4:13`. Id và khóa nằm trong tên state nên TS và Java không lệch âm thầm (lệch thì `MissingStateChangeMethod`, đã thấy ở đỏ 1). Tương tác tạo không có state. State "không tồn tại" khẳng định bảng `booking` rỗng (`BookingIntegrationTest` cắt bảng trước mỗi ca).
+
+Số trong dấu ngoặc vuông là thứ tự ca trong báo cáo surefire = thứ tự mô tả trong tệp pact (sắp chữ cái): [1] id không tồn tại, [2] GET PAYMENT_PENDING, [3] GET CONFIRMED, [4] GET FAILED, [5] hủy PAYMENT_PENDING, [6] hủy CONFIRMED, [7] tạo, [8] khóa dùng lại. Số trong dấu ngoặc tròn là số của kế hoạch ((1) tạo, (2) PAYMENT_PENDING, (3) CONFIRMED, (4) FAILED, (5) 404, (6) hủy PAYMENT_PENDING, (7) hủy CONFIRMED, (8) khóa dùng lại).
+
+### Teeth (measured)
+
+| # | Đột biến | Kết quả |
+|---|---|---|
+| 1 | `BookingWebPactVerificationTest`: seed ca GET FAILED (ca [4] trong báo cáo surefire; tương tác (4) của kế hoạch) là `state("CONFIRMED")`, giữ `failureCode` | `Tests run: 8, Failures: 1`, chỉ ca [4] đỏ, lệch duy nhất `body: $.state Expected 'CONFIRMED' (String) to be equal to 'FAILED' (String)`. Khôi phục; `git diff --exit-code` trên tệp (đã `git add` trước, nên so với index) thoát 0. |
+| 2 | `web/src/api/booking.ts`: bỏ `paymentToken` khỏi thân của `create` | `Tests 2 failed | 10 passed (12)`: tương tác tạo **và** tương tác khóa dùng lại đều đỏ (`$: Expected a Map with keys [eventId, paymentToken, seats] but received one with keys [eventId, seats]`, client nhận 500 của mock). Kế hoạch chỉ nói tương tác (1). Khôi phục; `git diff --exit-code -- web/src/api/booking.ts` thoát 0; sau lần chạy đỏ tệp pact vẫn trùng A (`cmp`). |
+
+### Cổng (measured)
+
+- Web: `typecheck`, `lint`, `build` thoát 0 (build: 132 modules, JS 350.32 kB); `npm test` **21 files, 337 tests** (không đổi so với trước Task 6); `npm run test:pact` **2 files, 12 tests**. `web/package.json` và `web/package-lock.json` không đổi (`git diff --stat` rỗng).
+- Java: `bash /tmp/tp-4b2/bg.sh t4c6 -pl services/booking -am verify`: `exit=0`, libs/messaging `Tests run: 62`, booking `Tests run: 554, Failures: 0, Errors: 0`, BUILD SUCCESS, Total time 03:09 min. 554 = 546 (sau Task 1) + 8 ca của `BookingWebPactVerificationTest` (surefire: `BookingWebPactVerificationTest` 8, `BookingCommandPactVerificationTest` 6, `Skipped: 0` ở cả hai). Những gì đã THẤY về từng ca: ở "Đỏ 2" sáu trong tám ca HTTP đỏ vì lệch hợp đồng, nên chúng có răng; ca tạo và ca id không tồn tại chưa lần nào đỏ vì lệch hợp đồng ở phía provider (chỉ thấy xanh; ca tạo đỏ ở phía consumer khi bỏ `paymentToken`); sáu ca tin nhắn chỉ thấy xanh (và đỏ khi gặp pact HTTP lạ ở phép đo cùng tên). `Skipped: 0` không chứng minh một ca có kiểm gì.
+- **Thứ tự: lần chạy `verify` đầy đủ, `npm test`, `build` và hai teeth chạy TRƯỚC lần thu gọn `updatedAt` (lệch 7).** Sau thu gọn chỉ chạy lại: xóa-tạo-lại pact và `cmp` (A2=B2=C2, md5 `a2022cd76947b777ebd822ce8aa8b655`, 19538 byte, 0 byte CR, 0 dòng `updatedAt`, 8 tương tác, 8 dòng `Bearer alice`, `grep -c eyJ` và `grep -c @` đều 0 trên `ticketpool-web-booking-rest.json`), `npm run test:pact` (2 files, 12 tests), `npm run typecheck` và `npm run lint` (không in lỗi) và `-Dtest=BookingWebPactVerificationTest,BookingCommandPactVerificationTest` (`t4c6-trim`: `Tests run: 14, Failures: 0, Errors: 0, Skipped: 0`, dòng log dài nhất 330). Hai teeth không chạy lại: lần thu gọn không đổi thân yêu cầu hay seed (inferred).
+- Dòng log dài nhất (`awk`): `t4c6` 639; các lần chạy lẻ 328 đến 330 ký tự; giới hạn 100000.
+- Sau `verify`, `pacts/booking-payment.json` và `pacts/booking-seat-inventory.json` lại hiện modified (`w/mixed`); `git diff --exit-code -- pacts` thoát 0 (nội dung không đổi); đã `git checkout --` hai tệp đó. `pacts/seat-inventory-event-catalog.json` cũng `w/mixed` nhưng git không báo modified (không phải do task này).
+
+### Lệch so với kế hoạch (Task 6)
+
+1. **Tên provider `booking-rest`** (phương án dự phòng, xem "Đo trước") và tệp `pacts/ticketpool-web-booking-rest.json`.
+2. **Đỏ của provider khác dự đoán**: `MissingStateChangeMethod` khi chưa có `@State`, 404 chỉ khi `@State` rỗng.
+3. **Teeth `paymentToken` đỏ hai ca (1 và 8)**, không chỉ ca (1).
+4. **Tên state tự đặt**; `Accept` có trong header yêu cầu; `state`, `outcome`, `code` là literal; `holdExpiresAt: null` được ghim ở tương tác tạo (Task 1 đã ghim ở `BookingViewTest`).
+5. **Lệnh có `-am`** (như Task 1) và chạy qua `bg.sh`; kế hoạch viết `mvn -B -pl services/booking test ...` không `-am`.
+6. **Không dùng `like("BOOKING_NOT_FOUND")`** như mẫu event-catalog: mã lỗi nghiệp vụ là thứ client ánh xạ ra chữ, nên so đúng chữ.
+7. **Thu gọn sau khi commit lần đầu: `updatedAt` không nằm trong pact.** Kế hoạch: matcher chỉ trên những gì client đọc. `grep -rn updatedAt web/src` (bỏ `*.test.*`) chỉ thấy `api/types.ts:69` (khai báo kiểu) và `booking/fixtures.ts`; không mã sản phẩm nào đọc nó (measured). `createdAt` thì có người đọc (`presentBooking.ts` và `useBookingFeed.ts`) nên vẫn nằm trong pact. Tham số `createdAt?` của hàm dựng thân trong test cũng bị xóa (không ai truyền).
+
+### Chưa kiểm (Task 6)
+
+- Hợp đồng được kiểm trực tiếp trên booking (Tomcat thật, chuỗi bảo mật thật, bộ giải mã test), **không** qua gateway và **không** với Keycloak: header `Date` qua gateway, 401 thân rỗng, vai `customer` của token `ticketpool-web` (F15) chỉ e2e (Task 7) mới chạm tới.
+- Pact không ghim đường đi của `Date` (client đọc nó để tính độ lệch đồng hồ); `serverTimeMs` chỉ có test đơn vị.
+- Biểu thức instant `(\.\d+)?` được provider thử với các instant `now()` của hai lần chạy xanh (`t4c6-green`, `t4c6`) và các lần chạy teeth: không đủ để nói gì về mọi độ dài phần thập phân (inferred từ cách Java bỏ nhóm số 0 cuối).
+- Hướng ngược của phép đo cùng tên provider (bài HTTP với pact tin nhắn) không đo.
+- Cơ chế vì sao `MessageTestTarget` không bỏ qua tương tác HTTP là inferred.
 
 ## Task 7
 

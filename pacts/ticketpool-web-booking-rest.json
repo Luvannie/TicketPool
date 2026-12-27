@@ -1,0 +1,750 @@
+{
+  "consumer": {
+    "name": "ticketpool-web"
+  },
+  "interactions": [
+    {
+      "description": "a request for a booking that does not exist",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "booking 00000000-0000-4000-8000-000000000000 does not exist"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/bookings/00000000-0000-4000-8000-000000000000"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "code": "BOOKING_NOT_FOUND"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/problem+json"
+          ]
+        },
+        "status": 404
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for a booking waiting for payment",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "booking ee6949e5-f366-4576-b8f3-4f877af5692b is PAYMENT_PENDING"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/bookings/ee6949e5-f366-4576-b8f3-4f877af5692b"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "amountMinor": 2500,
+            "createdAt": "2026-12-27T03:58:16.896531Z",
+            "currency": "USD",
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "failureCode": null,
+            "holdExpiresAt": "2026-12-27T04:08:19.612345Z",
+            "id": "ee6949e5-f366-4576-b8f3-4f877af5692b",
+            "outcome": null,
+            "seats": [
+              "C:4:13"
+            ],
+            "state": "PAYMENT_PENDING"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.amountMinor": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.currency": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eventId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.holdExpiresAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.seats": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.seats[*]": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for a confirmed booking",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "booking a04a11f9-a58f-4f5c-9976-56403dcdfc7e is CONFIRMED"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/bookings/a04a11f9-a58f-4f5c-9976-56403dcdfc7e"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "amountMinor": 2500,
+            "createdAt": "2026-12-27T03:58:16.896531Z",
+            "currency": "USD",
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "failureCode": null,
+            "id": "a04a11f9-a58f-4f5c-9976-56403dcdfc7e",
+            "outcome": null,
+            "seats": [
+              "C:4:13"
+            ],
+            "state": "CONFIRMED"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.amountMinor": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.currency": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eventId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.seats": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.seats[*]": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for a failed booking",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "booking 3aedf436-4ba3-4074-8d61-a16c84f96c77 is FAILED with SEAT_ALREADY_HELD"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/bookings/3aedf436-4ba3-4074-8d61-a16c84f96c77"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "amountMinor": 2500,
+            "createdAt": "2026-12-27T03:58:16.896531Z",
+            "currency": "USD",
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "failureCode": "SEAT_ALREADY_HELD",
+            "id": "3aedf436-4ba3-4074-8d61-a16c84f96c77",
+            "outcome": null,
+            "seats": [
+              "C:4:13"
+            ],
+            "state": "FAILED"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.amountMinor": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.currency": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eventId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.failureCode": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.seats": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.seats[*]": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to cancel a booking waiting for payment",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "booking ee6949e5-f366-4576-b8f3-4f877af5692b is PAYMENT_PENDING"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/bookings/ee6949e5-f366-4576-b8f3-4f877af5692b/cancel"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "amountMinor": 2500,
+            "createdAt": "2026-12-27T03:58:16.896531Z",
+            "currency": "USD",
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "failureCode": null,
+            "id": "ee6949e5-f366-4576-b8f3-4f877af5692b",
+            "outcome": "CANCELLED",
+            "seats": [
+              "C:4:13"
+            ],
+            "state": "REFUNDING"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.amountMinor": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.currency": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eventId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.seats": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.seats[*]": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to cancel a confirmed booking",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "booking a04a11f9-a58f-4f5c-9976-56403dcdfc7e is CONFIRMED"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/bookings/a04a11f9-a58f-4f5c-9976-56403dcdfc7e/cancel"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "code": "BOOKING_NOT_CANCELLABLE"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/problem+json"
+          ]
+        },
+        "status": 409
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to create a booking",
+      "pending": false,
+      "request": {
+        "body": {
+          "content": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "paymentToken": "test_ok",
+            "seats": [
+              "C:4:13"
+            ]
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Idempotency-Key": [
+            "5b0f4d1e-0f6f-4a53-8a2c-7f3a2b9c1d10"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/bookings"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "amountMinor": 2500,
+            "createdAt": "2026-12-27T03:58:16.896531Z",
+            "currency": "USD",
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "failureCode": null,
+            "holdExpiresAt": null,
+            "id": "a04a11f9-a58f-4f5c-9976-56403dcdfc7e",
+            "outcome": null,
+            "seats": [
+              "C:4:13"
+            ],
+            "state": "PENDING"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "Location": [
+            "/api/bookings/a04a11f9-a58f-4f5c-9976-56403dcdfc7e"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.amountMinor": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+                }
+              ]
+            },
+            "$.currency": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.eventId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.seats": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.seats[*]": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Location": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/api/bookings/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 202
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to create a booking with a reused Idempotency-Key and other seats",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "Idempotency-Key 5b0f4d1e-0f6f-4a53-8a2c-7f3a2b9c1d10 was used to book seat C:4:13"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "paymentToken": "test_ok",
+            "seats": [
+              "C:4:14"
+            ]
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Accept": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer alice"
+          ],
+          "Content-Type": [
+            "application/json"
+          ],
+          "Idempotency-Key": [
+            "5b0f4d1e-0f6f-4a53-8a2c-7f3a2b9c1d10"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/bookings"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "code": "IDEMPOTENCY_KEY_REUSED"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/problem+json"
+          ]
+        },
+        "status": 422
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.5"
+    },
+    "pactRust": {
+      "ffi": "0.5.14",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "booking-rest"
+  }
+}
