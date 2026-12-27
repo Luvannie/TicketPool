@@ -244,7 +244,7 @@ class WireEdgeTest extends BookingIntegrationTest {
     assertNothingWritten();
   }
 
-  /** ADR 0010 Lệch 7 nói {id} không phải UUID là 404; đo trên dây: "abc" là 404 (MethodArgumentTypeMismatchException), còn id chỉ có dấu cách là 400 (thiếu biến đường dẫn sau chuyển đổi). */
+  /** ADR 0010 Lệch 7 nói {id} không phải UUID là 404; đo trên dây: "abc" là 404 (MethodArgumentTypeMismatchException), còn id chỉ có dấu cách là 400 (cơ chế là inferred: một biến đường dẫn rỗng sau chuyển đổi). */
   @Test
   void aPathIdThatIsNotAUuidIs404ButABlankOneIs400() {
     Reply word = send("GET", "/api/bookings/abc", bearer("alice"));

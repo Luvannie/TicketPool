@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Chỗ DUY NHẤT gọi Saga.step, BookingRepository.apply và BookingOutbox: một bước = dòng mới + lệnh theo thứ tự + sự kiện, trong
  * transaction của người gọi (MANDATORY). Saga là hàm thuần nên log của nó nằm ở đây: cặp bị bỏ qua ghi INFO (ADR 0008), trừ ba
- * dấu hiệu bất thường (E8) ghi WARN; bước chạm trần ghi ERROR (E6). Log chỉ có id, trạng thái, kiểu đầu vào và mã cắt còn 100
+ * dấu hiệu bất thường (E8) ghi WARN và RefundFailed lúc booking đã FAILED, EXPIRED hoặc CANCELLED ghi ERROR (hoàn tiền LATE_PAYMENT bị từ chối: tiền có thể kẹt);
+ * bước chạm trần ghi ERROR (E6). Log chỉ có id, trạng thái, kiểu đầu vào và mã cắt còn 100
  * ký tự, không bao giờ in cả đầu vào (payload). Mỗi LockedBooking chỉ chạy MỘT bước: ảnh chụp của nó không theo kịp bước trước.
  */
 @Component

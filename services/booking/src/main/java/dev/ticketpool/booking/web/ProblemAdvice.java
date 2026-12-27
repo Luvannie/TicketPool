@@ -53,8 +53,8 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
 
   /**
    * Spring Security kiểm giá trị tiêu đề LÚC ĐỌC (ký tự điều khiển trong Idempotency-Key): ngoại lệ nổi lên trong controller, nơi bộ bắt mọi
-   * ngoại lệ bên dưới sẽ biến nó thành 500 và in cả giá trị tiêu đề (có thể có xuống dòng) vào log. Thông báo của nó mang giá trị đó nên
-   * không được log hay trả.
+   * ngoại lệ bên dưới sẽ biến nó thành 500 và ghi thông báo của nó (cắt 200 ký tự, đã làm phẳng) vào log. Thông báo của nó mang giá trị đó nên
+   * handler này không log và không trả nó.
    */
   @ExceptionHandler(RequestRejectedException.class)
   ResponseEntity<ProblemDetail> rejectedByTheFirewall(RequestRejectedException e) {
@@ -62,7 +62,10 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
     return booking(new BookingException.InvalidRequest(Reason.MALFORMED));
   }
 
-  /** Mã trong đường dẫn không phải UUID: cùng 404 với booking không tồn tại, không phản chiếu giá trị. */
+  /**
+   * Mã trong đường dẫn có chữ nhưng không phải UUID ("abc"): cùng 404 với booking không tồn tại, không phản chiếu giá trị. Mã chỉ có dấu cách ("%20") không
+   * tới đây mà là 400 INVALID_BOOKING_REQUEST (đo trên HTTP thật: WireEdgeTest.aPathIdThatIsNotAUuidIs404ButABlankOneIs400).
+   */
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   ResponseEntity<ProblemDetail> notAnId(MethodArgumentTypeMismatchException e) {
     return booking(new BookingException.NotFound());
