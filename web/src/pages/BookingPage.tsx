@@ -24,7 +24,7 @@ function BookingScreen({ id }: { id: string }) {
 
   const loadProblem = error === undefined ? null : toBookingProblem(error, 'load');
   const cancelProblem = typeof cancel.state === 'object' ? cancel.state.failed : null;
-  const hidden = loadProblem?.kind === 'not-found' || loadProblem?.kind === 'session';
+  const hidden = loadProblem?.kind === 'not-found' || loadProblem?.kind === 'session' || loadProblem?.kind === 'refused';
   const current = booking !== undefined && !hidden ? booking : null;
   const ended = current !== null && isTerminal(current.state);
 
@@ -58,6 +58,23 @@ function BookingScreen({ id }: { id: string }) {
     headline = stateText.notFound.headline;
     alert = { key: 'not-found', text: loadProblem.text };
     below = <Link to="/">{nextText.backToEvents}</Link>;
+  } else if (loadProblem?.kind === 'refused') {
+    headline = stateText.refused.headline;
+    alert = { key: 'refused', text: loadProblem.text };
+    below = (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            headingRef.current?.focus();
+            refresh();
+          }}
+        >
+          {bookingPageText.retry}
+        </button>
+        <Link to="/">{nextText.backToEvents}</Link>
+      </>
+    );
   } else if (loadProblem?.kind === 'session') {
     headline = sessionText.headline;
     detail = sessionText.detail;

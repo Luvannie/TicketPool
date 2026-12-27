@@ -226,3 +226,56 @@ describe('usePolling with stopWhen and refresh', () => {
     expect(result.current.data).toBe('later-of-b');
   });
 });
+
+describe('usePolling with an interval function', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function recordCalls(load: ReturnType<typeof vi.fn>) {
+    const at: number[] = [];
+    load.mockImplementation(() => {
+      at.push(Date.now());
+      return Promise.reject(new Error('down'));
+    });
+    return at;
+  }
+  const gaps = (at: number[]) => at.slice(1).map((time, i) => time - at[i]);
+  const doubling = ({ failures }: { failures: number }) => 1000 * 2 ** failures;
+
+  it('asks the function again before every tick, with the loads that failed in a row', async () => {
+    const load = vi.fn();
+    const at = recordCalls(load);
+    renderHook(() => usePolling(load, doubling));
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(40_000); });
+
+    expect(gaps(at).slice(0, 4)).toEqual([1000, 2000, 4000, 8000]);
+  });
+
+  it('starts again from the failure count 0 after one load succeeds', async () => {
+    const load = vi.fn();
+    const at = recordCalls(load);
+    renderHook(() => usePolling(load, doubling));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
+    load.mockImplementation(() => {
+      at.push(Date.now());
+      return Promise.resolve('up');
+    });
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+
+    expect(gaps(at).slice(0, 6)).toEqual([1000, 2000, 4000, 1000, 1000, 1000]);
+  });
+
+  it('a new key starts again from the failure count 0', async () => {
+    const load = vi.fn();
+    const at = recordCalls(load);
+    const { rerender } = renderHook(({ key }) => usePolling(load, doubling, key), { initialProps: { key: 'a' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
+
+    rerender({ key: 'b' });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+
+    expect(at.map((time) => time - at[0])).toEqual([0, 1000, 3000, 3500, 4500]);
+  });
+});

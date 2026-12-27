@@ -240,3 +240,81 @@ describe('useBookingFeed skew', () => {
     expect(result.current.skewMs).toBe(-4000);
   });
 });
+
+describe('useBookingFeed errors', () => {
+  const http = (status: number) => new ApiError(status, null);
+
+  function recordCalls(reply: (n: number) => unknown) {
+    const at: number[] = [];
+    get.mockImplementation(() => {
+      at.push(Date.now());
+      const value = reply(at.length);
+      return value instanceof Error ? Promise.reject(value) : Promise.resolve(value);
+    });
+    return at;
+  }
+  const gaps = (at: number[]) => at.slice(1).map((time, i) => time - at[i]);
+
+  it.each([400, 401, 403, 406, 413])('a %d is permanent: one GET and then no more for two minutes', async (status) => {
+    answers(http(status));
+    const { result } = mount();
+    await flush();
+
+    await tick(120_000);
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toMatchObject({ status });
+  });
+
+  it.each([408, 429, 500, 502, 503, 504])('a %d keeps polling, 1, 2, 4 and 8 s apart and then every 10 s', async (status) => {
+    const at = recordCalls(() => http(status));
+    mount();
+    await flush();
+
+    await tick(40_000);
+
+    expect(gaps(at)).toEqual([1000, 2000, 4000, 8000, 10_000, 10_000]);
+  });
+
+  it('a network error backs off the same way', async () => {
+    const at = recordCalls(() => new TypeError('Failed to fetch'));
+    mount();
+    await flush();
+
+    await tick(40_000);
+
+    expect(gaps(at)).toEqual([1000, 2000, 4000, 8000, 10_000, 10_000]);
+  });
+
+  it('a success resets the back-off at once', async () => {
+    const at = recordCalls((n) => (n <= 3 || n > 4 ? http(503) : view(pending)));
+    mount();
+    await flush();
+
+    await tick(12_000);
+
+    expect(gaps(at).slice(0, 5)).toEqual([1000, 2000, 4000, 1000, 1000]);
+  });
+
+  it('chooses the tier from the age of the booking when the next poll is scheduled, not from the last answer', async () => {
+    vi.setSystemTime(CREATED_MS + 59_000);
+    const at = recordCalls((n) => (n === 2 ? http(500) : view(pending)));
+    mount();
+    await flush();
+
+    await tick(4000);
+
+    expect(gaps(at)).toEqual([1000, 3000]);
+  });
+
+  it('keeps asking every 3 s once the booking is a minute old while the server fails now and then', async () => {
+    vi.setSystemTime(CREATED_MS + 61_000);
+    const at = recordCalls((n) => (n % 2 === 0 ? http(500) : view(pending)));
+    mount();
+    await flush();
+
+    await tick(20_000);
+
+    expect(gaps(at).slice(0, 5)).toEqual([3000, 3000, 3000, 3000, 3000]);
+  });
+});

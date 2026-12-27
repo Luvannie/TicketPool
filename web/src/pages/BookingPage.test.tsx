@@ -329,6 +329,113 @@ describe('BookingPage screens for HTTP problems', () => {
   });
 });
 
+describe('BookingPage when the server refuses to show the booking', () => {
+  const retryButton = () => screen.queryByRole('button', { name: bookingPageText.retry });
+
+  it.each([400, 403, 406, 413])('a %d shows a neutral screen, not the create text, and stops asking', async (status) => {
+    const server = serve({ get: [{ status }] });
+    renderPage();
+
+    await headline(stateText.refused.headline);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.refused);
+    expect(screen.queryByText(problemText.rejected)).not.toBeInTheDocument();
+    expect(retryButton()).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: nextText.backToEvents })).toHaveAttribute('href', '/');
+    expectLiveRegions(1);
+    await advance(120_000);
+    expect(server.calls.get).toBe(1);
+  });
+
+  it('"Thử lại" fetches once and, when the booking loads, polling goes on', async () => {
+    const server = serve({ get: [{ status: 403 }] });
+    renderPage();
+    await headline(stateText.refused.headline);
+    server.setGet(PENDING_WIRE);
+
+    await clicker().click(retryButton()!);
+
+    await headline(stateText.PENDING.headline);
+    expect(server.calls.get).toBe(2);
+    await advance(1000);
+    expect(server.calls.get).toBe(3);
+  });
+
+  it('"Thử lại" keeps the screen and the silence when the answer is still a refusal', async () => {
+    const server = serve({ get: [{ status: 400 }] });
+    renderPage();
+    await headline(stateText.refused.headline);
+
+    await clicker().click(retryButton()!);
+    await advance(120_000);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(stateText.refused.headline);
+    expect(server.calls.get).toBe(2);
+  });
+
+  it('moves focus to the heading, so the screen change does not drop it on the page', async () => {
+    const server = serve({ get: [{ status: 403 }] });
+    renderPage();
+    await headline(stateText.refused.headline);
+    server.setGet(PENDING_WIRE);
+
+    await clicker().click(retryButton()!);
+
+    await headline(stateText.PENDING.headline);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('moves focus to the heading when a refusal replaces the booking under an open confirmation', async () => {
+    const server = serve({ get: [view({ state: 'PAYMENT_PENDING' })] });
+    renderPage();
+    const user = clicker();
+    await user.click(await screen.findByRole('button', { name: cancelText.open }));
+    expect(screen.getByRole('button', { name: cancelText.keep })).toHaveFocus();
+
+    server.setGet({ status: 403 });
+    await advance(1000);
+
+    await headline(stateText.refused.headline);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('replaces a booking that was shown, so no stale cancel button stays', async () => {
+    serve({ get: [view({ state: 'PAYMENT_PENDING' }), { status: 403 }] });
+    renderPage();
+    await screen.findByRole('button', { name: cancelText.open });
+
+    await advance(1000);
+
+    await headline(stateText.refused.headline);
+    expect(openCancel()).not.toBeInTheDocument();
+  });
+
+  it.each([408, 429])('a %d is not a refusal: it keeps the loading screen with the retry text and keeps asking', async (status) => {
+    const server = serve({ get: [{ status }, PENDING_WIRE] });
+    renderPage();
+
+    await headline(bookingPageText.loading);
+    expect(await screen.findByRole('alert')).toHaveTextContent(problemText.uncertain.load);
+    expect(retryButton()).not.toBeInTheDocument();
+
+    await advance(1000);
+
+    await headline(stateText.PENDING.headline);
+    expect(server.calls.get).toBe(2);
+  });
+
+  it('a 5xx backs off while the booking is not loaded: the third ask comes 3 s after the first, not 2', async () => {
+    const server = serve({ get: [{ status: 503 }] });
+    renderPage();
+    await headline(bookingPageText.loading);
+
+    await advance(2500);
+    expect(server.calls.get).toBe(2);
+    await advance(1000);
+    expect(server.calls.get).toBe(3);
+  });
+});
+
 describe('BookingPage cancel', () => {
   const paymentPending = () => view({ state: 'PAYMENT_PENDING', paymentDeadline: '2026-12-27T04:00:19.751640Z' });
 

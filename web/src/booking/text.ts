@@ -12,6 +12,7 @@ export const problemText = {
   notFound: 'Không tìm thấy đơn đặt chỗ này.',
   notCancellable: 'Đơn đặt chỗ này không thể hủy nữa.',
   generic: 'Đã có lỗi với yêu cầu đó. Vui lòng thử lại.',
+  refused: 'Yêu cầu xem đơn đặt chỗ này không được chấp nhận. Hãy kiểm tra lại đường dẫn hoặc thử lại.',
 } as const;
 
 export const selectionText = {
@@ -68,6 +69,7 @@ export const stateText = {
   delayed: (reference: string) =>
     `Việc này đang mất nhiều thời gian hơn bình thường. Hãy giữ trang này mở hoặc quay lại sau với mã tham chiếu ${reference}.`,
   notFound: { headline: 'Không tìm thấy đơn đặt chỗ' },
+  refused: { headline: 'Không mở được đơn đặt chỗ' },
 } as const;
 
 export const failureText = {
@@ -108,6 +110,7 @@ export const panelText = {
 
 export const bookingPageText = {
   loading: 'Đang tải đơn đặt chỗ…',
+  retry: 'Thử lại',
 } as const;
 
 export const sessionText = {

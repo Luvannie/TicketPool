@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client';
-import { toBookingProblem, type BookingOperation, type ProblemKind } from './bookingErrors';
+import { isPermanentLoadError, toBookingProblem, type BookingOperation, type ProblemKind } from './bookingErrors';
 import { problemText } from './text';
 
 const http = (status: number, code?: string) => new ApiError(status, code === undefined ? null : { code, status });
@@ -28,6 +28,13 @@ const rows: Row[] = [
   ['415 UNSUPPORTED_MEDIA_TYPE', http(415, 'UNSUPPORTED_MEDIA_TYPE'), 'create', 'rejected', problemText.generic, false],
   ['422 IDEMPOTENCY_KEY_REUSED', http(422, 'IDEMPOTENCY_KEY_REUSED'), 'create', 'key-conflict', problemText.generic, false],
   ['another 4xx (429)', http(429), 'create', 'rejected', problemText.generic, false],
+  ['400 on load', http(400, 'INVALID_BOOKING_REQUEST'), 'load', 'refused', problemText.refused, false],
+  ['401 on load', http(401), 'load', 'session', '', false],
+  ['403 on load', http(403), 'load', 'refused', problemText.refused, false],
+  ['406 on load', http(406), 'load', 'refused', problemText.refused, false],
+  ['413 on load', http(413), 'load', 'refused', problemText.refused, false],
+  ['408 on load', http(408), 'load', 'server', problemText.uncertain.load, true],
+  ['429 on load', http(429), 'load', 'server', problemText.uncertain.load, false],
 ];
 
 describe('toBookingProblem', () => {
@@ -58,5 +65,20 @@ describe('toBookingProblem', () => {
     const refused = [http(400), http(401), http(403), http(404), http(409), http(415), http(422), http(429)];
 
     for (const error of refused) expect(toBookingProblem(error, 'create').keepKey).toBe(false);
+  });
+});
+
+describe('isPermanentLoadError', () => {
+  it.each([400, 401, 403, 404, 406, 410, 413, 415, 422])('a %d will not change by asking again', (status) => {
+    expect(isPermanentLoadError(http(status))).toBe(true);
+  });
+
+  it.each([408, 429, 500, 502, 503, 504])('a %d may pass, so asking goes on', (status) => {
+    expect(isPermanentLoadError(http(status))).toBe(false);
+  });
+
+  it('a network error or anything that is not an ApiError may pass', () => {
+    expect(isPermanentLoadError(network())).toBe(false);
+    expect(isPermanentLoadError(undefined)).toBe(false);
   });
 });
