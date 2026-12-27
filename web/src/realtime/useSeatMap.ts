@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SeatDelta, SeatSnapshot } from '../api/types';
+import { ApiError } from '../api/client';
+import { isUnauthorized } from '../api/errors';
 import { inventoryApi } from '../api/inventory';
 import { useAuth } from '../auth/useAuth';
 import { statusesFromSnapshot } from '../components/seatStatus';
@@ -21,10 +23,15 @@ const POLL_INTERVAL_MS = 5000;
 const LIVE_POLL_INTERVAL_MS = 60_000;
 /** After the server ended a stream at the token expiry, the next one must be live again within this time. */
 const REJOIN_GRACE_MS = 3000;
+/** A stream that has not said `ready` after this long is not coming up soon: from then on the page says it is polling. */
+export const CONNECT_GRACE_MS = 4000;
 
-export type SeatMapMode = 'live' | 'polling';
+/** `connecting` claims nothing: the stream is being opened, or the event is not open for sale so there is nothing to follow. */
+export type SeatMapMode = 'connecting' | 'live' | 'polling';
 
-type Phase = 'polling' | 'live' | 'rejoining';
+type Phase = 'connecting' | 'polling' | 'live' | 'rejoining';
+
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 export interface SeatMap {
   statuses: SeatStatuses | undefined;
@@ -42,7 +49,9 @@ export function useSeatMap(eventId: string): SeatMap {
   const { user } = useAuth();
   const token = user?.access_token ?? '';
   const expiresAtSeconds = user?.expires_at;
-  const [phase, setPhase] = useState<Phase>('polling');
+  const [phase, setPhase] = useState<Phase>('connecting');
+  /** The check-poll error that a frame has already answered; a later failure is another object and shows again. */
+  const [answered, setAnswered] = useState<unknown>(undefined);
   const [statuses, setStatuses] = useState<SeatStatuses | undefined>(undefined);
   const state = useRef<SeatState>(emptySeatState);
   /** 0 while no stream is ready; otherwise the number of the ready stream, so a snapshot knows which one it followed. */
@@ -80,7 +89,8 @@ export function useSeatMap(eventId: string): SeatMap {
     },
     [token, eventId, publish],
   );
-  const polled = usePolling(load, phase === 'polling' ? POLL_INTERVAL_MS : LIVE_POLL_INTERVAL_MS, eventId);
+  const streamUp = phase === 'live' || phase === 'rejoining';
+  const polled = usePolling(load, streamUp ? LIVE_POLL_INTERVAL_MS : POLL_INTERVAL_MS, eventId);
   const { refresh } = polled;
 
   useSeatStream(
@@ -96,6 +106,9 @@ export function useSeatMap(eventId: string): SeatMap {
         publish(next);
         if (next.stale) refresh();
       },
+      onAlive: () => {
+        if (phase === 'live' && !isUnauthorized(polled.error)) setAnswered(polled.error);
+      },
       onUnreadable: () => {
         publish(markStale(state.current));
         refresh();
@@ -108,10 +121,15 @@ export function useSeatMap(eventId: string): SeatMap {
   );
 
   useEffect(() => {
-    if (phase !== 'rejoining') return;
-    const timer = setTimeout(() => setPhase('polling'), REJOIN_GRACE_MS);
+    const grace = phase === 'connecting' ? CONNECT_GRACE_MS : phase === 'rejoining' ? REJOIN_GRACE_MS : undefined;
+    if (grace === undefined) return;
+    const timer = setTimeout(() => {
+      if (phase === 'connecting' && session.current !== 0) return;
+      setPhase('polling');
+    }, grace);
     return () => clearTimeout(timer);
   }, [phase]);
 
-  return { statuses, mode: phase === 'polling' ? 'polling' : 'live', error: polled.error, refresh };
+  const mode: SeatMapMode = streamUp ? 'live' : phase === 'connecting' || isNotFound(polled.error) ? 'connecting' : 'polling';
+  return { statuses, mode, error: polled.error === answered ? undefined : polled.error, refresh };
 }

@@ -85,7 +85,7 @@ function EventScreen({ id }: { id: string }) {
       <p>{event.venue.name}</p>
       <p>{seatTotal} ghế</p>
       {counts && <p>{counts.available} ghế trống</p>}
-      <p role="status">{realtimeText[seats.mode]}</p>
+      <p role="status">{seats.mode === 'connecting' ? '' : realtimeText[seats.mode]}</p>
       {notOpen && <p role="status">Chưa mở bán.</p>}
       <SeatLegend showUnknown={!counts || counts.unknown > 0} />
       <SeatMap

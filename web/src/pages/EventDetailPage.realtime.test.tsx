@@ -79,7 +79,8 @@ function renderPage(options: { strict?: boolean } = {}) {
 
 const status = (key: string) => screen.getByLabelText('Ghế ' + key).getAttribute('data-status');
 const seatButton = (key: string) => screen.getByRole('button', { name: 'Ghế ' + key });
-const realtimeStatus = () => screen.getByText(/trực tiếp/);
+/** The realtime sentence's element is the first status region of the page, and it is empty while the stream connects. */
+const realtimeStatus = () => screen.getAllByRole('status')[0];
 const flush = (ms = 0) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -118,7 +119,7 @@ describe('EventDetailPage on the realtime stream', () => {
     await waitFor(() => expect(status('A:1:1')).toBe('available'));
     const element = realtimeStatus();
     expect(element).toHaveAttribute('role', 'status');
-    expect(element).toHaveTextContent(realtimeText.polling);
+    expect(element).toBeEmptyDOMElement();
     expect(realtimeText).toEqual({
       live: 'Đang cập nhật trực tiếp.',
       polling: 'Mất kết nối trực tiếp, đang làm mới mỗi 5 giây.',
@@ -143,6 +144,51 @@ describe('EventDetailPage on the realtime stream', () => {
     expect(element.isConnected).toBe(true);
     expect(screen.getAllByText(/trực tiếp/)).toHaveLength(1);
     observer.disconnect();
+  });
+
+  it('saysNothingWhileTheStreamConnectsAndTheElementStaysMounted', async () => {
+    renderPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    await waitFor(() => expect(backend.streams).toHaveLength(1));
+    await flush(1000);
+
+    const element = realtimeStatus();
+    expect(element).toBeEmptyDOMElement();
+    expect(screen.queryByText(realtimeText.polling)).not.toBeInTheDocument();
+
+    backend.streams[0].send(readyFrame());
+    await waitFor(() => expect(element).toHaveTextContent(realtimeText.live));
+    expect(element.isConnected).toBe(true);
+  });
+
+  it('anEventThatIsNotOpenShowsNoRealtimeSentenceOnAConnectedStream', async () => {
+    backend.snapshotStatus = 404;
+    backend.snapshotCode = 'EVENT_NOT_OPEN';
+    renderPage();
+    await screen.findByText('Chưa mở bán.');
+    await waitFor(() => expect(backend.streams).toHaveLength(1));
+    backend.streams[0].send(readyFrame());
+    await flush();
+
+    await elapse(30_000);
+
+    expect(screen.getByText('Chưa mở bán.')).toBeInTheDocument();
+    expect(realtimeStatus()).toBeEmptyDOMElement();
+    expect(screen.queryByText(realtimeText.polling)).not.toBeInTheDocument();
+    expect(screen.queryByText(realtimeText.live)).not.toBeInTheDocument();
+  });
+
+  it('aPingClearsTheRefreshNoticeThatAFailedCheckPollLeftBesideTheLiveText', async () => {
+    await renderLive();
+    backend.snapshotStatus = 500;
+
+    await elapse(60_000);
+    expect(await screen.findByText('Không cập nhật được trạng thái ghế.')).toBeInTheDocument();
+    expect(screen.getByText(realtimeText.live)).toBeInTheDocument();
+
+    backend.streams[0].send(pingFrame());
+    await waitFor(() => expect(screen.queryByText('Không cập nhật được trạng thái ghế.')).not.toBeInTheDocument());
+    expect(screen.getByText(realtimeText.live)).toBeInTheDocument();
   });
 
   it('aSeatsHeldDeltaForTheUsersOwnSeatsDuringSubmitDoesNotPruneTheSelectionOrShowTheLostNotice', async () => {

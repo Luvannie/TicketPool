@@ -45,6 +45,10 @@ export function createBackend() {
   const backend = {
     letters: 'AAA',
     holdSnapshots: false,
+    /** What an unheld snapshot request answers; a held one is answered by the test. */
+    snapshotStatus: 200,
+    /** The `code` of the problem body of a snapshot that does not answer 200 (the page tells EVENT_NOT_OPEN by it). */
+    snapshotCode: undefined as string | undefined,
     streamStatus: 200,
     streams,
     snapshotCalls,
@@ -78,10 +82,10 @@ export function createBackend() {
         return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
       }
       const reply = (letters: string, status: number) =>
-        new Response(JSON.stringify(status === 200 ? snapshotOf(letters) : {}), { status });
+        new Response(JSON.stringify(status === 200 ? snapshotOf(letters) : backend.snapshotCode ? { code: backend.snapshotCode } : {}), { status });
       if (!backend.holdSnapshots) {
         snapshotCalls.push({ token, answer: () => {} });
-        return Promise.resolve(reply(backend.letters, 200));
+        return Promise.resolve(reply(backend.letters, backend.snapshotStatus));
       }
       return new Promise<Response>((resolve) => {
         snapshotCalls.push({ token, answer: (letters = backend.letters, status = 200) => resolve(reply(letters, status)) });

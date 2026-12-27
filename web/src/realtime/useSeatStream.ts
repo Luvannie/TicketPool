@@ -8,6 +8,8 @@ export interface SeatStreamHandlers {
   /** A stream said `ready`: the caller takes a snapshot now, then every delta that follows applies on top of it. */
   onReady: () => void;
   onDelta: (delta: SeatDelta) => void;
+  /** A heartbeat or a readable change arrived: the stream works, whatever else is failing. */
+  onAlive: () => void;
   /** A `seats` frame that cannot be read: a change may have been missed. */
   onUnreadable: () => void;
   /** The stream ended; `rejoin` means the server ended it at the token expiry and the next stream opens at once. */
@@ -97,10 +99,15 @@ export function useSeatStream(eventId: string, token: StreamToken, handlers: Sea
             if (frame.event === 'ready') {
               readyAt = Date.now();
               handlersRef.current.onReady();
+            } else if (frame.event === 'ping') {
+              handlersRef.current.onAlive();
             } else if (frame.event === 'seats') {
               const delta = parseSeatDelta(frame.data);
               if (delta === null) handlersRef.current.onUnreadable();
-              else if (sameEvent(delta.eventId)) handlersRef.current.onDelta(delta);
+              else if (sameEvent(delta.eventId)) {
+                handlersRef.current.onDelta(delta);
+                handlersRef.current.onAlive();
+              }
             }
           },
         });

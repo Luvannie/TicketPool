@@ -624,6 +624,66 @@ Every one of the 26 distinct mutations turned at least one named test red in its
 - `useSeatMap` for an `eventId` that changes inside one mount: not supported by design (state is per mount); the page mounts it per event with `key={id}`.
 - The realtime image the stack runs is the one the controller built; I did not check that it contains the Task 5 code beyond what the stream answered (`ready` and deltas arrived).
 
+## Task 8b
+
+A truthful connection status, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 9 commit. Not in the plan: the controller added it after the Task 8 report (its deviations 6 and 13). Web only. Changed: `web/src/realtime/useSeatMap.ts`, `useSeatStream.ts`, `web/src/pages/EventDetailPage.tsx` (one expression), tests (`useSeatMap.test.tsx`, `EventDetailPage.realtime.test.tsx`, `EventDetailPage.test.tsx` one line, `streamHarness.fixture.tsx`). `text.ts`, `seatState.ts`, `package.json` and the lock file are untouched (`git diff --stat` empty, measured).
+
+**Counts (measured, `npx vitest run` in `web/`):** before any edit **29 files, 604 tests**; after **29 files, 623 tests, 0 failed** (+19: 16 in `useSeatMap.test.tsx`, 3 in `EventDetailPage.realtime.test.tsx`). `npm run typecheck`, `npm run lint` and `npm run build` exit 0 (measured). Longest line of the full `vitest` log: **131 characters** (awk, measured; limit 100000), same as before. Not run: `npm run e2e`, `npm run test:pact`, any browser or live stack (nothing in this task needed the stack).
+
+### What was wrong, and the rule now
+
+1. The first mode was `polling`, so a page that was only opening its stream said "Mất kết nối trực tiếp, đang làm mới mỗi 5 giây." (Task 8 deviation 6).
+2. With the sale closed the stream connects but the snapshot answers 404, so the same sentence stayed for as long as the sale was closed (deviation 6, second paragraph).
+3. A failed 60 s check poll left "Không cập nhật được trạng thái ghế." beside the live text for up to 60 s (deviation 13).
+
+`SeatMapMode` is now `'connecting' | 'live' | 'polling'`; the page renders an empty, still mounted `<p role="status">` for `connecting` and the two plan strings for the others (no key was added to `text.ts`; its exact content is pinned by a test).
+
+- **`connecting`** is the first phase. It ends with the first outcome: the polling sentence appears at once when a stream ends (http, error, stale, closed, resync) or is refused, and after `CONNECT_GRACE_MS` = **4000 ms** (one exported constant, guess) when no `ready` was seen. A `ready` makes the timer a no-op (the timer reads the ready counter when it fires); a slow snapshot after `ready` stays neutral for as long as it takes. `live` still needs `ready` and the first successful snapshot issued after it.
+- **Polling never stops being the safety net:** the snapshot interval is 5 s in every phase except `live` and `rejoining` (60 s). The first version of the condition was `phase === 'polling'`, which would have polled `connecting` at 60 s; a mutation pins it (below).
+- **404:** the mode is `connecting` whenever the snapshot error is a 404 and the stream is not live. With the stream up the phase alone already does it (nothing moves it out of `connecting`); the 404 clause matters when the stream is down or came back while the sale is closed. It reads the status only, not the `EVENT_NOT_OPEN` code: any 404 of the snapshot means the connection works. The page's own "Chưa mở bán." and the booking panel are unchanged (the page diff is the one ternary).
+- **Stale check-poll error:** `useSeatStream` gets a handler `onAlive`, called for a `ping` and for a readable `seats` frame of this event. While the phase is `live` it records the current poll error as answered; `useSeatMap` returns `error` as `undefined` while `polled.error` is that same object. A later failure is another object and shows again. A 401 is never answered, so the page's sign-out path (`useSessionGuard` on `seats.error`) is unaffected. `usePolling` is untouched.
+
+### Red runs (measured)
+
+The new and changed tests were run against the old code first: **18 failed, 56 passed** (74 tests in `useSeatMap.test.tsx`, `EventDetailPage.realtime.test.tsx`, `EventDetailPage.test.tsx`). Reasons: 11 hook tests "expected 'polling' to be 'connecting'" (the initial mode; among them `saysNothingWhileTheStreamConnects`, `aConnectThatHasNotSaidReadyWithinTheGraceTimeSaysPolling`, `readyEndsTheGraceTimeSoASlowSnapshotStaysNeutral`, `whileTheSnapshotAnswersNotFoundTheStreamIsUpSoItSaysNothingAndKeepsPollingEveryFiveSeconds`, `aNotFoundSnapshotSaysNothingEvenWhenTheStreamIsRefused`, `aFrameWhileNotLiveKeepsTheError`; the constant `CONNECT_GRACE_MS` did not exist yet, so the grace tests failed on their first assertion); 3 hook tests "expected Error: API error 500 to be undefined" (`aPingAfterAFailedCheckPollClearsItBecauseAFrameProvesTheDataPath`, the seats-frame twin, `aSecondFailedCheckPollShowsItsErrorAgainAfterTheFirstWasCleared`); 4 page tests (the realtime element was not empty while connecting, the sale-closed page said "polling", the refresh notice stayed after a ping). 4 new tests passed on the old code on purpose (guards for behaviour that must not change, each killed by a mutation below): `aLateReadyAndTheFirstSnapshotStillMakeItLiveAfterThePollingText`, `aStreamRefusedBeforeReadySaysPollingAtOnce`, `aFailedCheckPollKeepsItsErrorWhenNoFrameArrives`, `aFrameNeverClearsAnUnauthorizedErrorBecauseTheCallerSignsOutOnIt`. `aStreamThatCameBackWhileTheEventIsNotOpenSaysNothing` was added after the code was green (it came from the mutation result for the 404 clause, see below), so it has no red run on the old code.
+
+### Teeth (measured; each mutation applied to the file named, then `src/realtime/useSeatMap.test.tsx` and `src/pages/EventDetailPage.realtime.test.tsx` run (49 tests, 50 once `aStreamThatCameBackWhileTheEventIsNotOpenSaysNothing` was added; `EventDetailPage.test.tsx` was not part of the mutation runs), the file written back from the text read before the mutation and compared equal afterwards)
+
+| Mutation | Result |
+|---|---|
+| initial phase `polling` | 12 red: 6 of the connecting tests, 3 of the older tests that expected `polling` before `ready`, `aFrameWhileNotLiveKeepsTheError`, and 2 page tests (`showsTheLiveAndPollingStatusText`, the connecting page test) |
+| snapshot interval 60 s outside `polling` (old condition) | 3 red: `whileTheSnapshotAnswersNotFound...KeepsPollingEveryFiveSeconds`, `aSnapshotThatFailsAfterReady...`, `a401OnTheStreamNeverSignsTheUserOut` |
+| no connect timer | 4 red: `aConnectThatHasNotSaidReady...`, `aLateReadyAndTheFirstSnapshot...`, `aTokenThatCannotOpenAStream...`, `doesNotOpenAStreamWithoutAnExpiry...` |
+| timer ignores `ready` | 1 red: `readyEndsTheGraceTimeSoASlowSnapshotStaysNeutral` |
+| no 404 clause | 2 red: `aNotFoundSnapshotSaysNothingEvenWhenTheStreamIsRefused`, `aStreamThatCameBackWhileTheEventIsNotOpenSaysNothing`. **`whileTheSnapshotAnswersNotFoundTheStreamIsUp...` stays green**: with the stream up the phase does the work and the clause is not needed there. The first run of this mutation (before the reconnect test existed) turned only the refused-stream test red |
+| a stream end sets `connecting` instead of `polling` | 11 red, among them `aStreamRefusedBeforeReadySaysPollingAtOnce`, `aStreamThatFailsBeforeReadySaysPollingAtOnce`, `aStreamCutFallsBack...` |
+| no dismissal of the check-poll error | 4 red: the ping, seats and second-failure hook tests and the page `aPingClearsTheRefreshNotice...` |
+| dismissal without the `live` check | 1 red: `aFrameWhileNotLiveKeepsTheError` |
+| dismissal without the 401 check | 1 red: `aFrameNeverClearsAnUnauthorizedError...` (hook level; `aSnapshotAnswered401WhileLiveStillSignsTheUserOut` was not in the red list because it sends no frame after the 401 and so cannot reach this mutation; inferred: the guard acts on the first render that carries the error, before any later frame) |
+| `ping` is not a sign of life | 3 red (ping hook test, second-failure test, page ping test) |
+| a readable `seats` frame is not a sign of life | 1 red: `aSeatsFrameAfterAFailedCheckPollClearsIt...` |
+| every error hidden while live | 7 red, among them `aFailedCheckPollKeepsItsErrorWhenNoFrameArrives` and the page `aSnapshotAnswered401WhileLiveStillSignsTheUserOut` |
+| `useSeatStream` calls `onEnd` for `expired` | 6 red: `aTokenThatCannotOpenAStream...`, `aTokenExpiredResyncWithoutARenewedToken...`, `aFailedReconnectDuringTheGraceTime...`, 3 page tests |
+| the page unmounts the element while connecting | 3 red (`showsTheLiveAndPollingStatusText`, the connecting and sale-closed page tests) |
+| the page prints the polling text while connecting | the same 3 red |
+
+All 15 mutations turned at least one named test red. The mutation list of Task 8 is unchanged and was not rerun one by one; the full suite is green.
+
+### Deviations from the brief and decisions where it was silent
+
+1. **`expired` is not an immediate failure.** The brief lists `expired` among the ends that show the polling sentence. `useSeatStream` does not report it as an end: the token is still empty at the first render of the page, and the same `expired` answer is what the reader gives for the spent token during the 3 s `TOKEN_EXPIRED` grace, so reporting it would bring defect 1 back and break that grace (the mutation above: 6 red). A token that cannot open a stream is covered by the 4 s timer instead: neutral for 4 s, then the polling sentence (`aTokenThatCannotOpenAStreamSaysPollingOnlyAfterTheGraceTime`).
+2. **A snapshot that fails (not 404) after `ready` is neutral, not polling.** The Task 8 test `aSnapshotThatFailsAfterReadyLeavesItPollingUntilAnAnswerComes` pinned `polling` for that case; by the brief the sentence appears only after a stream failure or a missing `ready`, so the test is renamed `...LeavesItNotLiveUntilAnAnswerComes` and now expects `connecting`. The page's refresh notice still says the snapshot failed and polling continues at 5 s. This is a judgement call: the other reading (keep `polling` there) costs one more transition.
+3. **Existing assertions that encoded the defect, changed** (every other existing test is untouched and green): `becomesLiveAfterReadyAndTheFirstSnapshot` and `aSnapshotIssuedBeforeReadyDoesNotMakeItLive` (`polling` before `ready` became `connecting`); `showsTheLiveAndPollingStatusText` (the first status is empty, the same node then goes live and then polling); the page helper `realtimeStatus()` is now "the first `role=status` region" because the element cannot be found by its text while it is empty; `panelStatuses()` in `EventDetailPage.test.tsx` also drops empty-text regions (one line: the `''` entry).
+4. **`onAlive` excludes `ready`, `resync`, an unreadable `seats` frame, a frame of another event and the `rejoining` phase.** The brief says "any frame (seats, ping)"; those other frames either end the stream, do not prove a readable data path, or arrive when the stream is not the live one.
+5. **Test support:** `createBackend()` gets `snapshotStatus` and `snapshotCode` (what an unheld snapshot request answers).
+
+### Consequences and what was not verified
+
+- While live and a check poll fails, the notice now stays until the next frame: at most one heartbeat (15 s) on a healthy stream instead of up to 60 s (inferred from the heartbeat setting; not run against a real stream). If the check poll keeps failing every 60 s the notice flashes for up to 15 s each time.
+- `CONNECT_GRACE_MS` = 4 s is a guess: Task 8's live run showed the first seat on screen after 2171 ms from the click and live 4 ms later, which includes the page load; the time from request to `ready` was not measured on its own. Too short shows the polling sentence on a slow link that then goes live (one flicker); too long delays the truth.
+- Task 10 (Playwright) must not look for the realtime element by text while connecting: it is the first `role=status` region, empty until `ready` and the first snapshot.
+- No browser run of the neutral state, no screen-reader check of the empty live region, no run against the live stack.
+
 ## Task 9
 
 Message pact seat-inventory to realtime, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 8 commit. Files: `services/realtime/src/test/java/dev/ticketpool/realtime/pact/SeatFactsPactTest.java` (consumer `realtime`, provider `seat-inventory-facts`), `services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatFactsPactVerificationTest.java`, generated `pacts/realtime-seat-inventory-facts.json` (4 interactions). No main code, no existing test and no other pact was edited.

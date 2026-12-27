@@ -12,7 +12,7 @@ import {
   sessionWrapper,
   type FakeSession,
 } from './streamHarness.fixture';
-import { useSeatMap, type SeatMap, type SeatMapMode } from './useSeatMap';
+import { CONNECT_GRACE_MS, useSeatMap, type SeatMap, type SeatMapMode } from './useSeatMap';
 
 const flush = (ms = 0) =>
   act(async () => {
@@ -100,7 +100,7 @@ describe('useSeatMap: polling and going live', () => {
     const { result } = mount();
     await flush();
     expect(backend.streams).toHaveLength(1);
-    expect(result.current.mode).toBe('polling');
+    expect(result.current.mode).toBe('connecting');
 
     backend.streams[0].send(readyFrame());
     await flush();
@@ -127,7 +127,7 @@ describe('useSeatMap: polling and going live', () => {
     expect(backend.snapshotCalls).toHaveLength(2);
 
     await act(async () => backend.snapshotCalls[0].answer('AAA'));
-    expect(result.current.mode).toBe('polling');
+    expect(result.current.mode).toBe('connecting');
     expect(statusesOf(result.current.statuses)).toBe('available,available,available');
 
     await act(async () => backend.snapshotCalls[1].answer('AAA'));
@@ -150,7 +150,7 @@ describe('useSeatMap: polling and going live', () => {
     expect(statusesOf(result.current.statuses)).toBe('held,available,available');
   });
 
-  it('aSnapshotThatFailsAfterReadyLeavesItPollingUntilAnAnswerComes', async () => {
+  it('aSnapshotThatFailsAfterReadyLeavesItNotLiveUntilAnAnswerComes', async () => {
     backend.holdSnapshots = true;
     const { result } = mount();
     await flush();
@@ -159,7 +159,7 @@ describe('useSeatMap: polling and going live', () => {
     await flush();
 
     await act(async () => backend.snapshotCalls[1].answer('AAA', 500));
-    expect(result.current.mode).toBe('polling');
+    expect(result.current.mode).toBe('connecting');
     expect(result.current.error).toBeDefined();
 
     await flush(5000);
@@ -475,5 +475,217 @@ describe('useSeatMap: one stream per mount', () => {
     await flush(300_000);
 
     expect(backend.fetch.mock.calls.length).toBe(calls);
+  });
+});
+
+describe('useSeatMap: the status while the stream connects', () => {
+  it('saysNothingWhileTheStreamConnects', async () => {
+    const { result, modes } = mount();
+    expect(modes[0]).toBe('connecting');
+
+    await flush(CONNECT_GRACE_MS - 1);
+
+    expect(backend.streams).toHaveLength(1);
+    expect(result.current.mode).toBe('connecting');
+    expect(modes).not.toContain('polling');
+    expect(backend.snapshotCalls).toHaveLength(1);
+  });
+
+  it('aConnectThatHasNotSaidReadyWithinTheGraceTimeSaysPolling', async () => {
+    const { result } = mount();
+    await flush(CONNECT_GRACE_MS - 1);
+    expect(result.current.mode).toBe('connecting');
+
+    await flush(1);
+
+    expect(result.current.mode).toBe('polling');
+    await flush(5000);
+    expect(backend.snapshotCalls).toHaveLength(2);
+  });
+
+  it('aLateReadyAndTheFirstSnapshotStillMakeItLiveAfterThePollingText', async () => {
+    const { result } = mount();
+    await flush(CONNECT_GRACE_MS);
+    expect(result.current.mode).toBe('polling');
+
+    backend.streams[0].send(readyFrame());
+    await flush();
+
+    expect(result.current.mode).toBe('live');
+  });
+
+  it('aStreamRefusedBeforeReadySaysPollingAtOnce', async () => {
+    backend.streamStatus = 503;
+    const { result } = mount();
+
+    await flush();
+
+    expect(result.current.mode).toBe('polling');
+  });
+
+  it('aStreamThatFailsBeforeReadySaysPollingAtOnce', async () => {
+    const { result } = mount();
+    await flush();
+    expect(result.current.mode).toBe('connecting');
+
+    backend.streams[0].fail();
+    await flush();
+
+    expect(result.current.mode).toBe('polling');
+  });
+
+  it('aTokenThatCannotOpenAStreamSaysPollingOnlyAfterTheGraceTime', async () => {
+    session = createSession('t1', null);
+    const { result } = mount();
+
+    await flush(CONNECT_GRACE_MS - 1);
+    expect(result.current.mode).toBe('connecting');
+    await flush(1);
+
+    expect(backend.streams).toHaveLength(0);
+    expect(result.current.mode).toBe('polling');
+  });
+
+  it('readyEndsTheGraceTimeSoASlowSnapshotStaysNeutral', async () => {
+    backend.holdSnapshots = true;
+    const { result } = mount();
+    await flush();
+    await act(async () => backend.snapshotCalls[0].answer('AAA'));
+    backend.streams[0].send(readyFrame());
+    await flush();
+
+    await elapse(CONNECT_GRACE_MS * 8);
+
+    expect(result.current.mode).toBe('connecting');
+    await act(async () => backend.snapshotCalls.at(-1)?.answer('AAA'));
+    expect(result.current.mode).toBe('live');
+  });
+
+  it('whileTheSnapshotAnswersNotFoundTheStreamIsUpSoItSaysNothingAndKeepsPollingEveryFiveSeconds', async () => {
+    backend.snapshotStatus = 404;
+    backend.snapshotCode = 'EVENT_NOT_OPEN';
+    const { result, modes } = mount();
+    await flush();
+    backend.streams[0].send(readyFrame());
+    await flush();
+    expect(result.current.mode).toBe('connecting');
+    expect(backend.snapshotCalls).toHaveLength(2);
+
+    await elapse(5000);
+    expect(backend.snapshotCalls).toHaveLength(3);
+    await elapse(25_000);
+    expect(backend.snapshotCalls).toHaveLength(8);
+
+    expect(result.current.mode).toBe('connecting');
+    expect(modes).not.toContain('polling');
+    expect(result.current.statuses).toBeUndefined();
+
+    backend.snapshotStatus = 200;
+    await elapse(5000);
+    expect(result.current.mode).toBe('live');
+  });
+
+  it('aStreamThatCameBackWhileTheEventIsNotOpenSaysNothing', async () => {
+    const { result } = await mountLive();
+    backend.snapshotStatus = 404;
+    backend.streams[0].fail();
+    await flush();
+    expect(result.current.mode).toBe('polling');
+
+    await flush(1000);
+    expect(backend.streams).toHaveLength(2);
+    backend.streams[1].send(readyFrame());
+    await flush();
+
+    expect(result.current.mode).toBe('connecting');
+    expect(result.current.statuses).toBeDefined();
+  });
+
+  it('aNotFoundSnapshotSaysNothingEvenWhenTheStreamIsRefused', async () => {
+    backend.streamStatus = 503;
+    backend.snapshotStatus = 404;
+    const { result } = mount();
+
+    await flush(10_000);
+    expect(result.current.mode).toBe('connecting');
+
+    backend.snapshotStatus = 200;
+    await flush(5000);
+    expect(result.current.mode).toBe('polling');
+  });
+});
+
+describe('useSeatMap: a frame proves the data path while live', () => {
+  /** Live, then the 60 s check poll fails and no frame follows it. */
+  async function liveWithAFailedCheckPoll(status = 500) {
+    const view = await mountLive();
+    backend.snapshotStatus = status;
+    await elapse(60_000);
+    expect(view.result.current.error).toBeDefined();
+    expect(view.result.current.mode).toBe('live');
+    return view;
+  }
+
+  it('aFailedCheckPollKeepsItsErrorWhenNoFrameArrives', async () => {
+    const { result } = await liveWithAFailedCheckPoll();
+
+    await flush(10_000);
+
+    expect(result.current.error).toBeDefined();
+    expect(result.current.mode).toBe('live');
+  });
+
+  it('aPingAfterAFailedCheckPollClearsItBecauseAFrameProvesTheDataPath', async () => {
+    const { result } = await liveWithAFailedCheckPoll();
+
+    backend.streams[0].send(pingFrame());
+    await flush();
+
+    expect(result.current.error).toBeUndefined();
+  });
+
+  it('aSeatsFrameAfterAFailedCheckPollClearsItBecauseAFrameProvesTheDataPath', async () => {
+    const { result } = await liveWithAFailedCheckPoll();
+
+    backend.streams[0].send(seatsFrame('HELD', ['A:1:2']));
+    await flush();
+
+    expect(result.current.error).toBeUndefined();
+    expect(statusesOf(result.current.statuses)).toBe('available,held,available');
+  });
+
+  it('aSecondFailedCheckPollShowsItsErrorAgainAfterTheFirstWasCleared', async () => {
+    const { result } = await liveWithAFailedCheckPoll();
+    backend.streams[0].send(pingFrame());
+    await flush();
+    expect(result.current.error).toBeUndefined();
+
+    await elapse(60_000);
+
+    expect(result.current.error).toBeDefined();
+  });
+
+  it('aFrameWhileNotLiveKeepsTheError', async () => {
+    backend.snapshotStatus = 500;
+    const { result } = mount();
+    await flush();
+    backend.streams[0].send(readyFrame());
+    await flush();
+    expect(result.current.mode).toBe('connecting');
+    expect(result.current.error).toBeDefined();
+
+    backend.streams[0].send(pingFrame() + seatsFrame('HELD', ['A:1:2']));
+    await flush();
+
+    expect(result.current.error).toBeDefined();
+  });
+
+  it('aFrameNeverClearsAnUnauthorizedErrorBecauseTheCallerSignsOutOnIt', async () => {
+    const { result } = await liveWithAFailedCheckPoll(401);
+
+    backend.streams[0].send(pingFrame());
+    await flush();
+
+    expect((result.current.error as { status?: number }).status).toBe(401);
   });
 });

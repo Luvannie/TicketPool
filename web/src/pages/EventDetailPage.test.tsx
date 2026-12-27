@@ -70,7 +70,7 @@ function renderPage() {
 }
 
 const status = (key: string) => screen.getByLabelText('Ghế ' + key).getAttribute('data-status');
-const realtimeTexts: readonly string[] = Object.values(realtimeText);
+const realtimeTexts: readonly string[] = [...Object.values(realtimeText), ''];
 const panelStatuses = () => screen.getAllByRole('status').filter((element) => !realtimeTexts.includes(element.textContent ?? ''));
 const panelStatus = () => {
   const found = panelStatuses();
