@@ -1,7 +1,6 @@
 package dev.ticketpool.booking.app;
 
 import dev.ticketpool.booking.persistence.BookingRepository;
-import dev.ticketpool.messaging.Text;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +53,7 @@ public class DeadlineService {
       try {
         rowTx.executeWithoutResult(status -> expire(id));
       } catch (RuntimeException e) {
-        log.error("Deadline of booking {} failed, retrying after {}: {}: {}", id, retryDelay, e.getClass().getName(), safe(e));
+        log.error("Deadline of booking {} failed, retrying after {}: {}: {}", id, retryDelay, e.getClass().getName(), LogText.oneLine(e.getMessage(), ERROR_MESSAGE_MAX));
         if (!postpone(id)) {
           stuck++;
         }
@@ -77,14 +76,8 @@ public class DeadlineService {
       rowTx.executeWithoutResult(status -> repo.postpone(id, retryDelay));
       return true;
     } catch (RuntimeException e) {
-      log.error("Postponing the deadline of booking {} failed: {}: {}", id, e.getClass().getName(), safe(e));
+      log.error("Postponing the deadline of booking {} failed: {}: {}", id, e.getClass().getName(), LogText.oneLine(e.getMessage(), ERROR_MESSAGE_MAX));
       return false;
     }
-  }
-
-  /** Thông báo của ngoại lệ có thể mang chuỗi từ ngoài vào (câu SQL, giá trị cột): cắt trước, rồi đổi ký tự điều khiển và dấu ngắt dòng thành '?'. */
-  private static String safe(RuntimeException e) {
-    String message = Text.truncate(e.getMessage(), ERROR_MESSAGE_MAX);
-    return message == null ? "" : message.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", "?");
   }
 }

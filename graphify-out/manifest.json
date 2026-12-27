@@ -1674,9 +1674,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/SagaRunner.java": {
-    "mtime": 1798311235.533052,
-    "seen": 1798311545.3035345,
-    "ast_hash": "76d32644465ba40f277d83128dcf0da9",
+    "mtime": 1798330845.8893373,
+    "seen": 1798330957.4276495,
+    "ast_hash": "d366b33c9b53e003ce0ccee784231760",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/messaging/BookingMessages.java": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/ProblemAdvice.java": {
-    "mtime": 1798317499.567787,
-    "seen": 1798318110.2193542,
-    "ast_hash": "2bf56b13d657f0a780eb0e2c5ee1464e",
+    "mtime": 1798330946.1547673,
+    "seen": 1798330957.4292266,
+    "ast_hash": "85f23fe1ada2d977a612b642a8943eb4",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/AccessTest.java": {
@@ -1896,9 +1896,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/DeadlineService.java": {
-    "mtime": 1798320595.7510705,
-    "seen": 1798321120.3973184,
-    "ast_hash": "adcbe45acb538eb106f8cfd1a22df8b3",
+    "mtime": 1798330845.186013,
+    "seen": 1798330957.4268386,
+    "ast_hash": "d458e4fd2524682ecb31439f2a7704b5",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/config/DeadlineScheduler.java": {
@@ -1959,6 +1959,18 @@
     "mtime": 1798330443.4733691,
     "seen": 1798330772.7057323,
     "ast_hash": "2598a0f0574cc2e8930c58be3e7c2195",
+    "semantic_hash": ""
+  },
+  "services/booking/src/main/java/dev/ticketpool/booking/app/LogText.java": {
+    "mtime": 1798330844.5042531,
+    "seen": 1798330957.4269512,
+    "ast_hash": "8ee19b2e4438860a4af806fea674ae9e",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/web/ProblemAdviceLoggingTest.java": {
+    "mtime": 1798330902.7346883,
+    "seen": 1798330957.4335139,
+    "ast_hash": "719354622f05bf840d59288ffe920b99",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

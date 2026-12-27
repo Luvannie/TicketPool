@@ -1,7 +1,6 @@
 package dev.ticketpool.booking.app;
 
 import dev.ticketpool.booking.persistence.BookingRepository;
-import dev.ticketpool.messaging.Text;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +85,6 @@ public class SagaRunner {
       case SagaInput.RefundFailed i -> i.code();
       default -> null;
     };
-    return code == null ? type : type + "(" + Text.truncate(code, LOGGED_CODE_MAX).replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", "?") + ")";
+    return code == null ? type : type + "(" + LogText.oneLine(code, LOGGED_CODE_MAX) + ")";
   }
 }

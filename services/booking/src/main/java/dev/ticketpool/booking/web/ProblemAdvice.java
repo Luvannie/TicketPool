@@ -2,7 +2,10 @@ package dev.ticketpool.booking.web;
 
 import dev.ticketpool.booking.app.BookingException;
 import dev.ticketpool.booking.app.BookingException.Reason;
+import dev.ticketpool.booking.app.LogText;
 import dev.ticketpool.messaging.Text;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -29,6 +32,8 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(ProblemAdvice.class);
   private static final int DETAIL_MAX = 200;
+  private static final int LOGGED_MESSAGE_MAX = 200;
+  private static final int LOGGED_FRAMES = 3;
 
   @ExceptionHandler(BookingException.class)
   ResponseEntity<ProblemDetail> booking(BookingException e) {
@@ -75,8 +80,13 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
-    log.error("Unhandled exception", e);
+    log.error("Unhandled exception {}: {} at {}", e.getClass().getName(), LogText.oneLine(e.getMessage(), LOGGED_MESSAGE_MAX), topFrames(e));
     return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal error");
+  }
+
+  /** Ba khung đầu của stack trace trên một dòng; không bao giờ cả Throwable, vì thông báo của nó có thể mang nguyên đầu vào của client. */
+  private static String topFrames(Exception e) {
+    return Arrays.stream(e.getStackTrace()).limit(LOGGED_FRAMES).map(StackTraceElement::toString).collect(Collectors.joining(" <- "));
   }
 
   private static ProblemDetail problem(HttpStatusCode status, String code, String detail) {
