@@ -1530,9 +1530,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/resources/application.yaml": {
-    "mtime": 1798306741.3598268,
-    "seen": 1798307198.8138134,
-    "ast_hash": "93f3feac20d7a9fe2f11ac22f2058e30",
+    "mtime": 1798330564.3575332,
+    "seen": 1798330772.7024908,
+    "ast_hash": "bd556090bae40d71f6e311298a14a4cc",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/ArchitectureTest.java": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingController.java": {
-    "mtime": 1798317901.3539443,
-    "seen": 1798318110.2191355,
-    "ast_hash": "c1a5733a55b1047449eba7dcd8628543",
+    "mtime": 1798330527.1056745,
+    "seen": 1798330772.7021558,
+    "ast_hash": "011aed7a80b1573e0fb524a51003863f",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingView.java": {
@@ -1953,6 +1953,12 @@
     "mtime": 1798318359.4301453,
     "seen": 1798319716.4724147,
     "ast_hash": "e5000ccaa30f191c3235384544636cb8",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/WireEdgeTest.java": {
+    "mtime": 1798330443.4733691,
+    "seen": 1798330772.7057323,
+    "ast_hash": "2598a0f0574cc2e8930c58be3e7c2195",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

@@ -6,6 +6,7 @@ import dev.ticketpool.booking.app.Caller;
 import dev.ticketpool.booking.app.CreateBooking;
 import java.net.URI;
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,7 +36,7 @@ class BookingController {
     this.service = service;
   }
 
-  @PostMapping
+  @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<BookingView> create(@RequestHeader(name = "Idempotency-Key", required = false) String key, @RequestBody JsonNode body,
       @AuthenticationPrincipal Jwt jwt) {
     Caller caller = caller(jwt);
