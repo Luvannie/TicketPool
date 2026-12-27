@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.ConsumerGroupListing;
+import org.apache.kafka.clients.admin.NewPartitions;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -305,6 +306,30 @@ class FactConsumerKafkaTest {
   }
 
   @Test
+  void partitionsAddedAfterTheStartCloseTheStreamsWithRestartAndAreReadAfterTheReposition() throws Exception {
+    String bootstrap = KafkaTestSupport.bootstrapServers();
+    String topic = newTopic(3);
+    StreamHub hub = newHub();
+    consumer(hub, bootstrap, topic, new SimpleMeterRegistry(), RETRY, Duration.ofMillis(500)).start();
+    UUID event = UUID.randomUUID();
+    Subscription before = subscribeWhenReady(hub, event);
+    produce(bootstrap, topic, 0, event.toString(), FactJson.fact("SeatsHeld", event, List.of("A:1:1"), 1, null));
+    assertThat(nextSeats(before).change().version()).isEqualTo(1);
+
+    addPartitions(bootstrap, topic, 6);
+
+    await().atMost(Duration.ofSeconds(20)).until(() -> before.closedBy().isPresent());
+    assertThat(before.closedBy()).as("the stream that was open while a partition appeared").contains(CloseReason.RESTART);
+    Subscription after = subscribeWhenReady(hub, event);
+    produce(bootstrap, topic, 5, event.toString(), FactJson.fact("SeatsHeld", event, List.of("A:1:2"), 2, null));
+    assertThat(nextSeats(after).change().version()).as("a fact on the new partition 5").isEqualTo(2);
+    Thread.sleep(2500);
+    assertThat(after.closedBy()).as("five checks later: the unchanged partition count is not a reason to reposition again").isEmpty();
+    produce(bootstrap, topic, 4, event.toString(), FactJson.fact("SeatsSold", event, List.of("A:1:3"), 3, null));
+    assertThat(nextSeats(after).change().version()).as("a fact on the new partition 4").isEqualTo(3);
+  }
+
+  @Test
   void aFailingPublishIsNotAPoisonRecordItRepositionsTheConsumer() throws Exception {
     assertThat(repositionAfterACloseCallbackThrows("the close callback of this test"))
         .anyMatch(l -> l.contains("positioning again: IllegalStateException: the close callback of this test"));
@@ -374,7 +399,12 @@ class FactConsumerKafkaTest {
   }
 
   private FactConsumer consumer(StreamHub hub, String bootstrap, String topic, MeterRegistry meters, Duration retry) {
-    FactConsumer consumer = new FactConsumer(hub, Map.<String, Object>of("bootstrap.servers", bootstrap, "fetch.max.bytes", 1048576, "max.partition.fetch.bytes", 262144), topic, meters, retry);
+    return consumer(hub, bootstrap, topic, meters, retry, Duration.ofSeconds(30));
+  }
+
+  private FactConsumer consumer(StreamHub hub, String bootstrap, String topic, MeterRegistry meters, Duration retry, Duration partitionCheck) {
+    FactConsumer consumer = new FactConsumer(hub, Map.<String, Object>of("bootstrap.servers", bootstrap, "fetch.max.bytes", 1048576, "max.partition.fetch.bytes", 262144), topic, meters,
+        retry, partitionCheck);
     consumers.add(consumer);
     return consumer;
   }
@@ -443,6 +473,12 @@ class FactConsumerKafkaTest {
   private static void createTopic(String bootstrap, String topic, int partitions) throws Exception {
     try (Admin admin = Admin.create(Map.of("bootstrap.servers", bootstrap))) {
       admin.createTopics(List.of(new NewTopic(topic, partitions, (short) 1))).all().get();
+    }
+  }
+
+  private static void addPartitions(String bootstrap, String topic, int total) throws Exception {
+    try (Admin admin = Admin.create(Map.of("bootstrap.servers", bootstrap))) {
+      admin.createPartitions(Map.of(topic, NewPartitions.increaseTo(total))).all().get();
     }
   }
 

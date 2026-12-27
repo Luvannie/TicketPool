@@ -38,7 +38,8 @@ import org.springframework.kafka.support.TopicPartitionOffset;
 /**
  * Reads the seat facts for the hub without a consumer group (D4): every partition is assigned by hand at the offset that was the end of
  * the log when the topic was found, nothing is committed, and an offset that no longer exists is an error, not a silent jump.
- * One supervisor thread owns the cycle: wait for the topic, fix the start offsets, run the container, and on any failure close every
+ * One supervisor thread owns the cycle: wait for the topic, fix the start offsets, run the container, and on any failure, or when the
+ * broker reports another partition count than the one read from (asked at most once per check interval, 30 s), close every
  * stream with RESTART (hub not ready) and begin again from the new end of the log.
  */
 public final class FactConsumer implements SmartLifecycle {
@@ -52,12 +53,14 @@ public final class FactConsumer implements SmartLifecycle {
   private static final Duration LIVENESS_CHECK = Duration.ofSeconds(1);
   private static final int LOG_TEXT_MAX = 200;
   private static final int LOG_EVERY = 15;
+  private static final Duration PARTITION_CHECK = Duration.ofSeconds(30);
 
   private final StreamHub hub;
   private final DefaultKafkaConsumerFactory<String, String> factory;
   private final String topic;
   private final MeterRegistry meters;
   private final Duration retry;
+  private final Duration partitionCheck;
   private final EnvelopeCodec codec = new EnvelopeCodec();
   private final FactMapper mapper = new FactMapper();
 
@@ -66,11 +69,16 @@ public final class FactConsumer implements SmartLifecycle {
   private volatile KafkaMessageListenerContainer<String, String> container;
 
   public FactConsumer(StreamHub hub, Map<String, Object> kafkaProperties, String topic, MeterRegistry meters, Duration retry) {
+    this(hub, kafkaProperties, topic, meters, retry, PARTITION_CHECK);
+  }
+
+  FactConsumer(StreamHub hub, Map<String, Object> kafkaProperties, String topic, MeterRegistry meters, Duration retry, Duration partitionCheck) {
     this.hub = hub;
     this.factory = new DefaultKafkaConsumerFactory<>(consumerProperties(kafkaProperties));
     this.topic = topic;
     this.meters = meters;
     this.retry = retry;
+    this.partitionCheck = partitionCheck;
   }
 
   static Map<String, Object> consumerProperties(Map<String, Object> base) {
@@ -132,7 +140,7 @@ public final class FactConsumer implements SmartLifecycle {
         }
         Map<TopicPartition, Long> start = awaitStart(probe);
         failures = 0;
-        Exception cause = consume(start);
+        Exception cause = consume(probe, start);
         log.warn("reading {} stopped, positioning again: {}", topic, describe(cause));
       } catch (InterruptedException | InterruptException e) {
         log.debug("fact consumer interrupted");
@@ -157,7 +165,7 @@ public final class FactConsumer implements SmartLifecycle {
 
   private Map<TopicPartition, Long> awaitStart(Consumer<String, String> probe) throws InterruptedException {
     for (int attempt = 1; running; attempt++) {
-      List<PartitionInfo> partitions = probe.partitionsFor(topic, PROBE_TIMEOUT);
+      List<PartitionInfo> partitions = partitionsOf(probe);
       if (!partitions.isEmpty()) {
         return probe.endOffsets(partitions.stream().map(p -> new TopicPartition(p.topic(), p.partition())).toList(), PROBE_TIMEOUT);
       }
@@ -169,7 +177,7 @@ public final class FactConsumer implements SmartLifecycle {
     throw new InterruptedException("stopped while waiting for " + topic);
   }
 
-  private Exception consume(Map<TopicPartition, Long> start) throws InterruptedException {
+  private Exception consume(Consumer<String, String> probe, Map<TopicPartition, Long> start) throws InterruptedException {
     CompletableFuture<Exception> failed = new CompletableFuture<>();
     TopicPartitionOffset[] positions = start.entrySet().stream()
         .map(e -> new TopicPartitionOffset(e.getKey().topic(), e.getKey().partition(), e.getValue()))
@@ -184,6 +192,7 @@ public final class FactConsumer implements SmartLifecycle {
     next.start();
     hub.setReady(true);
     log.info("reading {} from {}", topic, start.entrySet().stream().map(e -> e.getKey().partition() + "@" + e.getValue()).sorted().toList());
+    long nextPartitionCheck = System.nanoTime() + partitionCheck.toNanos();
     try {
       while (true) {
         try {
@@ -192,10 +201,32 @@ public final class FactConsumer implements SmartLifecycle {
           if (!next.isRunning()) {
             return new IllegalStateException("the listener container stopped on its own");
           }
+          if (System.nanoTime() - nextPartitionCheck >= 0) {
+            nextPartitionCheck = System.nanoTime() + partitionCheck.toNanos();
+            int partitions = partitionCount(probe);
+            if (partitions > 0 && partitions != start.size()) {
+              return new IllegalStateException(topic + " has " + partitions + " partitions, it had " + start.size() + " when reading began");
+            }
+          }
         }
       }
     } catch (ExecutionException e) {
       throw new IllegalStateException(e);
+    }
+  }
+
+  /** Asks the broker every time: partitionsFor answers from the consumer's own metadata once it has the topic, which never shows a partition added later. */
+  private List<PartitionInfo> partitionsOf(Consumer<String, String> probe) {
+    List<PartitionInfo> partitions = probe.listTopics(PROBE_TIMEOUT).get(topic);
+    return partitions == null ? List.of() : partitions;
+  }
+
+  /** The partitions the broker reports now; 0 when it gave no answer in time, which says nothing about the topic and is asked again at the next check. */
+  private int partitionCount(Consumer<String, String> probe) {
+    try {
+      return partitionsOf(probe).size();
+    } catch (org.apache.kafka.common.errors.TimeoutException noAnswer) {
+      return 0;
     }
   }
 
