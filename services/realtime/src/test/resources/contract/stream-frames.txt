@@ -1,0 +1,15 @@
+event: ready
+data: {"heartbeatSeconds":15}
+
+event: seats
+data: {"eventId":"e0000000-0000-4000-8000-000000000001","status":"HELD","seats":["A:1:1"],"version":6341}
+
+event: seats
+data: {"eventId":"e0000000-0000-4000-8000-000000000001","status":"AVAILABLE","seats":["C:4:15"],"version":6342,"reason":"RELEASED"}
+
+event: ping
+data: {}
+
+event: resync
+data: {"reason":"OVERFLOW"}
+

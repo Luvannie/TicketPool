@@ -107,7 +107,46 @@ The probe classes were untracked scratch files, deleted afterwards; `git status`
 
 ## Task 2
 
-(not started)
+Fact mapping and SSE frames, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 1 commit. Test counts (measured, full run `mvn -B -pl services/realtime -am test`, BUILD SUCCESS): **messaging 62, realtime 73** (`ArchitectureTest` 10, `FactMapperTest` 51, `NoDatabaseTest` 1, `SseFramesTest` 11; the parameterised tests count once per argument). Longest line of that log: **538 characters** (measured; limit 100000). Longest line over all thirteen Maven runs of this task (red, first green, ten mutation runs, final): **957** (the `MAX_SEATS + 1` mutation, whose assertion prints the 101-seat list).
+
+### Red run (measured)
+
+Both tests and the golden file were written before any main class. `mvn -B -pl services/realtime -am test`: messaging 62 tests green, then `BUILD FAILURE` in `realtime` at test compilation: 12 "cannot find symbol" errors for `FactMapper`, `SeatChange`, `StreamEvent` and `SseFrames.frame`. The red reason is a missing class and method, as the plan expects. After the classes: 73 tests, 0 failures, first run.
+
+### Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards; the runs used `-Dtest=<class> -Dsurefire.failIfNoSpecifiedTests=false`)
+
+| Mutation | Result |
+|---|---|
+| **Plan:** `SeatsSold` mapped to `HELD` in `FactMapper` | 2 failures: `mapsSeatsSoldToSold` and `aStrayReasonOnAHeldOrSoldFactIsDropped` |
+| **Plan:** frames end with `\r\n\r\n` instead of `\n\n` in `SseFrames` | 9 failures of 11, among them `framesMatchTheGoldenFileByteForByte` and `dataIsOneLineEvenWhenASeatKeyContainsANewline` |
+| canonical check of the event id removed (`return Optional.of(id)`) | 1 failure, `ignoresNonUuidEventId`, argument 7 of 9: the upper-case form of the real id (read from the log). the other eight arguments (among them `1-1-1-1-1` and the short and long forms) stay rejected by the length test and the parser, which this mutation leaves in place |
+| seat limit `> MAX_SEATS + 1` | 1 failure, `ignoresMoreThan100SeatsOrASeatKeyLongerThan100` (line of the 101-seat assertion) |
+| key limit `> MAX_SEAT_KEY_LENGTH + 1` | 1 failure, the same test (line of the long-key assertion) |
+| `reason` kept for HELD and SOLD (`status == AVAILABLE` test removed in the mapper) | 1 failure, `aStrayReasonOnAHeldOrSoldFactIsDropped` |
+| `isIntegralNumber()` test removed from the version check (`canConvertToLong()` kept) | 1 failure, `ignoresAVersionThatIsNotAnIntegerLiteral`, argument 4 of 7: `5921.0`. So Jackson 3 `canConvertToLong()` is true for a float with an integral value (measured), and `isIntegralNumber()` is what keeps the strict integer rule |
+| `reason` written for any status in `SseFrames` (`status == AVAILABLE` test removed) | 1 failure, `noReasonFieldOnHeldOrSold` |
+| `isString()` test removed from the seat element check | red: `ignoresAnEmptySeatListOrASeatThatIsNotText` fails with `JsonNode 'BooleanNode' method stringValue() cannot convert value true to java.lang.String` |
+
+The last row is a finding about Jackson 3 (measured): `JsonNode.stringValue()` **throws** on a node that is not a string, so every accessor in `FactMapper` sits behind an `isString()` or `isIntegralNumber()` test; that is what keeps "never throws" true.
+
+Harness note: my first mutation harness restored a file by a reverse edit; for the "reason kept" row the reverse string matched twice, the restore failed, and `FactMapper.java` stayed mutated for the next run (the version row), whose first result therefore carried a second failure that belonged to the earlier mutation. I reset the file from the index (`git checkout -- <file>`, the Task 2 files were staged), made the harness restore from a saved copy of the file, re-ran the "reason kept" and the `isString()` rows on a clean file and re-ran the version row (a separate run, the one in the table). `git diff --stat` after every run was empty for the file just mutated.
+
+### Decisions where the plan is silent, and deviations
+
+1. **Plan: the fact must be an object with `seats`, `eventId`; nothing said about `version`, an empty `seats`, or the `reason`.** Chosen and pinned by tests: an **empty `seats` array, a seat that is not text, and a missing or non-integer `version` (text, 5921.0, 5921.5, boolean, array, above `long`) make the whole fact ignored**; a `SeatsReleased` with a **missing or unknown `reason` still becomes AVAILABLE with `reason` null** (a release is not lost over a label); a `reason` on a Held or Sold fact is dropped. The version rule is strict although `version` is informational (D3): `SeatChange.version` is a primitive `long`, a missing value would have to be invented, and an ignored fact is logged by the consumer (Task 4) where an invented 0 would not be.
+2. **Event id: only the canonical lower-case 36-character form is accepted** (`UUID.fromString` alone accepts `1-1-1-1-1`); an upper-case id is ignored. Seat-inventory writes `UUID.toString()`, so this matches the only producer (read, `SeatMessages.SeatFact`).
+3. **`CloseReason` is nested in `StreamEvent`** (the plan lists it under `StreamEvent.java` and names no file for it): `StreamEvent.CloseReason`. `Ping` is a record with no components.
+4. **`SeatChange` copies its seat list** (`List.copyOf`) and refuses null `eventId` and `status`: one instance is shared by every subscriber of an event, across threads. It does **not** check "reason only when AVAILABLE": the mapper never builds one and the writer drops it (tested), so the rule lives in the two places that matter.
+5. **`SseFrames` stays package-private** (Task 1 shell) with a static `frame(StreamEvent)`; the test lives in package `web`. The data object is an insertion-ordered `ObjectNode`, so the golden order is the order of the `put` calls; I did not try a `Map` (not measured whether Jackson 3 would sort it). `reason` is written only when the status is AVAILABLE and the reason is not null.
+6. **`SseFrames.frame` writes the enum name for every `CloseReason`, including `CLIENT` and `ERROR`**, which are not wire values (D2 lists OVERFLOW, RESTART, TOKEN_EXPIRED, SHUTDOWN, and only those four are pinned by test). Task 5 must not send the other two; nothing enforces it yet.
+7. **Golden file** `services/realtime/src/test/resources/contract/stream-frames.txt`: LF only, every frame ends in a blank line including the last (the file ends `}\n\n`, measured with `od -c`), five frames, event id `e0000000-0000-4000-8000-000000000001` (the dev event of the repo), field `eventId`, no `"key"` field. **`.gitattributes` has no rule for it** (it covers `pacts/*.json` and `*.sh` only; the file is outside this task's list, so I did not edit it): `core.autocrlf` is `false` on this machine (measured), but a Windows clone with `autocrlf=true` would check the file out with CRLF and `framesMatchTheGoldenFileByteForByte` would go red there (inferred, not run). A line `services/realtime/src/test/resources/contract/*.txt text eol=lf` would close it; the Task 7 web test reads the same file.
+8. **Test envelopes** are built from format strings (`"key":"%s"` with the id as an argument), so no UUID sits behind a `key` in the source text (the gitleaks rule). gitleaks is not installed here, so the rule itself was not run on these files (not verified).
+9. **`FactMapper`** is a public final class with a no-argument constructor and an instance method `toChange`, as the plan's table reads; it takes only what the envelope carries (`type` and `payload`); the envelope `key` is not used.
+
+### Not verified in Task 2
+
+- gitleaks on the new test files (not installed).
+- A checkout with `autocrlf=true` (see 7).
 
 ## Task 3
 
