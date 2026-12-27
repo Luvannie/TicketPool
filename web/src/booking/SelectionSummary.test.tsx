@@ -34,15 +34,21 @@ describe('SelectionSummary', () => {
     expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1, A:1:2'));
   });
 
-  it('hides the live region from the eye and shows the same text, hidden from assistive technology', () => {
+  it('renders the counter and the notice once, in one visible status region', () => {
     const { container } = render(<SelectionSummary selection={selection(['A:1:1'], { kind: 'limit' })} />);
 
-    const live = screen.getByRole('status');
-    expect(live).toHaveClass('visually-hidden');
-    const visible = container.querySelector('[aria-hidden="true"]');
-    expect(visible).not.toBeNull();
-    expect(visible).not.toHaveClass('visually-hidden');
-    expect(visible?.textContent).toBe(live.textContent);
+    expect(screen.getByRole('status')).not.toHaveClass('visually-hidden');
+    expect(screen.getAllByText(selectionText.limit(8), { exact: false })).toHaveLength(1);
+    expect(screen.getAllByText(selectionText.counter(1, 8), { exact: false })).toHaveLength(1);
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('puts an extra notice into the same status region as its own element', () => {
+    render(<SelectionSummary selection={emptySelection} extraNotice="Không cập nhật được" />);
+
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(within(screen.getByRole('status')).getByText('Không cập nhật được')).toBeInTheDocument();
+    expect(within(screen.getByRole('status')).getByText(selectionText.none)).toBeInTheDocument();
   });
 
   it('adds nothing that a seat query of the page could match', () => {

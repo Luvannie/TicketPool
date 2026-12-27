@@ -1,7 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { User } from 'oidc-client-ts';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { StrictMode } from 'react';
+import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const removeUser = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -26,7 +27,8 @@ vi.mock('../auth/userManager', () => ({
 import { AuthProvider } from '../auth/AuthContext';
 import { userManager } from '../auth/userManager';
 import { useAuth } from '../auth/useAuth';
-import { selectionText } from '../booking/text';
+import { bookingView } from '../booking/fixtures';
+import { paymentModeLabels, panelText, problemText, selectionText } from '../booking/text';
 import { EventDetailPage } from './EventDetailPage';
 
 const event = { id: 'e1', title: 'Đêm nhạc', startsAt: '2027-01-01T19:00:00Z', venue: { id: 'v1', name: 'Nhà hát' } };
@@ -294,5 +296,196 @@ describe('EventDetailPage seat selection', () => {
     await waitFor(() => expect(status('A:1:1')).toBe('available'));
     expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('status')).toHaveTextContent(selectionText.none);
+  });
+});
+
+describe('EventDetailPage booking panel', () => {
+  const clicker = () => userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) });
+  const seatButton = (key: string) => screen.getByRole('button', { name: 'Ghế ' + key });
+  const created = () => Promise.resolve(json(bookingView({ id: 'b1', eventId: 'e1' }), 202));
+  const sent = (post: { body: string }) => JSON.parse(post.body) as Record<string, unknown>;
+
+  function stubBookingApi(seats: SeatsReply, post: (n: number) => Promise<Response>) {
+    const posts: { headers: Record<string, string>; body: string }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push({ headers: init.headers as Record<string, string>, body: init.body as string });
+          return post(posts.length);
+        }
+        const id = /events\/(e\d)/.exec(url)?.[1] ?? 'e1';
+        if (url.endsWith('/layout')) return Promise.resolve(json({ ...layout, eventId: id }));
+        if (url.endsWith('/seats')) return Promise.resolve(seats());
+        return Promise.resolve(json({ ...event, id, title: 'Sự kiện ' + id }));
+      }),
+    );
+    return posts;
+  }
+
+  function BookingStub() {
+    return <p>{'đơn ' + (useParams().id ?? '')}</p>;
+  }
+  function Go() {
+    const navigate = useNavigate();
+    return <button onClick={() => void navigate('/events/e2')}>go</button>;
+  }
+  function renderBookingPage(options: { strict?: boolean } = {}) {
+    const tree = (
+      <MemoryRouter initialEntries={['/events/e1']}>
+        <AuthProvider>
+          <Session />
+          <Go />
+          <Routes>
+            <Route path="/events/:id" element={<EventDetailPage />} />
+            <Route path="/bookings/:id" element={<BookingStub />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    render(options.strict ? <StrictMode>{tree}</StrictMode> : tree);
+  }
+
+  beforeEach(() => sessionStorage.clear());
+
+  it('posts the event id, the selected seats and the chosen test mode, then opens the booking', async () => {
+    const posts = stubBookingApi(() => json(snapshot('AAA')), created);
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:3'));
+    await user.click(seatButton('A:1:1'));
+    await user.click(screen.getByRole('radio', { name: paymentModeLabels.test_declined }));
+
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+
+    expect(await screen.findByText('đơn b1')).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
+    expect(sent(posts[0])).toEqual({ eventId: 'e1', seats: ['A:1:3', 'A:1:1'], paymentToken: 'test_declined' });
+    expect(posts[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('a network failure keeps the selection, and the retry sends the same key and body even when the next snapshot shows those seats held', async () => {
+    let seats = 'AAA';
+    const posts = stubBookingApi(
+      () => json(snapshot(seats)),
+      (n) => (n === 1 ? Promise.reject(new TypeError('Failed to fetch')) : created()),
+    );
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:2'));
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+
+    seats = 'HHA';
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await waitFor(() => expect(status('A:1:1')).toBe('held'));
+
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
+    expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: panelText.retry }));
+
+    expect(await screen.findByText('đơn b1')).toBeInTheDocument();
+    expect(posts).toHaveLength(2);
+    expect(posts[1].headers['Idempotency-Key']).toBe(posts[0].headers['Idempotency-Key']);
+    expect(posts[1].body).toBe(posts[0].body);
+    expect(sent(posts[0]).seats).toEqual(['A:1:1', 'A:1:2']);
+  });
+
+  it('a 401 on create signs the session out', async () => {
+    stubBookingApi(() => json(snapshot('AAA')), () => Promise.resolve(json({}, 401)));
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+
+    await waitFor(() => expect(screen.getByText('signed-out')).toBeInTheDocument());
+    expect(removeUser).toHaveBeenCalled();
+  });
+
+  it('resumes pruning with the newest snapshot as soon as a rejected request ends the suspension', async () => {
+    let seats = 'AAA';
+    let answer: (response: Response) => void = () => {};
+    stubBookingApi(
+      () => json(snapshot(seats)),
+      () => new Promise<Response>((resolve) => { answer = resolve; }),
+    );
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:2'));
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+    seats = 'HAA';
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await waitFor(() => expect(status('A:1:1')).toBe('held'));
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
+
+    await act(async () => { answer(json({ code: 'INVALID_BOOKING_REQUEST' }, 400)); });
+
+    await waitFor(() => expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'false'));
+    expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.rejected);
+  });
+
+  it('forgets a failed request of one event when the user moves to another event', async () => {
+    stubBookingApi(() => json(snapshot('AAA')), () => Promise.reject(new TypeError('Failed to fetch')));
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+    expect(await screen.findByRole('button', { name: panelText.retry })).toBeInTheDocument();
+
+    await act(async () => { screen.getByText('go').click(); });
+
+    expect(await screen.findByText('Sự kiện e2')).toBeInTheDocument();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: panelText.retry })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: panelText.submit })).toBeDisabled();
+  });
+
+  it('shows no panel and one status region when the event is not open', async () => {
+    stubApi(() => json({ code: 'EVENT_NOT_OPEN' }, 404));
+
+    renderPage();
+
+    expect(await screen.findByText('Chưa mở bán.')).toBeInTheDocument();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('puts a failed seat refresh into the one status region of the panel', async () => {
+    let fail = false;
+    stubApi(() => (fail ? json({}, 500) : json(snapshot('AAA'))));
+    renderPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+
+    fail = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+
+    const notice = await screen.findByText('Không cập nhật được trạng thái ghế.');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toContainElement(notice);
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.none);
+  });
+
+  it('under StrictMode one click sends one POST and opens the booking', async () => {
+    const posts = stubBookingApi(() => json(snapshot('AAA')), created);
+    renderBookingPage({ strict: true });
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+
+    expect(await screen.findByText('đơn b1')).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
   });
 });

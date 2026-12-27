@@ -101,7 +101,16 @@ export const panelText = {
   submit: 'Giữ ghế',
   submitBusy: 'Đang giữ ghế…',
   submitHint: 'Hãy chọn ít nhất một ghế.',
-  retry: 'Thử lại',
+  retry: 'Gửi lại đúng yêu cầu vừa rồi',
+} as const;
+
+export const bookingPageText = {
+  loading: 'Đang tải đơn đặt chỗ…',
+} as const;
+
+export const sessionText = {
+  headline: 'Phiên đăng nhập đã hết hạn',
+  detail: 'Hãy đăng nhập lại để xem đơn đặt chỗ này.',
 } as const;
 
 export const cancelText = {

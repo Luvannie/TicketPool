@@ -7,14 +7,18 @@ function announcement({ seats, notice }: SeatSelection): string {
   return counter + '. ' + (notice.kind === 'limit' ? selectionText.limit(MAX_SEATS) : selectionText.lost(notice.seats.join(', ')));
 }
 
-export function SelectionSummary({ selection }: { selection: SeatSelection }) {
-  const text = announcement(selection);
+interface SelectionSummaryProps {
+  selection: SeatSelection;
+  extraNotice?: string;
+}
+
+export function SelectionSummary({ selection, extraNotice }: SelectionSummaryProps) {
   return (
     <div className="selection-summary">
-      <p role="status" className="visually-hidden">
-        {text}
-      </p>
-      <p aria-hidden="true">{text}</p>
+      <div role="status">
+        <p>{announcement(selection)}</p>
+        {extraNotice && <p>{extraNotice}</p>}
+      </div>
       {selection.seats.length > 0 && (
         <ul aria-label={selectionText.listLabel} className="selection-list">
           {selection.seats.map((seat) => (

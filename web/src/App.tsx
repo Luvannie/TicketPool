@@ -4,6 +4,7 @@ import { useAuth } from './auth/useAuth';
 import { CallbackPage } from './auth/CallbackPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventDetailPage } from './pages/EventDetailPage';
+import { BookingPage } from './pages/BookingPage';
 import { EventListPage } from './pages/EventListPage';
 
 function Shell() {
@@ -39,6 +40,7 @@ function Protected() {
     <Routes>
       <Route path="/" element={<EventListPage />} />
       <Route path="/events/:id" element={<EventDetailPage />} />
+      <Route path="/bookings/:id" element={<BookingPage />} />
       <Route path="*" element={<p>Không tìm thấy trang.</p>} />
     </Routes>
   );

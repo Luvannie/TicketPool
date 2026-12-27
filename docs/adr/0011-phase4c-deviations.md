@@ -299,7 +299,91 @@ Số "đỏ" là số test thấy `×` trong output của lệnh vitest chỉ ch
 - `retry()` gửi lại **body đã đóng băng** dù người dùng đã đổi lựa chọn ghế sau lỗi; nút "Thử lại" ở Task 5 nên nói rõ gửi lại yêu cầu cũ (rủi ro giao diện, chưa có UI).
 - Cách diễn đạt tiếng Việt của mọi chuỗi mới chưa được người bản ngữ đọc lại.
 
-## Task 5
+## Task 5 – Trang đặt chỗ, panel chế độ thanh toán, xác nhận hủy, route (2026-12-27, nhánh feat/phase4c-ui)
+
+Lệnh chạy trong `web/`; log nằm ngoài repo (thư mục tạm của phiên). Không chạy Maven, Docker hay script nào; không đụng `pacts/`, `web/package.json`, `web/package-lock.json` (measured: `git status --porcelain` rỗng cho ba đường dẫn này sau `npm run test:pact`).
+
+### Đỏ trước (measured)
+
+1. `SelectionSummary`: viết test mới trước, chạy với bản cũ (lấy từ `git show HEAD:`): `2 failed | 5 passed (7)` (hai test mới: một nơi duy nhất cho bộ đếm, thông báo phụ nằm trong cùng vùng status). Sau khi cài bản mới: `7 passed`.
+2. `BookingPanel.test.tsx` và `BookingPage.test.tsx`: đỏ vì **import không phân giải được** (`./BookingPanel`, `./BookingPage`; `Test Files 1 failed, no tests`). Đúng như kế hoạch: module thiếu là một lỗi import đỏ. Sau khi cài đặt cả hai tệp xanh ngay ở lần chạy đầu (17 và 38 test): tôi không thấy từng test đỏ riêng lẻ; bằng chứng răng nằm ở bảng teeth.
+3. `EventDetailPage.test.tsx` (khối mới): `8 failed | 12 passed (20)`. Sáu test đỏ vì không tìm thấy nút "Giữ ghế" hoặc radio (chưa gắn panel), hai test đỏ vì `getAllByRole('status')` ra 2 phần tử (bộ đếm và thông báo ghế riêng). Sau khi gắn panel: `20 passed`.
+
+### Xanh (measured)
+
+- `npm test` (`--silent=false`): exit 0, **21 files, 337 tests** (từ 19 files, 270 tests: +67 = `SelectionSummary` +1, `BookingPanel` 17, `BookingPage` 41, `EventDetailPage` +8). Không có khối `stdout |`/`stderr |`, không có `not wrapped in act` hay `Warning` trong log; dòng dài nhất của log **131** ký tự (giới hạn 100000; không chạy Maven nên không có số Java).
+- `npm run typecheck`, `npx oxlint`: exit 0, oxlint không in gì. `npm run test:pact`: 1 file, 4 tests. `npm run build`: exit 0, **132 modules** (từ 117), JS 350.32 kB (gzip 106.90 kB; trước đó 334.60 kB), CSS 1.43 kB (sau khi thêm `width: fit-content` cho h1; bản dựng trước đó 1.39 kB).
+- Chiến lược kiểm tra bằng trình duyệt thật: xem mục riêng bên dưới.
+
+### Teeth (measured)
+
+Các tệp xanh đã `git add` trước mỗi mutation; sau mỗi mutation `git checkout --` tệp và `git diff` của nó rỗng (đã kiểm sau cả 19 lần chạy mutation, gồm lần chạy lại mutation 3 sau khi tách bảng "cancel control" thành hai bảng; lần chạy lại đỏ ở "has no cancel control in CONFIRMING"). Số "đỏ" là số test thấy FAIL trong output của lệnh vitest chỉ chạy tệp test nêu.
+
+| # | Mutation | Kết quả |
+|---|---|---|
+| 1 | bọc `HoldCountdown` trong `role="status"` (kế hoạch: đặt trong vùng live) | đỏ 2: "is not inside a live region and reaches 0:00…" và "says it could not confirm a cancel…" (hai vùng status) |
+| 2 | bỏ bước hỏi (nút "Hủy đặt chỗ" gọi thẳng `onConfirm`) (kế hoạch) | đỏ 8: "asks first, focuses…" và 7 test hủy khác |
+| 3 | `canCancel: true` cho CONFIRMING (kế hoạch) | đỏ 3: "has no cancel control in CONFIRMING" và hai test hủy phụ thuộc |
+| 4 | StrictMode: xóa `mounted.current = true` trong effect của `useCreateBooking` | đỏ 1: "under StrictMode one click sends one POST and opens the booking" (không điều hướng) |
+| 5 | bỏ `resetCreate()` khỏi effect `clear` | đỏ 1: "forgets a failed request of one event when the user moves to another event" |
+| 6 | bỏ `pruningSuspended` khỏi deps của effect prune | đỏ 1: "resumes pruning with the newest snapshot…" |
+| 7 | bỏ điều kiện `!pruningSuspended` | đỏ 2: "a network failure keeps the selection, and the retry…" và "resumes pruning…" |
+| 8 | bỏ `forgetBooking` khi terminal | đỏ 2: "forgets the idempotency key… once" và "really rotates the key…" |
+| 9a | `HoldCountdown` nhận `skewMs={0}` | đỏ 1: test đếm ngược theo đồng hồ server |
+| 9b | `presentBooking(current, nowMs)` không cộng skew | đỏ 1: "measures the delay notice on the server clock" |
+| 10 | bỏ effect focus-lúc-đến (lần đầu) | **XANH (không đỏ)**: effect thứ hai (`canCancel` false và `activeElement === body`) cũng focus h1 lúc mount nên che effect đầu. Thêm test "takes focus from whatever had it before the page opened" (một nút `autoFocus` đứng trước); chạy lại: đỏ 1 |
+| 11 | `hidden = false` (booking cũ vẫn được trình bày sau 404) | **XANH (không đỏ)** với test "a 404 after the booking was shown…" (thứ tự nhánh render đã che nó). Thêm test "moves focus to the heading when a 404 replaces the booking under an open confirmation"; chạy lại: đỏ 1 |
+| 12 | `canRetry = problem !== null` | đỏ 3: "has no retry button after a 400/422/403" |
+| 13 | bỏ `aria-busy` | đỏ 1 |
+| 14 | StrictMode: "chạy một lần" bằng ref trong effect đầu của `usePolling` (tệp của Task 4, chỉ để thử) | đỏ 4: "a confirmed cancel under double effects…" (BookingPage), "under StrictMode one click…" (EventDetailPage) và hai test đổi `id` (khóa đổi cũng bị chặn: phụ, đúng như dự kiến) |
+
+Lần chạy đầu của mutation 14 viết sai (`started` chưa khai báo, `ReferenceError` làm đỏ mọi test): tôi bỏ kết quả đó và chạy lại với ref được khai báo; chỉ số liệu của lần sau được ghi ở trên.
+
+**Giới hạn của hai test StrictMode (measured):** khẳng định "một POST" và "một lần hủy" không có răng riêng: `inFlight` che mọi lần gửi đôi, và `submit`/`cancel` chỉ được gọi từ trình xử lý bấm nút, không từ effect, nên không có mutation hợp lý nào làm StrictMode gửi hai lần. Thứ hai test thật sự bắt là mutation 4 (cờ `mounted` không phục hồi) và 14 (effect "chạy một lần"). Các khẳng định đếm vẫn giữ để chặn hồi quy nếu sau này ai đó đưa lệnh gửi vào effect.
+
+### Kiểm tra trên trình duyệt thật (measured, không commit)
+
+Một spec Playwright tạm (`web/e2e/tmp-task5.spec.ts`, đã xóa; `git status` sạch) chạy một lần với stack đang chạy (`npm run dev` do Playwright dựng, đăng nhập alice). Ghế đã bán: **C:4:16** (ghế trống cuối cùng trong DOM; một lần duy nhất, `test_ok`). Đo được:
+
+- `/bookings/00000000-0000-4000-8000-000000000000`: tiêu đề "Không tìm thấy đơn đặt chỗ" có focus (`H1`), 1 vùng status và 1 alert, link "Về danh sách sự kiện".
+- Trang sự kiện: 207 ghế trống (C:4:13 đã bán từ trước), bấm ghế cuối: một vùng status "Đã chọn 1/8 ghế", danh sách ghế, panel dưới bản đồ ghế.
+- Bấm "Giữ ghế": đúng một `POST http://localhost:5173/api/bookings` (mọi POST còn lại là của Keycloak); URL `/bookings/024f7a76-3c52-449d-9648-968fcab713cd`; tiêu đề lần lượt "Đang tải đơn đặt chỗ…", "Đang giữ ghế cho bạn", "Đang xác nhận đặt chỗ", "Đặt chỗ thành công" (PAYMENT_PENDING trôi qua giữa hai lần poll, như F7); focus ở `H1 tabindex=-1`; 1 status, 0 alert; "Ghế C:4:16. Tổng cộng $25.00. Mã tham chiếu 024f7a76-…".
+- Lỗi console duy nhất: một "404 (Not Found)" của GET booking không tồn tại ở bước đầu (mong đợi).
+- Stack vẫn phục vụ view cũ mười khóa: **không có `holdExpiresAt`**, nên bộ đếm ngược chưa hiện trên trình duyệt (chỉ có test với fixture). Chưa chạy trên trình duyệt: hủy, FAILED, test_slow, test_declined (Task 7).
+- Việc F15 (token có role `customer`) hết là suy luận: POST trả thành công cho alice (measured, `POST /api/bookings` ra booking CONFIRMED).
+
+### Bundle sản xuất (bàn giao 6, measured, `grep -F` trên `dist/assets/index-*.js`)
+
+Có (đối chứng dương): `tp.idem.v1`, `/api/bookings`, `Idempotency-Key`, `SEAT_ALREADY_HELD`, `bookings/`, `paymentToken`, `test_declined`, và chuỗi UTF-8 "Giữ ghế". Không có (0 dòng khớp): `a04a11f9`, `ee6949e5`, `3aedf436`, `5b0f4d1e`, id sự kiện `e0000000-0000-4000-8000-000000000001`, `createSession`, `testing-library`, `vitest`, `data-testid`, `PENDING_WIRE`, `CONFIRMED_WIRE`, `bookingView`, `04:08:17`, `03:58:16`, `jest-dom`, `vi.fn`. Chạy trên `index-B9ikdNGz.js`, bản dựng cuối của cây được commit (một lần chạy trước đó trên bản dựng trước khi thêm CSS `fit-content` cho cùng kết quả). Phép kiểm ở Task 4 rỗng nghĩa; lần này có ý nghĩa vì `tp.idem.v1` đã nằm trong bundle (`rg` không có trong Git Bash của máy này, nên dùng `grep -F`).
+
+### Lệch so với kế hoạch (Task 5)
+
+1. **`text.ts` đổi (không có trong danh sách tệp).** `panelText.retry` từ "Thử lại" thành "Gửi lại đúng yêu cầu vừa rồi" (bàn giao 4: nút gửi lại yêu cầu đóng băng, cùng khóa); thêm `bookingPageText.loading` và `sessionText` (tiêu đề và chi tiết cho màn 401). Nút "Giữ đặt chỗ" giữ nguyên chữ của Task 4; lời dặn của người điều phối ghi "Giữ booking".
+2. **`SelectionSummary` đổi (bàn giao 5).** Một `<div role="status">` nhìn thấy được, chứa một `<p>` (bộ đếm và thông báo) và `<p>` phụ `extraNotice`; bỏ bản sao `aria-hidden` và `.visually-hidden` (không còn ai dùng, xóa khỏi `index.css`). Test cũ "hides the live region…" được thay bằng hai test (một nơi duy nhất; thông báo phụ cùng vùng). Panel render `SelectionSummary`; `EventDetailPage` không render nó riêng nữa.
+3. **Thông báo ghế gộp vào cùng một vùng status.** Trước: `<p role="status">` riêng cho "Không cập nhật được trạng thái ghế." đứng cạnh vùng của bộ đếm (hai vùng polite cùng lúc). Nay: khi làm mới ghế lỗi, câu đó là phần tử con của vùng status của panel (`extraNotice`); khi sự kiện chưa mở bán thì **không render panel** và "Chưa mở bán." là vùng status duy nhất. Chuỗi cũ giữ nguyên chữ; các test cũ dùng `findByText` nên không đổi.
+4. **`BookingPanel` nhận `eventId` và `onSubmit(body)`** (kế hoạch ghi "controlled, props: selection, token, submit state"), để test cấp panel kiểm được thân yêu cầu thật. Thêm `extraNotice`. Panel nằm **sau** bản đồ ghế để thứ tự Tab đi từ ghế tới panel.
+5. **Nút gửi lại chỉ cho `network` và `server`** (mọi lỗi mà server có thể đã thấy yêu cầu); 400, 403, 422 không có nút. Có `type="button"`.
+6. **`BookingStatus` render các mảnh đã chọn, không render `Presentation`** (cùng component phải vẽ màn tải, 404 và 401 không phải `Presentation`). Hình dạng: một `<div role="status">` luôn mounted chứa `<h1 tabIndex=-1>` và chi tiết khi `live === 'status'`; một `<p role="alert" key>` anh em chứa chi tiết khi `live === 'alert'`. `h1` là một nút DOM suốt từ tải tới mọi trạng thái (test: vẫn là phần tử có focus sau PENDING sang FAILED). Hệ quả (inferred): mỗi lần đổi trạng thái, trình đọc màn hình đọc cả tiêu đề lẫn chi tiết.
+7. **Một khe alert, thứ tự ưu tiên:** 404 hoặc trạng thái thất bại, rồi lỗi hủy, rồi lỗi tải; không bao giờ render alert với chuỗi rỗng (401 cho `''`). Lỗi hủy "không chắc chắn" (mạng, 5xx) chỉ hiện khi booking còn hủy được; lỗi 409 vẫn hiện sau khi làm mới làm nút hủy biến mất.
+8. **`BookingPage` = `useParams` + `<BookingScreen key={id}>`** nên focus, trạng thái hỏi hủy và lỗi đặt lại khi đổi id. `useCancelBooking` được gọi ở trang (không ở `CancelControl`) để thông báo 409 sống sau khi nút biến mất. Đồng hồ trang: một `setInterval` 1 s, dừng khi booking terminal (`ended`; trên màn 404 và 401 `ended` là false nên nhịp 1 s vẫn chạy dù polling đã dừng ở 404, vô hại); `serverNowMs = nowMs + skewMs` cho `presentBooking` và bộ đếm (`HoldCountdown` thuần; vì `Date.now()` trong render bị oxlint cảnh báo). Bộ đếm chỉ hiện khi PAYMENT_PENDING và `holdExpiresAt` truthy (test cho view cũ không có khóa).
+9. **Focus:** h1 nhận focus lúc đến (vô điều kiện, kể cả khi đang tải); "Giữ đặt chỗ" đóng và trả focus về nút "Hủy đặt chỗ"; trả lời "Có, hủy" đưa focus về h1; nếu điều khiển biến mất dưới tay người dùng (`canCancel` đổi sang false) và focus rơi về `body` thì h1 nhận focus.
+10. **Màn 401 và 404 riêng.** 404: tiêu đề "Không tìm thấy đơn đặt chỗ", một alert, link về danh sách; kiểm 404 trước dữ liệu cũ. 401: tiêu đề "Phiên đăng nhập đã hết hạn" trong vùng status, không alert; `useSessionGuard` (đã nằm trong hook) đăng xuất, rồi `Protected` thay trang bằng lời nhắc đăng nhập có sẵn. Màn 401 vì thế chỉ hiện giữa lúc nhận 401 và lúc đăng xuất xong (inferred); test dùng `signOutLocally` giả không xóa người dùng để thấy được màn đó.
+11. **Test trang không dùng `createSession` của `testing.tsx`**: `Where` của nó render `<output>` có role status ngầm định, làm "đúng một vùng status" sai. Test trang dùng `AuthContext.Provider` trực tiếp (`signOutLocally` giả); hai test dùng `App` thì dùng `vi.mock('../auth/userManager')` sao từ `EventDetailPage.test.tsx`. `sessionStorage.clear()` trong `beforeEach` (kho khóa là singleton).
+12. **Tệp ngoài danh sách của kế hoạch:** `text.ts`, `SelectionSummary.tsx`, `SelectionSummary.test.tsx` (mục 1 và 2). Không đụng `auth/*`, `api/*` hay hook của Task 4 (mutation 4 và 14 chỉ tạm thời, đã khôi phục).
+
+### Bàn giao từ Task 4 (trạng thái)
+
+1. `reset()` khi đổi `id`: **xong** (cùng effect `clear`, deps `[id, resetCreate]`; mutation 5). 2. `pruningSuspended` trong deps của effect prune: **xong** (mutation 6, 7). 3. `useSessionGuard`: không gọi lại ở trang; test 401 cho create, cancel và load đều xanh. 4. Nhãn nút gửi lại: **xong** (mục 1 và 5). 5. Bộ đếm hai lần trong DOM: **xong** (mục 2). 6. Bundle: **xong** (mục trên). 7. StrictMode: **xong** (hai test, hai mutation; giới hạn nêu ở trên).
+
+### Chưa kiểm (Task 5)
+
+- Không dùng trình đọc màn hình: "announced" chỉ được kiểm ở mức nội dung và role trong jsdom; thứ tự và độ ồn của thông báo (tiêu đề trong vùng status cộng alert) là guess.
+- Chưa có trình duyệt thật cho: hủy (xác nhận, 409), FAILED/CARD_DECLINED, test_slow, bộ đếm ngược với `holdExpiresAt` thật (stack chưa có trường này), 401 giữa phiên, StrictMode trong `npm run dev` (trình duyệt thật chạy dev có StrictMode: đã dùng cho lần chạy trên, không thấy POST thứ hai, nhưng đó là một lần chạy, không phải bằng chứng đầy đủ).
+- Sau khi hủy thành công nút "Hủy đặt chỗ" xuất hiện lại trong khoảng thời gian của một lần làm mới (inferred từ mã); bấm lại sẽ gửi một POST cancel nữa (server trả 200 idempotent theo F8).
+- `pruningSuspended` giữ true sau lỗi 403 (`keepKey` true) cho tới lần gửi hoặc `reset()` kế tiếp (inferred từ `useCreateBooking`, không có test).
+- Vòng focus ở `h1`: `:focus-visible` hiện khi vào trang bằng điều hướng bằng script (ảnh 404) và không hiện sau cú nhấp chuột (ảnh "Đặt chỗ thành công"), theo heuristic của trình duyệt (measured bằng hai ảnh, chỉ Chromium). Cả hai ảnh chụp **trước** khi thêm `width: fit-content` cho h1: ở ảnh 404 vòng focus trải hết bề ngang; việc nó nay chỉ bao quanh chữ là inferred từ CSS, chưa xem lại trên trình duyệt.
+- Chữ tiếng Việt mới ("Gửi lại đúng yêu cầu vừa rồi", "Phiên đăng nhập đã hết hạn", "Đang tải đơn đặt chỗ…") chưa được người bản ngữ đọc lại.
+- Chưa có ảnh bằng chứng trong `docs/evidence/` (việc của Task 7, D16).
 
 ## Task 6
 

@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { useParams } from 'react-router';
 import { ApiError } from '../api/client';
+import type { PaymentTestToken } from '../api/types';
 import { describeApiError, isUnauthorized } from '../api/errors';
 import { eventsApi } from '../api/events';
 import { inventoryApi } from '../api/inventory';
 import { useAuth } from '../auth/useAuth';
+import { BookingPanel } from '../booking/BookingPanel';
+import { DEFAULT_PAYMENT_TOKEN } from '../booking/paymentModes';
 import { emptySelection, selectionReducer } from '../booking/seatSelection';
-import { SelectionSummary } from '../booking/SelectionSummary';
+import { useCreateBooking } from '../booking/useCreateBooking';
 import { SeatLegend } from '../components/SeatLegend';
 import { SeatMap } from '../components/SeatMap';
 import { countStatuses, statusesFromSnapshot } from '../components/seatStatus';
@@ -50,12 +53,16 @@ export function EventDetailPage() {
     () => (statuses ? new Set(Object.keys(statuses).filter((key) => statuses[key] === 'available')) : undefined),
     [statuses],
   );
+  const [paymentToken, setPaymentToken] = useState<PaymentTestToken>(DEFAULT_PAYMENT_TOKEN);
+  const create = useCreateBooking();
+  const { reset: resetCreate, pruningSuspended } = create;
   useEffect(() => {
     dispatch({ type: 'clear' });
-  }, [id]);
+    resetCreate();
+  }, [id, resetCreate]);
   useEffect(() => {
-    if (available) dispatch({ type: 'prune', available });
-  }, [available]);
+    if (available && !pruningSuspended) dispatch({ type: 'prune', available });
+  }, [available, pruningSuspended]);
 
   if (state.status === 'loading') return <p>Đang tải…</p>;
   if (state.status === 'error') {
@@ -69,26 +76,35 @@ export function EventDetailPage() {
   const { event, layout } = state.data;
   const seatTotal = layout.sections.reduce((n, s) => n + s.rows.reduce((m, r) => m + r.seatCount, 0), 0);
   const counts = statuses ? countStatuses(statuses) : undefined;
-  let seatNotice: string | undefined;
-  if (seats.error !== undefined && !isUnauthorized(seats.error)) {
-    seatNotice =
-      !seats.data && isNotOpen(seats.error) ? 'Chưa mở bán.' : 'Không cập nhật được trạng thái ghế.';
-  }
+  const seatsFailed = seats.error !== undefined && !isUnauthorized(seats.error);
+  const notOpen = seatsFailed && !seats.data && isNotOpen(seats.error);
+  const refreshNotice = seatsFailed && !notOpen ? 'Không cập nhật được trạng thái ghế.' : undefined;
   return (
     <>
       <h1>{event.title}</h1>
       <p>{event.venue.name}</p>
       <p>{seatTotal} ghế</p>
       {counts && <p>{counts.available} ghế trống</p>}
-      {seatNotice && <p role="status">{seatNotice}</p>}
+      {notOpen && <p role="status">Chưa mở bán.</p>}
       <SeatLegend showUnknown={!counts || counts.unknown > 0} />
-      <SelectionSummary selection={selection} />
       <SeatMap
         layout={layout}
         statuses={statuses}
         selected={selected}
         onToggle={(seat) => dispatch({ type: 'toggle', seat })}
       />
+      {!notOpen && (
+        <BookingPanel
+          eventId={id}
+          selection={selection}
+          paymentToken={paymentToken}
+          onPaymentTokenChange={setPaymentToken}
+          createState={create.state}
+          onSubmit={(body) => void create.submit(body)}
+          onRetry={() => void create.retry()}
+          extraNotice={refreshNotice}
+        />
+      )}
     </>
   );
 }
