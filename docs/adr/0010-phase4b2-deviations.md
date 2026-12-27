@@ -653,6 +653,83 @@ BUILD SUCCESS   (messaging 01:22, seat-inventory 02:13, payment 02:30, booking 0
 - **Đường Kafka.** Pact kiểm nội dung dòng outbox và topic; việc relay chuyển dòng đó lên Kafka và `ReplyListener` nhận nó vẫn do `ReplyKafkaTest` (booking) và `SeatCommandKafkaTest` và `PaymentCommandKafkaTest` phủ, không phải pact.
 - **`EnvelopeCodec` của test consumer là một thể riêng** (như `ReplyHandler.CODEC`, Task 4 mục 2): nếu bean của booking được tùy biến thì cả hai lệch mà test này không biết.
 
+## Task 7b – Message Pact: seat-inventory và payment đọc lệnh của booking (2026-12-27)
+
+Hai commit, như 7a: `4243842` (pom của payment, hai test consumer, hai file pact) và `test(contract): verify the command pacts against the real booking outbox` (lớp provider của booking và mục này). Nhãn: **measured** = tôi thấy trong output của lệnh trên cây này; **inferred**, **guess** như ADR 0009; nội dung chép từ kế hoạch mà chưa chạy lại ghi **plan (not re-run here)**.
+
+### Test đỏ trước (measured)
+
+- **Provider, đỏ vì thiếu file pact** (`t7b-red-prov`, `-pl services/booking -am test -Dtest=BookingCommandPactVerificationTest`, exit=1, `Tests run: 1, Failures: 0, Errors: 1`): `au.com.dius.pact.provider.junitsupport.loader.NoPactsFoundException: No Pact files were found to verify`. Reactor chỉ có booking: nếu có seat-inventory hay payment thì test consumer của chúng ghi pact trước và mất bằng chứng này. Lúc đó `pacts/` đã có hai file `booking-*.json` (provider khác), thông báo vẫn như trên vì pact-jvm lọc theo tên provider.
+- **Consumer của payment, đỏ biên dịch** (`t7b-red-pay`, exit=1): `COMPILATION ERROR ... package au.com.dius.pact.consumer does not exist` (và `.dsl`, `.junit5`). Lý do KHÁC kế hoạch ("đỏ vì thiếu lớp"): mọi lớp sản xuất (`PaymentMessages`, `EnvelopeCodec`) đã có; thứ thiếu là phụ thuộc `au.com.dius.pact.consumer:junit5` của payment (pact.version và provider junit5 đã được 7a thêm).
+- **Consumer của seat-inventory: không có lý do đỏ tự nhiên.** Phụ thuộc consumer đã có từ `CatalogClientPactTest` và `SeatMessages` đủ, nên test mới biên dịch và xanh ngay. Đỏ nhân tạo: `@JsonProperty("ownerX")` tạm trên `SeatMessages.HoldSeats.owner` (`t7b-red-seat`, exit=1, `Tests run: 3, Failures: 1`): `holdSeatsCarriesEverythingTheHandlerReads` `expected: "alice" but was: null` (`BookingCommandsPactTest.java:99`), hai ca còn lại xanh. Khôi phục bằng `git checkout`, `git diff` của `SeatMessages.java` rỗng. Đo thêm: pact-jvm ghi `pacts/seat-inventory-booking.json` ngay cả khi một test consumer đỏ (file hiện ra là untracked sau lần chạy đỏ). Nội dung file đó không được kiểm: hai test còn lại xanh nên chúng một mình cũng đủ sinh ra nó, nên đừng suy ra rằng interaction của một test đỏ được ghi vào. Tôi xóa file rồi sinh lại từ đầu.
+
+### Số đo (measured)
+
+`bash /tmp/tp-4b2/bg.sh t7bfull -pl services/booking,services/seat-inventory,services/payment -am verify`, chạy SAU mọi đột biến, khi `git diff` của mọi tệp nguồn, test và `pacts/` rỗng:
+
+```
+exit=0
+Tests run: 62,  Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 110, Failures: 0, Errors: 0, Skipped: 0   seat-inventory
+Tests run: 97,  Failures: 0, Errors: 0, Skipped: 0   payment
+Tests run: 545, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS   (messaging 01:20, seat-inventory 02:12, payment 02:30, booking 01:33, tổng 07:37)
+```
+
+- Cộng thêm so với 7a: seat-inventory 107 + 3 (`BookingCommandsPactTest`), payment 94 + 3 (`BookingCommandsPactTest`), booking 539 + 6 (`BookingCommandPactVerificationTest`); libs/messaging không đổi (62). Gateway và event-catalog không chạy trong lệnh này.
+- **Dòng log dài nhất:** 639 ký tự trong `t7bfull` (giới hạn 100000). Các lần chạy lẻ của Task này: 185 đến 332 (`t7b-twice1/2` 332, các lần có đột biến 185 đến 330).
+- **Hai file pact:** `pacts/seat-inventory-booking.json` (3 interaction, 6157 byte) và `pacts/payment-booking.json` (3 interaction, 6588 byte; đếm bằng `grep -c '"description"'`; kích thước là bản pact-jvm ghi trên Windows, có một CR ở dòng cuối, blob đã commit nhỏ hơn một byte). Mọi UUID là hằng `b0000000-0000-4000-8000-000000000001`, `e0000000-0000-4000-8000-000000000001` và `c0000000-0000-4000-8000-000000000001`; không timestamp. `grep -i 'timestamp\|email\|password\|token'` chỉ ra tên trường `paymentToken` và giá trị `test_ok` (token thử, không phải bí mật).
+
+### Chạy pact nhiều lần (measured)
+
+- **Consumer từ đầu rồi chạy lại** (`t7b-c1`, `t7b-c2`, `t7b-c3`; mỗi lần 3 + 3 test xanh): lần 2 chạy đè lên file có sẵn, `cmp` với bản chụp lần 1 ra IDENTICAL cho cả hai; xóa hai file, chạy lần 3 từ đầu, `cmp` lại IDENTICAL; sha256 `e87b4f89…` (seat-inventory-booking) và `d5e5dec6…` (payment-booking). Mọi ví dụ của matcher là hằng; một ví dụ sinh ngẫu nhiên làm file đổi mỗi lần chạy.
+- **Cả ba module, hai lần liên tiếp** (`t7b-twice1`, `t7b-twice2`, `-Dtest='*Pact*'`, exit=0 cả hai): seat-inventory 11 (`CatalogClientPactTest` 2 + `InventoryReplyPactVerificationTest` 6 + `BookingCommandsPactTest` 3), payment 7 (`PaymentReplyPactVerificationTest` 4 + `BookingCommandsPactTest` 3), booking 16 (`SeatInventoryReplyPactTest` 6 + `PaymentReplyPactTest` 4 + `BookingCommandPactVerificationTest` 6). Sau MỖI lần: `git diff --exit-code -- pacts` thoát 0, và `tr -d '\r' < pacts/<file> | cmp - <blob của HEAD>` ra giống cho cả sáu file trong `pacts/`. mtime của năm file đã đổi sau mỗi lần (file thật sự được ghi lại); `ticketpool-web-event-catalog.json` giữ nguyên mtime 09:21:19 ở cả hai lần vì không module nào trong ba module này ghi nó. Bằng chứng tôi dùng là `git diff --exit-code` cộng `cmp` đã bỏ CR, không phải `git status --porcelain` (lý do ngay dưới).
+- **Cảnh báo dương tính giả của `git status --porcelain -- pacts` trên Windows lặp lại (measured):** sau hai lần `git checkout -- pacts/...` của tôi (cuối đột biến e và h), cả hai lần chạy `*Pact*` đều cho ` M pacts/payment-booking.json` và ` M pacts/seat-inventory-booking.json` dù `git diff --exit-code` thoát 0 và nội dung (bỏ CR) bằng blob. `git add pacts` rồi `git diff --cached --stat -- pacts` in rỗng và `git status --porcelain -- pacts` về rỗng; `t7bfull` chạy tiếp sau đó cũng cho status rỗng. Khớp giải thích của 7a (index lưu kích thước của file làm việc; **inferred**). Bước CI vẫn là lệnh porcelain và chưa kiểm trên Linux.
+
+### Hai file cùng provider `booking` trong một `@PactFolder` (measured; chỗ kế hoạch ghi "chưa đo")
+
+pact-jvm nạp cả hai: `t7b-prov1` ra `Tests run: 6, Failures: 0` và log có ba khối "Verifying a pact between payment and booking [Using File ..\..\pacts\payment-booking.json]" cộng ba khối "Verifying a pact between seat-inventory and booking [Using File ..\..\pacts\seat-inventory-booking.json]", mỗi khối `has a matching body (OK)` và `has matching metadata (OK)`. **Không cần phương án `@Consumer` của kế hoạch.** Tên interaction của hai file khác nhau, nên một `@PactVerifyProvider` ứng với đúng một interaction. Nếu chỉ một file được nạp thì số test là 3, không phải 6.
+
+### Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout`, `git diff` của tệp đó rỗng)
+
+Mỗi đột biến đổi một trường mà BÊN ĐỌC của pact thật sự đọc (lưu ý 4 của người điều phối), và cột cuối nói vì sao.
+
+| # | Đột biến (tạm thời) | Lớp test chạy | Kết quả | Như dự đoán | Bên đọc có đọc trường này |
+|---|---|---|---|---|---|
+| a | `owner` thành `ownerId` trong `BookingMessages.HoldSeats` (booking) | `BookingCommandPactVerificationTest` | 1 đỏ trên 6: `a HoldSeats command`, `body: $.payload Actual map is missing the following keys: owner` | có | có: `SeatCommandHandler.hold` ném `MalformedMessageException` khi `owner` null (đọc mã) |
+| b | `long amountMinor` thành `double amountMinor` trong `BookingMessages.ChargePayment` | như trên | 2 đỏ trên 6: cả hai ca `a ChargePayment command ...`, `body: $.payload.amountMinor Expected 2500.0 (Decimal) to be an integer` | có | có: `EnvelopeCodec` từ chối số thực ở trường số nguyên (`EnvelopeCodecTest` và `PaymentCommandKafkaTest` có ca `10.0`; **inferred** từ việc hai test đó xanh trong `t7bfull`, chưa chạy riêng) |
+| c | `reason` thành `why` trong `BookingMessages.RefundPayment` | như trên | 1 đỏ trên 6: `a RefundPayment command`, `body: $.payload Actual map is missing the following keys: reason` | có | payment đọc `reason` nhưng chỉ ghi log (`PaymentMessages`: "reason chỉ để log", `LenientTextDeserializer`): payment không hỏng khi trường này mất, chỉ pact đỏ. Đúng là đỏ ở mức hợp đồng (**inferred**) |
+| d (thêm) | `CHARGE_PAYMENT = "ChargePaymentX"` | như trên | 2 đỏ trên 6: `body: $.type Expected 'ChargePaymentX' (String) to be equal to 'ChargePayment' (String)` | có | có: cả hai handler rẽ nhánh theo `envelope.type()` |
+| e (thêm) | đổi mọi `topic` trong hai file pact thành `nonsense.topic` (tay, không qua test consumer) | như trên | 6 đỏ trên 6: `metadata: Expected 'seat-inventory.commands' (String) to be equal to 'nonsense.topic'` (và `payment.commands`) | có (carry-over 1 của 7a: nhờ `MessageAndMetadata`, không phải String) | topic là thứ listener của hai bên nghe |
+| f (consumer) | `@JsonProperty("amount")` tạm trên `PaymentMessages.ChargePayment.amountMinor` (payment) | `BookingCommandsPactTest` của payment | 2 đỏ trên 3 (hai ca `ChargePayment`; `refundCarriesItsReason` xanh): khẳng định `amountMinor` ở `BookingCommandsPactTest.java:101` và `:114`; `git diff --exit-code -- pacts` rỗng | có | test consumer giải mã bằng record thật nên bắt được sự trôi ở phía đọc |
+| g (consumer) | `@JsonProperty("why")` tạm trên `PaymentMessages.RefundPayment.reason` | như trên | 1 đỏ trên 3: `refundCarriesItsReason` `expected: "EXPIRED_HOLD" but was: null` (`:127`); `git diff --exit-code -- pacts` rỗng | có | như hàng c |
+| h (CI) | đổi `MESSAGE_ID` ví dụ trong test consumer của payment từ `...0001` sang `...0002` (test vẫn xanh: 3 trên 3) | consumer của payment | `git diff --stat -- pacts` ra một file, 3 dòng thêm và 3 dòng bớt (`pacts/payment-booking.json`), `git status --porcelain` in ` M`, `git diff --exit-code` thoát khác 0 | có | bằng chứng cho bước CI: ví dụ đổi mà không commit lại pact làm CI đỏ |
+
+Hàng của seat-inventory ở mục "Test đỏ trước" (`@JsonProperty("ownerX")`) là đột biến phía consumer thứ ba.
+
+### Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 10 tham chiếu)
+
+1. **Đường dẫn test consumer của seat-inventory.** Kế hoạch ghi `src/test/java/dev/ticketpool/inventory/messaging/BookingCommandsPactTest.java` và "cùng thư mục với `CatalogClientPactTest`", nhưng `CatalogClientPactTest` nằm ở `.../inventory/client/`, còn thư mục `messaging` chưa có ở phía test. Tôi dùng `messaging` (package của `SeatCommandHandler` và `SeatMessages`, thứ test này giải mã) và tạo thư mục.
+2. **Package của lớp provider.** Kế hoạch: `src/test/.../pact/BookingCommandPactVerificationTest.java`. `BookingIntegrationTest` là package-private nên lớp provider phải ở `dev.ticketpool.booking` (như `InventoryReplyPactVerificationTest` ở 7a); đường dẫn là `services/booking/src/test/java/dev/ticketpool/booking/BookingCommandPactVerificationTest.java`.
+3. **Hai commit** (như 7a): pact phải nằm trong lịch sử trước lớp provider, và `git status --porcelain -- pacts` chỉ rỗng khi file đã commit.
+4. **Lý do đỏ của hai consumer** khác kế hoạch (mục "Test đỏ trước").
+5. **Pom:** chỉ `services/payment/pom.xml` đổi (thêm consumer junit5). `pact.version` và provider junit5 của payment, cả pom của booking và seat-inventory đã đủ từ 7a.
+6. **Provider trả `MessageAndMetadata` kèm topic thật của dòng outbox và chọn dòng theo `message_key = bookingId order by id desc limit 1`** (carry-over 1 và 2 của 7a), không phải String hay lọc theo type.
+7. **Provider dựng booking bằng `repo.insert` trong `TransactionTemplate` rồi gọi `BookingOutbox` với `LockedBooking` là tham số của lambda** (kế hoạch; `LockedBooking` không bao giờ là trường). Hai ghế cho `HoldSeats`, một ghế cho các lệnh khác; ca "không token" dùng `paymentToken` null (`BookingOutboxTest` đã khẳng định đó là JSON null chứ không vắng trường). Relay của booking chạy trong context test và đánh dấu `sent_at` chứ không xóa dòng, nên truy vấn đọc lại vẫn thấy dòng (đọc `OutboxRelay`: **inferred**; 6 trên 6 xanh ở `t7b-prov1`, `t7b-twice1`, `t7b-twice2`, `t7bfull`: **measured**, bốn lần).
+8. **Test consumer giải mã bằng đường của handler:** `EnvelopeCodec.read`, khẳng định topic metadata bằng hằng của chính consumer (`SeatMessages.COMMANDS`, `PaymentMessages.COMMANDS`), `type` và `key` của bao thư bằng `bookingId` (đúng điều `requireBookingId` kiểm, private nên không gọi được), rồi `codec.payload(envelope, <record thật>)` và khẳng định MỌI trường được liệt kê. Payment giải mã `BookingRef` trước `ChargePayment` như `PaymentCommandHandler.charge`. Không gọi handler thật (cần DB và Kafka); giới hạn (**guess**): nếu handler đổi cách giải mã thì test consumer không theo.
+9. **Ca không có token:** pact không liệt kê `paymentToken` và test consumer khẳng định nó giải mã thành null. Vì pact-jvm cho phép provider thêm trường, pact này chấp nhận cả "vắng trường" lẫn "JSON null" từ booking; việc booking luôn gửi null do `BookingOutboxTest` giữ, không do pact.
+10. **`seats` bằng `eachLike(..., stringType)`** sinh matcher `type` cho mảng và phần tử, không đặt tối thiểu; ví dụ của consumer có một ghế và provider gửi hai ghế (xanh). Pact không chặn provider gửi mảng rỗng, nhưng mọi lệnh đi ra từ một dòng booking đã lưu và `V1__booking.sql` có `check (cardinality(seats) between 1 and 8)` nên booking không thể gửi mảng rỗng hay quá 8 ghế (đọc mã: **inferred**, không có đột biến riêng).
+11. **`comments.testname`** của mỗi interaction chứa tên lớp và tên phương thức test consumer (như 7a mục "Chạy pact"): đổi tên một test consumer làm file pact đổi.
+12. **Nhật ký pact-jvm** như 7a mục 10: mỗi lần `verify` in WARN `Not all of the N interactions were verified ...` cho tới interaction cuối, và dòng WARN về thống kê dùng ẩn danh (`pact_do_not_track`).
+
+### Chưa kiểm (Task 7b)
+
+- **Linux và CI.** Byte cuối của hai file mới do pact-jvm ghi trên Linux và việc `booking.yml`, `seat-inventory.yml`, `payment.yml` cùng đỏ khi một file pact đổi: chỉ thấy ở lần chạy CI đầu của PR B.
+- **`traceId` của bao thư.** Outbox sao chép `traceId` của booking vào mọi lệnh và hai handler sao chép nó sang trả lời (`command.traceId()`), nhưng bảng của kế hoạch không liệt kê nó nên pact không ghim nó. Trôi `traceId` sẽ không làm pact đỏ.
+- **Pact không chứng minh saga GỬI các lệnh này đúng lúc.** Provider gọi `BookingOutbox` trực tiếp; thời điểm và điều kiện gửi do test saga (Task 2 và 6) giữ. Đường Kafka (relay, topic, listener) do `SeatCommandKafkaTest` và `PaymentCommandKafkaTest` phủ, không phải pact.
+- **Mới thử một lý do hoàn tiền** (`EXPIRED_HOLD`); `CANCELLED`, `PAYMENT_TIMEOUT` và `LATE_PAYMENT` cùng kiểu chuỗi và pact dùng `stringType`, nên không phân biệt chúng.
+- **`EnvelopeCodec` của test consumer là một thể riêng** (như 7a): nếu bean của service được tùy biến thì cả hai lệch mà test này không biết.
+
 ## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại)
 
 1. Mọi mã Java của booking, mọi đoạn Java và SQL trong file này ngoài hai thứ đã chạy trong bản sao tạm (mẫu Pact ở spike A, schema V1 ở trên): **plan**, chưa biên dịch trong cây làm việc. Không có "measured" nào về hành vi của booking.
