@@ -27,7 +27,7 @@ flowchart LR
 
 | Yêu cầu | Kết quả |
 |---|---|
-| `POST /api/bookings`, header `Idempotency-Key`, thân JSON `{eventId, seats[], paymentToken?}`, vai `customer` | 202, `Location` và view (`id, eventId, seats, state, outcome, failureCode, amountMinor, currency, createdAt, updatedAt`). Cùng khóa cùng thân: 202 booking cũ; cùng khóa khác thân: 422 `IDEMPOTENCY_KEY_REUSED`; đầu vào sai: 400 `INVALID_BOOKING_REQUEST`; không có vai: 403 |
+| `POST /api/bookings`, header `Idempotency-Key`, thân JSON `{eventId, seats[], paymentToken?}`, vai `customer` | 202, `Location` và view (`id, eventId, seats, state, outcome, failureCode, paymentDeadline, amountMinor, currency, createdAt, updatedAt`; `paymentDeadline` do giai đoạn 4c thêm, chỉ khác null khi `state` là PAYMENT_PENDING, ở đó nó là `deadline_at`). Cùng khóa cùng thân: 202 booking cũ; cùng khóa khác thân: 422 `IDEMPOTENCY_KEY_REUSED`; đầu vào sai: 400 `INVALID_BOOKING_REQUEST`; không có vai: 403 |
 | `GET /api/bookings/{id}` | 200 cho chủ (`jwt.sub`) hoặc `admin`; mọi trường hợp khác 404 `BOOKING_NOT_FOUND`, không phân biệt "không có" với "của người khác" |
 | `POST /api/bookings/{id}/cancel` | 200 từ PENDING và PAYMENT_PENDING, và khi đã đang hủy (không gửi thêm lệnh); 409 `BOOKING_NOT_CANCELLABLE` từ các trạng thái còn lại; 404 như GET |
 

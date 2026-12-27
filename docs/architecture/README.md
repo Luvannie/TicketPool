@@ -10,14 +10,15 @@
 | [phase-4a-messaging.md](phase-4a-messaging.md) | libs/messaging và seat-inventory qua Kafka | Làm sao lệnh đến đúng một lần, trả lời đúng một lần? |
 | [phase-4b1-payment.md](phase-4b1-payment.md) | payment qua Kafka | Làm sao một booking không bị tính tiền hai lần, kể cả khi hoàn tiền đến trước? |
 | [phase-4b2-booking.md](phase-4b2-booking.md) | booking qua REST và Kafka | Làm sao một lần đặt vé đi từ giữ ghế tới xác nhận, và bù trừ đúng khi một bước hỏng, hết hạn hoặc bị hủy? |
+| [phase-4c-ui.md](phase-4c-ui.md) | giao diện giữ ghế và thanh toán trong web | Làm sao người dùng chọn ghế, đặt, theo dõi và hủy một booking, và luôn thấy một trạng thái cuối rõ ràng, kể cả khi tải lại trang hay gửi lại yêu cầu? |
 
-## Hệ thống sau giai đoạn 4b-2
+## Hệ thống sau giai đoạn 4c
 
 ```mermaid
 flowchart LR
   user(["Người dùng"]) --> web["Web React :5173"]
   web -- "OIDC PKCE" --> kc["Keycloak :8180"]
-  web -- "Bearer JWT" --> gw["Gateway :8080"]
+  web -- "Bearer JWT: events, inventory, bookings (tạo, poll, hủy)" --> gw["Gateway :8080"]
   gw -- "/api/events/**" --> cat["event-catalog :8081"]
   gw -- "/api/inventory/**" --> inv["seat-inventory :8082"]
   inv -- "REST + JWT của organizer" --> cat
@@ -37,7 +38,7 @@ flowchart LR
   classDef idle stroke-dasharray: 5 5,color:#888
 ```
 
-Nét đứt: Redis đã chạy trong Compose nhưng chưa service nào dùng. Kafka có seat-inventory, payment và booking dùng; payment không có JWT và không nằm sau gateway; booking kiểm JWT như seat-inventory và nằm sau gateway. Sơ đồ chưa được render thử.
+Nét đứt: Redis đã chạy trong Compose nhưng chưa service nào dùng. Kafka có seat-inventory, payment và booking dùng; payment không có JWT và không nằm sau gateway; booking kiểm JWT như seat-inventory và nằm sau gateway. Giai đoạn 4c không thêm service: web gọi booking qua gateway (POST tạo, GET poll, POST hủy), và Compose không có service web (giao diện chạy bằng npm run dev). Sơ đồ chưa được render thử.
 
 ## Bản đồ nhanh tới code
 
@@ -46,13 +47,14 @@ Nét đứt: Redis đã chạy trong Compose nhưng chưa service nào dùng. Ka
 | Route và kiểm token ở cổng | services/gateway/src/main/resources/application.yaml, services/gateway/.../SecurityConfig.java |
 | Tầng của một service Spring | web → app → domain/persistence (ArchitectureTest trong từng service ép quy tắc này) |
 | Sơ đồ ghế trên UI | web/src/components/SeatMap.tsx, seatKey.ts, seatStatus.ts |
+| Chọn ghế, đặt, theo dõi và hủy một booking trên UI | web/src/booking/ (presentBooking.ts, useCreateBooking.ts, useBookingFeed.ts, idempotencyKeys.ts, text.ts), web/src/pages/BookingPage.tsx, EventDetailPage.tsx |
 | Chống bán trùng | services/seat-inventory/.../persistence/SeatRepository.java và HoldService.java |
 | Outbox, relay, inbox | libs/messaging/src/main/java/dev/ticketpool/messaging/ |
 | Thanh toán idempotent theo booking | services/payment/.../app/PaymentService.java và persistence/PaymentRepository.java |
 | Saga của booking: hàm thuần, bảng mọi cặp | services/booking/.../app/Saga.java và Transition.java |
 | Một đường ghi outbox của booking | services/booking/.../persistence/BookingRepository.java, app/LockedBooking.java, messaging/OutboxBookingOutbox.java |
 | REST và idempotency của booking | services/booking/.../web/BookingController.java, app/BookingService.java, app/RequestHash.java |
-| Lý do từng quyết định | docs/adr/ (0002 seat key, 0003 và 0005 lệch kế hoạch, 0004 thiết kế seat-inventory, 0006 hợp đồng thông điệp, 0007 lệch kế hoạch 4a, 0008 thiết kế 4b, 0009 lệch kế hoạch 4b-1, 0010 lệch kế hoạch 4b-2) |
+| Lý do từng quyết định | docs/adr/ (0002 seat key, 0003 và 0005 lệch kế hoạch, 0004 thiết kế seat-inventory, 0006 hợp đồng thông điệp, 0007 lệch kế hoạch 4a, 0008 thiết kế 4b, 0009 lệch kế hoạch 4b-1, 0010 lệch kế hoạch 4b-2, 0011 lệch kế hoạch 4c) |
 
 ## Cách tự khám phá bằng graphify
 

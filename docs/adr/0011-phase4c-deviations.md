@@ -1,6 +1,6 @@
 # ADR 0011 – Phase 4c deviations and measured results
 
-Trạng thái: đang làm (2026-12-27). Ghi theo từng task của kế hoạch `docs/superpowers/plans/2026-12-27-phase4c-ui.md` (HEAD 15bca16). Mỗi mục: kết quả đo thật, lệch so với kế hoạch, lý do. Nhãn: measured (đã chạy trong cây làm việc này và thấy kết quả trong output lệnh), inferred (suy ra từ mã), guess (chưa kiểm), plan (not re-run here) (chép từ kế hoạch; người viết kế hoạch đo trong bản sao tạm `/tmp/tp-4c/web`, chưa chạy lại trong cây này).
+Trạng thái: Task 0 đến 8 và Task 7b xong trên nhánh `feat/phase4c-ui`, chờ review của người điều phối; chưa có lần chạy CI nào cho nhánh (2026-12-27). Ghi theo từng task của kế hoạch `docs/superpowers/plans/2026-12-27-phase4c-ui.md` (HEAD 15bca16). Mỗi mục: kết quả đo thật, lệch so với kế hoạch, lý do. Nhãn: measured (đã chạy trong cây làm việc này và thấy kết quả trong output lệnh), inferred (suy ra từ mã), guess (chưa kiểm), plan (not re-run here) (chép từ kế hoạch; người viết kế hoạch đo trong bản sao tạm `/tmp/tp-4c/web`, chưa chạy lại trong cây này).
 
 ## Baseline (Task 0, 2026-12-27, nhánh feat/phase4c-ui, HEAD 15bca16)
 
@@ -682,7 +682,136 @@ Bộ đếm hai lần đều **cao hơn thật 1 s**, và hiệu hai lần đọ
 - Hold ngắn hơn 150 s (hạn = hold − 30 s): có test ở tầng repository (`BookingRepositoryTest`, đã có từ trước), không có trên trình duyệt.
 - Chỉ Chromium, `npm run dev`, không CI, như Task 7.
 
-## Task 8
+## Task 8 – Tài liệu, đóng ADR, cổng cuối (2026-12-27, nhánh feat/phase4c-ui, HEAD lúc bắt đầu e10318a)
+
+Lệnh Maven chạy qua `bash /tmp/tp-4b2/bg.sh t4c8 test` (nền, `ctx_execute`; log `/tmp/tp-4b2/t4c8.log`, ngoài repo); lệnh web chạy trong `web/`, log ở `/tmp/tp-4b2/t4c8-*.log`; e2e chạy sau `source /tmp/tp-4b2/env.sh`. Task này chỉ đổi tài liệu và ADR: không đụng `web/src`, `services/`, pact, `web/package.json` và `web/package-lock.json`. Không đụng container nào, không chạy `docker build`. Thứ tự chạy: Maven trước (e2e có cửa sổ hủy ngắn, nên không chạy cùng Testcontainers), rồi các cổng web, rồi e2e.
+
+### Tệp đã đổi
+
+| Tệp | Việc |
+|---|---|
+| `docs/architecture/phase-4c-ui.md` (mới) | tiếng Việt như các trang cùng thư mục: ba sơ đồ tuần tự (đường vui, thẻ bị từ chối, hủy), bảng trạng thái sang màn hình lấy từ `presentBooking.ts` và `text.ts`, bảng mã lỗi và lỗi HTTP, sơ đồ component và hook, quyết định đáng biết, chứng cứ, ba ảnh, giới hạn, bản đồ tới code. Nói rõ trên trang rằng các sơ đồ chưa render thử (không có `mmdc`, ổ C đầy 99%). |
+| `docs/architecture/README.md` | một hàng mới, tiêu đề sơ đồ hệ thống thành "sau giai đoạn 4c" (nhãn cạnh web thêm bookings, một câu nói 4c không thêm service), hai hàng bản đồ code (UI đặt vé, ADR 0011). |
+| `docs/architecture/phase-4b2-booking.md` dòng 30 | danh sách khóa của view: mười một khóa có `paymentDeadline` (dòng đó cũ từ Task 1). Dòng 135 (545 test, tổng 857) giữ nguyên: đó là kết quả chạy cuối của 4b-2, đúng với thời điểm đó. |
+| `README.md` | bảng Status (4c: done), mục mới "UI: hold and pay flow" với ba ảnh, số test, số pact, lệnh e2e; số test ở mục messaging (booking 560, tổng 872); dòng Pact (thêm cặp web và booking); dòng Tests; mục Limits (bỏ "headless"); phần tiếng Việt (cập nhật "Hiện có" và "Chưa có"). Mỗi phần giữ ngôn ngữ của nó. |
+| `docs/adr/0008-…md` | thêm khối `## Errata 4c` với E24 (view có `paymentDeadline`). Thân ADR giữ nguyên. |
+| `docs/runbooks/reset-inventory.md` | thêm mục nói e2e bán một ghế và `demo-inventory.sh` đặt lại, tác dụng phụ lên booking cũ. |
+| `web/README.md` | thay chữ mẫu của Vite bằng lệnh chạy, test, e2e (kế hoạch ghi "optional"). |
+| `docs/feature-map/web.md` | thêm năm hàng (chọn ghế, đặt ghế, theo dõi booking, đếm ngược, hủy) và dòng kiểm chứng (xem Lệch 3). |
+| `docs/adr/0011-phase4c-deviations.md` | mục này, ba mục đóng (Kết luận, Lệch so với kế hoạch, Chưa kiểm) và dòng trạng thái đầu tệp. |
+
+### Cổng cuối (measured, cây `feat/phase4c-ui`, HEAD `e10318a` cộng các tệp tài liệu chưa commit)
+
+| Cổng | Lệnh | Kết quả |
+|---|---|---|
+| Java, toàn reactor | `bash /tmp/tp-4b2/bg.sh t4c8 test` (= `mvn -B test`) | `exit=0`, BUILD SUCCESS, `Total time: 08:24 min`. Theo module: libs/messaging 62, gateway 7, event-catalog 36, seat-inventory 110, payment 97, booking 560 (0 failure, 0 error, `Skipped: 0` ở cả sáu); tổng 872. Dòng log dài nhất (`awk`): **639** ký tự (log 406272 byte); giới hạn 100000. |
+| web typecheck, lint | `npm run typecheck`, `npm run lint` | exit 0; không in lỗi (dòng dài nhất 21 và 16 ký tự) |
+| web test | `npm test` (một lần) và `npx vitest run --silent=false` (một lần) | cả hai exit 0, `Test Files 21 passed (21)`, `Tests 338 passed (338)`; ở lần `--silent=false` không có khối `stdout \|` hay `stderr \|` nào; dòng log dài nhất 131 ký tự |
+| web pact | `npm run test:pact` | exit 0; `Test Files 2 passed (2)`, `Tests 12 passed (12)`; `git status --porcelain -- pacts` rỗng sau đó; dòng dài nhất 161 |
+| web build | `npm run build` | exit 0; 132 module, JS 350.34 kB (gzip 106.90 kB), CSS 1.43 kB |
+| e2e | `npx playwright test` (không biến môi trường; `source /tmp/tp-4b2/env.sh` trước) | **9 passed (20.8 s)**, một worker; ba ảnh `phase4c-*.png` có `sha256` trước và sau lần chạy giống hệt (không đặt `E2E_SCREENSHOTS`); dòng log dài nhất 153 ký tự |
+
+- Bộ nhớ và ổ đĩa (một mẫu, đo TRƯỚC khi chạy Maven, không đo lại sau): ổ C còn 7.9 GB (99%); chín container `ticketpool-*` dùng tổng 2727.1 MiB (cộng tay từ `docker stats --no-stream`: booking 350.2, gateway 301.7, seat-inventory 381.9, event-catalog 314.3, payment 322.2, kafka 402, keycloak 507.3, postgres 138.8, redis 8.7); mười một container `ziptrip-*` không đụng. Không phải chặn.
+- Sau Maven, bốn tệp pact (`booking-payment`, `booking-seat-inventory`, `payment-booking`, `seat-inventory-booking`) hiện sửa: `git diff --exit-code -- pacts` thoát 0 (nội dung không đổi), `git ls-files --eol` ghi `w/mixed` (CRLF do pact-jvm trên Windows, như Task 1, 6, 7b). Đã `git checkout --` bốn tệp đó; sau đó `git status --short -- pacts` rỗng. `pacts/seat-inventory-event-catalog.json` cũng `w/mixed` nhưng git không bao giờ báo sửa.
+- Bundle sản xuất (`web/dist/assets/index-BgNwUNP5.js`, bản dựng của cổng này, `grep -cF`): có bảy chuỗi đối chứng dương (`tp.idem.v1`, `/api/bookings`, `Idempotency-Key`, `SEAT_ALREADY_HELD`, `paymentToken`, `test_declined`, "Giữ ghế"); 18 chuỗi đều ra 0: bốn id mẫu (`a04a11f9`, `ee6949e5`, `3aedf436`, `5b0f4d1e`), id sự kiện dev, `createSession`, `testing-library`, `vitest`, `data-testid`, `PENDING_WIRE`, `CONFIRMED_WIRE`, `bookingView`, `04:08:17`, `03:58:16`, `jest-dom`, `vi.fn`, `holdExpiresAt` và `HoldCountdown`.
+- Ảnh: đúng 3 tệp `docs/evidence/phase4c-*.png`, 8578, 8679 và 11496 byte; `find docs/evidence -name 'phase4c-*.png' -size +200k` không in gì.
+- So với `origin/main` (`39ec04a`), trên cây đã `git add` tài liệu (trước khi viết nốt mục này): 79 tệp khác (kể cả tám tệp `graphify-out`); `git diff --cached --stat origin/main -- web/package.json web/package-lock.json` rỗng; `git diff --cached --name-only origin/main -- pacts` chỉ có `pacts/ticketpool-web-booking-rest.json`; kích thước chỉ đọc từ index (`git cat-file -s`, vì `--stat` đếm dòng chứ không đếm byte): các tệp trên 300 KB chỉ là ba tệp `graphify-out` (`graph.json` 6722138, `graph.html` 5830008, `.graphify_partition_cache.json` 331472 byte), không có tệp nào khác.
+- Quét bí mật trên 7166 dòng thêm vào (bỏ `graphify-out`): hai chuỗi giống email, đều không phải của người thật (dòng `Co-Authored-By … noreply@anthropic.com` chép trong kế hoạch, và `alice@example.test` trong `SagaSamples.java`); sáu dòng khớp `password|secret|token=|api key`: hai dòng chữ của kế hoạch, một dòng chữ của chính ADR này (mục Task 7, Lệch 2), tham số `password` và ô `#password` của Keycloak trong `e2e/support.ts`, và định danh `paymentToken`; không có JWT (`eyJ…`), khóa riêng, `AKIA`, `ghp_`. Quét riêng mười tệp `graphify-out` ở HEAD và cùng các tệp ở `origin/main` (`grep -aoE … | sort | uniq -c`, mẫu email, JWT `eyJ…`, khóa `AKIA`, `ghp_`, `xox`, `BEGIN … PRIVATE KEY` và tên thư mục hồ sơ người dùng Windows của máy dev; các mẫu đã thử trên chuỗi mẫu và thấy khớp): không có kết quả nào ở cả hai phía; chữ `Users` chỉ khớp một lần trong `graph.json` (tên phương thức `.noUsers()`) và một lần trong `graph.html` (không xem ngữ cảnh). **Một đường dẫn cá nhân:** dòng 1000 của phần thêm vào (kế hoạch, mục "Verified facts", dòng "Scratch") nêu một đường dẫn thư mục hồ sơ người dùng Windows của máy dev trỏ tới thư mục scratchpad; tệp kế hoạch thuộc người điều phối nên tôi không sửa (báo cáo). Quét lại trên HEAD sau commit nằm trong báo cáo của tôi, không ở đây (chính ADR này có chữ "password" và "secret" khi mô tả phép quét).
+
+### Kiểm tài liệu (measured)
+
+- Tìm các chữ cũ (`grep -nE` trên README, `docs/architecture`, `docs/runbooks`, `web/README.md`, feature map, ADR 0008) với `holdExpiresAt|HoldCountdown|còn được giữ trong|Seats held for|docs/images|phase4c-cancelled|ticketpool-web-booking\.json|545|857|headless`: còn bốn nơi, đều có chủ ý: `README.md` dòng 25 ("headless" trong hàng 4b-2: đúng cho giai đoạn đó), `phase-4b2-booking.md` dòng 135 (kết quả chạy cuối của 4b-2), `phase-4c-ui.md` dòng 3 và ADR 0008 E24 (nói việc `holdExpiresAt` bị thay).
+- Liên kết: mọi liên kết tương đối và đích ảnh trong chín tệp markdown đã đổi tồn tại, và 23 đường dẫn kho nêu trong `phase-4c-ui.md` đều tồn tại (script chạy trên cây, 0 thiếu).
+- Mermaid: bốn khối trong trang mới, không dòng nào có `;` (dấu phân cách câu lệnh của sơ đồ tuần tự); **không render được** ở đây.
+
+### Mục "Not verified" của kế hoạch: trạng thái sau Task 8 (danh sách ở cuối tệp giữ nguyên văn bản)
+
+| # | Mục | Trạng thái |
+|---|---|---|
+| 1 | Mã TS và Java chưa từng biên dịch | đã biên dịch và chạy: 872 test Java và 338 test web xanh ở cổng cuối (measured, mục trên) |
+| 2 | UI chạy đầu cuối; F15 (vai `customer`); đăng nhập lại quay về `/bookings/:id` | e2e 9 passed và POST 202 qua proxy cho alice (measured); **đăng nhập lại rồi quay về `/bookings/:id` vẫn chưa chạy** (Task 7) |
+| 3 | Test thứ sáu của `events.spec.ts` chưa chạy | đã chạy: 9 passed (6 của events, 3 của booking) |
+| 4 | Hai target Pact bỏ qua nhau; gia hạn token oidc-client-ts | target **không** bỏ qua nhau: đổi tên provider thành `booking-rest` (Task 6, measured); gia hạn token thật **chưa chạy** |
+| 5 | `test_refund_fails`, `test_random`, EXPIRED, HOLD_TIMEOUT, PAYMENT_TIMEOUT, `attention` | **chưa chạy** qua UI (chỉ test với dữ liệu mẫu); một booking EXPIRED thấy trong DB sau một lần e2e đỏ (Task 7) |
+| 6 | Đường 202 qua proxy Vite chưa chạy | đã chạy trong ba journey e2e (Task 7, và lại ở cổng này) |
+| 7 | `crypto.randomUUID` trong trình duyệt | POST mang khóa hợp lệ thành công trong Chromium trên `localhost` (Task 7); giá trị khóa không đọc ra |
+| 8 | Giới hạn PNG 200 KB; CI | PNG: 8578, 8679, 11496 byte (measured, mục trên). **CI chưa chạy** cho nhánh này |
+| 9 | Stack dev bị đổi bởi spike | đổi thêm bởi Task 5 đến 7b và cổng này (xem "Chưa kiểm" dưới); việc đặt lại là quyết định của người điều phối |
+
+### Lệch so với kế hoạch (Task 8)
+
+1. **Ba cổng của kế hoạch sai và đã sửa** (Task 7 đã báo): `docs/images` thành `docs/evidence`, ref `main` thành `origin/main`, tên pact thành `ticketpool-web-booking-rest.json`; cổng e2e là 9 (không còn `--grep-invert`) chứ không phải "8 passed (5 + 3)".
+2. **Cổng Java chạy toàn reactor** (`mvn -B test`, 872) theo chỉ thị của người điều phối, không phải `-pl services/booking -am test` của kế hoạch.
+3. **`docs/feature-map/web.md` có đổi dù không có trong danh sách tệp của kế hoạch**: CLAUDE.md của người dùng đòi giữ feature map theo tính năng; thêm năm hàng. Xóa được nếu không muốn.
+4. **Errata của ADR 0008 nói `paymentDeadline`**, không phải `holdExpiresAt` như kế hoạch (Task 7b).
+5. **`web/README.md` được viết lại** (kế hoạch ghi "optional") và **runbook `reset-inventory.md` có thêm mục** (người điều phối bảo kiểm).
+6. **Ngôn ngữ:** trang kiến trúc mới bằng tiếng Việt như các trang bên cạnh; mục mới của README bằng tiếng Anh (ngôn ngữ chính của README) với chú thích ảnh tiếng Anh vì chữ trong ảnh là tiếng Việt (D14).
+7. **Kế hoạch yêu cầu liệt kê "giới hạn trung thực" gồm "countdown is an upper bound" và "mixed Vietnamese and English"**: cả hai đã lỗi thời (Task 7b đổi bộ đếm thành hạn thanh toán thật; D14 làm mọi chuỗi mới thành tiếng Việt), nên trang liệt kê thay vào đó sai số của header `Date` và "chỉ tiếng Việt".
+
+### Chưa kiểm (Task 8)
+
+- **Không có lần chạy CI nào** cho nhánh này; hành vi của `web.yml` và `booking.yml` trên pact mới và trên Linux vẫn là suy luận từ đường dẫn và bước kiểm.
+- **Sơ đồ Mermaid chưa render** (bốn khối ở trang mới, một ở README thư mục kiến trúc đã sửa nhãn).
+- **Stack dev:** lần chạy e2e của cổng này tạo thêm ba booking (xác nhận, từ chối, hủy; suy ra từ ba test, không truy vấn DB) và để kho ở trạng thái demo (suy ra từ thứ tự test, không truy vấn). Các booking CONFIRMED của những lần chạy trước còn ghế quay lại AVAILABLE sau mỗi lần `demo-inventory.sh` (Task 7, inferred). Tôi không đặt lại gì.
+- **Ba ảnh không chụp lại ở cổng này** (chỉ kiểm chúng không đổi); chúng phản ánh lần chụp của Task 7 và 7b.
+- **Chữ tiếng Việt** (mọi chuỗi mới, trang kiến trúc, README) chưa ai đọc lại.
+- Các số cũ trích trong trang kiến trúc và README (+1 giây của bộ đếm, 120 giây, cửa sổ hủy, thời gian hoàn tất của `test_ok` khoảng 1.2 giây) lấy từ các mục Task 5 đến 7b và F7 của kế hoạch, không đo lại ở Task 8.
+- Hiệu năng không phải mục tiêu của task này: không đo thêm gì ngoài các cổng.
+
+## Kết luận phase 4c (2026-12-27)
+
+Nhãn như đầu tệp. Một nhánh, một PR dự kiến (`feat/phase4c-ui`, Task 0 đến 8 cộng Task 7b); CI của PR do người điều phối ghi thêm. Mốc: `origin/main` = `39ec04a`.
+
+### Bộ test và verify
+
+- Java toàn reactor 872 test, 0 lỗi, 08:24 phút (measured, Task 8): 62, 7, 36, 110, 97 và booking 560. booking tăng từ 545 lên 560: `BookingViewTest` (một ca thành sáu), `BookingRepositoryTest` (một ca), `BookingWebPactVerificationTest` (tám ca) (số học từ các mục Task 1, 6, 7b). Dòng log dài nhất 639 ký tự.
+- web 21 file, 338 test; pact consumer 2 file, 12 test; e2e 9 passed (measured, Task 8). Từ mốc ban đầu 8 file, 32 test và 5 e2e (Task 0): web thêm 13 file và 306 test, e2e thêm ba test của `booking.spec.ts` (và bộ đủ chín test chạy cả test thứ sáu của `events.spec.ts`).
+- Hợp đồng HTTP web và booking: một tệp, 8 interaction, provider `booking-rest`, đỏ khi bỏ `paymentToken` khỏi thân tạo (hai interaction), khi đổi state seed (một interaction) và khi view bỏ hẳn, bỏ seed hạn hoặc lộ sai `paymentDeadline` (5, 1 và 2 interaction đỏ ở ba đột biến P1, P2, P3 của Task 7b). Pact web và booking cùng thư mục với pact tin nhắn của booking buộc phải tách tên provider (Task 6).
+- Bằng chứng trình duyệt: ba journey (xác nhận, từ chối, hủy khi chờ thanh toán) xanh ba lần liên tiếp ở Task 7 và Task 7b, và một lần ở cổng này; ba ảnh trong `docs/evidence/`.
+
+### Điều phase này tìm ra (đã sửa trong phase)
+
+- Bộ đếm đầu tiên đếm tới hạn giữ ghế (10 phút) trong khi booking chưa trả tiền thất bại sau khoảng 2 phút: hiển thị gấp khoảng năm lần hạn thật (measured, Task 7). Đã sửa ở Task 7b bằng cách lộ `paymentDeadline` và đếm tới nó.
+- Hai pact cùng tên provider trong một thư mục làm test tin nhắn của booking đỏ tám ca (measured, Task 6): provider HTTP đặt tên `booking-rest`.
+- `usePolling` thêm `stopWhen` theo cách ngây thơ sẽ khởi động lại polling sau khi đã dừng ở trạng thái cuối; tách hai effect (Task 4, mutation 5).
+- Hai đột biến của Task 5 ban đầu xanh (focus lúc đến, hiện booking cũ sau 404); thêm test rồi mới đỏ.
+- Ba cổng của kế hoạch Task 7 và 8 xanh mà không kiểm gì (ref `main`, thư mục `docs/images`); đã thay.
+
+### Lệch so với kế hoạch (bảng tổng hợp; chi tiết ở mục từng Task)
+
+| # | Task | Kế hoạch | Đã làm | Lý do |
+|---|---|---|---|---|
+| 1 | 1, 7b | thêm `holdExpiresAt` vào view (D7), bộ đếm tới đó (D4) | thêm ở Task 1, bỏ ở Task 7b; view có `paymentDeadline` chỉ ở PAYMENT_PENDING; `HoldCountdown` thành `PaymentCountdown` | bộ đếm cũ gấp năm lần hạn thật (Task 7, measured) |
+| 2 | 1 | `CreateBookingTest` ghim tập khóa | thêm `AccessTest` | cùng danh sách khóa (đỏ ở `t4c1-red`) |
+| 3 | 1, 6, 7b | lệnh `mvn -pl services/booking test` | có `-am` | không phụ thuộc `libs/messaging` trong `~/.m2` |
+| 4 | 2 | `text.ts` chỉ chuỗi lỗi | thêm nhãn chế độ thanh toán | D14: mọi chuỗi qua `text.ts` |
+| 5 | 2 | ánh xạ lỗi theo mã nghiệp vụ; D2(c) xoay khóa ở 400, 422 | theo mã trạng thái; xoay khóa ở 400, 415, 422 và 4xx khác | mỗi mã trạng thái đi với một mã nghiệp vụ (F10); bảng HTTP thắng D2 |
+| 6 | 3 | chọn ghế như D5 | xóa lựa chọn khi đổi sự kiện; ghế không trống `disabled` cả khi đang chọn | `EventDetailPage` không unmount giữa hai sự kiện |
+| 7 | 4 | `usePolling` thêm `stopWhen` và `refresh` | tách hai effect; đổi `intervalMs` không còn tải ngay | tránh khởi động lại polling sau khi dừng |
+| 8 | 4 | `useCreateBooking` có `submit`, `retry`, `state` | thêm `reset()` (thế hệ yêu cầu) và `pruningSuspended`; `useSessionGuard` nằm trong ba hook | tránh điều hướng muộn và mất lựa chọn; kế hoạch đặt guard ở trang |
+| 9 | 4 | booking "chết" khi tạo | chỉ FAILED, EXPIRED, CANCELLED, không gồm CONFIRMED | phát lại CONFIRMED mà xoay khóa sẽ mua lần hai |
+| 10 | 5 | `BookingStatus` render `Presentation` | render các mảnh đã chọn; một khe alert; `BookingPanel` nhận `eventId` và `onSubmit`; nút gửi lại chỉ cho lỗi mạng và 5xx | cùng component vẽ cả màn tải, 404 và 401 |
+| 11 | 6 | provider `booking`, tệp `ticketpool-web-booking.json` | `booking-rest`, `ticketpool-web-booking-rest.json` | đo: `MessageTestTarget` không bỏ qua tương tác HTTP (14 ca, 8 đỏ) |
+| 12 | 6 | đỏ của provider là 404 hoặc thân rỗng | `MissingStateChangeMethod`; đột biến `paymentToken` làm đỏ hai interaction; `updatedAt` không nằm trong pact | measured |
+| 13 | 7 | ảnh thứ ba `phase4c-cancelled.png` | `phase4c-payment-pending.png` | bộ đếm và hộp hủy trong một ảnh; màn "Đã hủy" chỉ một dòng |
+| 14 | 7, 8 | cổng `docs/images`, ref `main` | `docs/evidence`, `origin/main` | thư mục và nhánh cục bộ không tồn tại (measured) |
+| 15 | 7 | e2e "8 passed (5 + 3)" | 9 passed | test thứ sáu của `events.spec.ts` nay chạy được |
+| 16 | 7b | (không có trong kế hoạch) | task do người điều phối thêm: `paymentDeadline`, `PaymentCountdown`, pact và e2e cập nhật, một commit | xem hàng 1 |
+| 17 | 8 | cổng Java `-pl services/booking -am test`; Errata 0008 nói `holdExpiresAt` | toàn reactor 872; E24 nói `paymentDeadline` | chỉ thị của người điều phối; Task 7b |
+| 18 | 8 | "giới hạn": bộ đếm là cận trên, Việt và Anh lẫn lộn | thay bằng sai số `Date` và "chỉ tiếng Việt" | cả hai đã lỗi thời |
+
+### Chưa kiểm hoặc đã biết nhưng không sửa
+
+- **Chưa có bằng chứng trình duyệt thật** (không được khẳng định hay ghi lại ở lần chạy nào): mọi lý do FAILED trừ CARD_DECLINED; màn EXPIRED; ba màn REFUNDING (e2e hủy đi qua REFUNDING với outcome CANCELLED nhưng không khẳng định màn đó); câu "mất nhiều thời gian hơn bình thường"; 401 trên trang booking và khi tạo hoặc hủy (401 ở trang sự kiện có e2e riêng, xanh ở cổng này); lỗi mạng khi tạo và nút gửi lại; 409 khi hủy; thông báo ghế bị loại và giới hạn 8 ghế; `test_refund_fails` và `test_random`. Chúng chỉ có test với dữ liệu mẫu. Đã thấy trên trình duyệt: màn tải, PENDING, CONFIRMING, CONFIRMED, FAILED với CARD_DECLINED, PAYMENT_PENDING có bộ đếm, CANCELLED và màn 404 (Task 5 và Task 7).
+- **Hết hạn thanh toán 120 giây** chưa từng được thấy (PAYMENT_TIMEOUT chưa bao giờ xảy ra trên stack thật); job quét 5 giây nên có thể trễ tới khoảng 5 giây (inferred).
+- **Bộ đếm cao hơn thật:** +1 giây ở cả hai lần đọc của một lần chạy, mở ở 2:01 (measured, Task 7b); cận trên khoảng 2 giây (inferred); lệch đồng hồ giữa hai máy chưa chạy trên trình duyệt.
+- **Gia hạn token thật** (oidc-client-ts) và **đăng nhập lại rồi quay về `/bookings/:id`** chưa chạy; lựa chọn ghế mất nếu gia hạn thất bại (D9).
+- **Không có danh sách "booking của tôi"** (D8): nếu 202 bị mất rồi trang tải lại, booking có thể vẫn hoàn tất nhưng người dùng không có id để mở nó (D2).
+- **e2e chỉ chạy tay**, chỉ Chromium, chỉ qua `npm run dev`; không CI; mỗi lần chạy bán một ghế và `demo-inventory.sh` đặt lại kho nhưng không đụng booking cũ (runbook `reset-inventory.md`).
+- **Không có trình đọc màn hình, không có axe** (D17); tới 208 điểm dừng Tab.
+- **Hai khẳng định "ghế được nhả"** của e2e 2 và 3 không có đột biến chứng minh chúng đỏ khi backend hỏng (Task 7).
+- **Bộ nhớ và thông lượng** của booking sau khi thêm cột `deadline_at` vào view: không đo lại (không có thay đổi nào ở đường nóng; inferred).
+- **Chữ tiếng Việt** chưa ai đọc lại; **sơ đồ chưa render**; **CI chưa chạy**.
 
 ## Not verified
 
