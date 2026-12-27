@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798354094.4022858,
-    "seen": 1798354855.1904082,
+    "mtime": 1798381131.5451856,
+    "seen": 1798381519.7155755,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -1116,8 +1116,8 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/main/java/dev/ticketpool/inventory/messaging/SeatMessages.java": {
-    "mtime": 1798336570.6944366,
-    "seen": 1798336638.2478526,
+    "mtime": 1798380566.6153193,
+    "seen": 1798381519.7572446,
     "ast_hash": "7f16c66a1d170e87b782ddee1a371391",
     "semantic_hash": ""
   },
@@ -1986,8 +1986,8 @@
     "semantic_hash": ""
   },
   "pacts/booking-seat-inventory.json": {
-    "mtime": 1798354488.3866022,
-    "seen": 1798354855.1904013,
+    "mtime": 1798380602.5380204,
+    "seen": 1798381519.715424,
     "ast_hash": "af39169d95b72dabe7bcf18261ff2868",
     "semantic_hash": ""
   },
@@ -2028,8 +2028,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-booking.json": {
-    "mtime": 1798354488.3877501,
-    "seen": 1798354855.1904058,
+    "mtime": 1798381355.5384355,
+    "seen": 1798381519.7155726,
     "ast_hash": "3986adc2ae0746daedc563ace73c011d",
     "semantic_hash": ""
   },
@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798379740.44037,
-    "seen": 1798379762.9906826,
-    "ast_hash": "1b1286ad12f3b74474a859b7eeb6731a",
+    "mtime": 1798381610.2738156,
+    "seen": 1798381620.790745,
+    "ast_hash": "fa0b166714d881c64004e80e6bfee893",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2442,8 +2442,8 @@
     "semantic_hash": ""
   },
   "services/realtime/src/main/java/dev/ticketpool/realtime/messaging/FactMapper.java": {
-    "mtime": 1798365334.4711554,
-    "seen": 1798365361.9371486,
+    "mtime": 1798380654.0981839,
+    "seen": 1798381519.7465982,
     "ast_hash": "750c64e2649c799075ddb00f0d298599",
     "semantic_hash": ""
   },
@@ -2811,6 +2811,24 @@
     "mtime": 1798379698.9633822,
     "seen": 1798379762.9888225,
     "ast_hash": "ad5752303df3fe5d7cb0fc3b6dab09b7",
+    "semantic_hash": ""
+  },
+  "pacts/realtime-seat-inventory-facts.json": {
+    "mtime": 1798381295.806446,
+    "seen": 1798381519.7155685,
+    "ast_hash": "0a8dd8e09b09c78709b4ddd109013443",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/pact/SeatFactsPactTest.java": {
+    "mtime": 1798380059.945491,
+    "seen": 1798381519.7494373,
+    "ast_hash": "7c4a449857ff049669c166f1d4e4ccc7",
+    "semantic_hash": ""
+  },
+  "services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatFactsPactVerificationTest.java": {
+    "mtime": 1798380538.2217302,
+    "seen": 1798381519.7601352,
+    "ast_hash": "f2dad6a4f6dfa571aba6cdaf8e4e8ca0",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

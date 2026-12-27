@@ -68,7 +68,7 @@ Module skeleton, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 0
 - **COPY gate.** After the root pom listed `services/realtime` and before any Dockerfile edit: `bash scripts/check-dockerfile-modules.sh` exit 1, naming exactly booking, event-catalog, gateway, payment and seat-inventory. After the edits: exit 0, and `grep -c "COPY .*pom.xml" services/*/Dockerfile` gives 8 for all six Dockerfiles (each of the five old ones gained exactly one line; `git diff --stat` of the five: 1 insertion each).
 - **Java tests, no main class yet** (pom, `logback-test.xml` and the two tests only): 11 tests run, 10 failures and 1 error. The ten ArchUnit failures are all "failed to check any classes" (20 occurrences of that message in the log, two per failure: detail and summary; ArchUnit 1.5.1 fails a rule that selects nothing by default), the error is `NoDatabaseTest`: "Unable to find a @SpringBootConfiguration". The red reason is an empty module, not a missing class: neither test names a main class, so there was no compile error. After the main classes: 11 tests, 0 failures.
 
-### Teeth (measured; each file restored, `git diff -- <file>` empty afterwards)
+### Teeth (measured; each file was restored from a saved copy; for the tracked files `git diff -- <file>` was empty afterwards, for the untracked provider test (the `wrong-topic` row) and the untracked pact the restore was checked by the later green runs and by `cmp` against a saved copy)
 
 | Mutation | Result |
 |---|---|
@@ -626,7 +626,78 @@ Every one of the 26 distinct mutations turned at least one named test red in its
 
 ## Task 9
 
-(not started)
+Message pact seat-inventory to realtime, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 8 commit. Files: `services/realtime/src/test/java/dev/ticketpool/realtime/pact/SeatFactsPactTest.java` (consumer `realtime`, provider `seat-inventory-facts`), `services/seat-inventory/src/test/java/dev/ticketpool/inventory/SeatFactsPactVerificationTest.java`, generated `pacts/realtime-seat-inventory-facts.json` (4 interactions). No main code, no existing test and no other pact was edited.
+
+### Counts (measured)
+
+Full run, twice (`bash /tmp/tp-4b2/bg.sh <name> -pl services/realtime,services/seat-inventory -am test`, both BUILD SUCCESS, 05:03 and 05:05 min): **messaging 62, seat-inventory 114, realtime 222** (`SeatFactsPactVerificationTest` 4 in seat-inventory, `SeatFactsPactTest` 4 and `ArchitectureTest` 10 in realtime). The totals before this task were not read from a log in this task (inferred: 110 and 218). Longest log line: **538** (first run) and **569** (second); over all 22 Maven runs of this task the maximum is **569** (limit 100000).
+
+### Existing provider verifications do not see the new pact (measured)
+
+Selection `-pl services/seat-inventory,services/booking,services/payment,services/event-catalog -am test -Dtest=InventoryReplyPactVerificationTest,BookingCommandPactVerificationTest,BookingWebPactVerificationTest,PaymentReplyPactVerificationTest,PactVerificationTest -Dsurefire.failIfNoSpecifiedTests=false`:
+
+| Class (module) | Before (no new pact) | New pact present, no new provider class | New pact and new provider class |
+|---|---|---|---|
+| `PactVerificationTest` (event-catalog) | 6 | 6 | 6 |
+| `InventoryReplyPactVerificationTest` (seat-inventory) | 6 | 6 | 6 |
+| `PaymentReplyPactVerificationTest` (payment) | 4 | 4 | 4 |
+| `BookingCommandPactVerificationTest` (booking) | 6 | 6 | 6 |
+| `BookingWebPactVerificationTest` (booking) | 8 | 8 | 8 |
+| `SeatFactsPactVerificationTest` (seat-inventory) | - | - | 4 |
+
+All three runs BUILD SUCCESS, 0 failures, 0 errors, 0 skipped; longest line 332 in each. The provider name `seat-inventory-facts` is what keeps them apart (ADR 0011 Task 6 measured the collision for a shared name).
+
+### Red and green (measured)
+
+- **Consumer**: no natural red. `FactMapper` and `EnvelopeCodec` exist since Task 2, so the first run of `-pl services/realtime -am test -Dtest=SeatFactsPactTest` was green (4 tests) and wrote the pact. The proof that the test bites is the three mutations below.
+- **Provider red**: the class with the target and the template but no `@PactVerifyProvider` method: `Tests run: 4, Failures: 4`, each with `No annotated methods were found for interaction 'a SeatsSold fact'. You need to provide a method annotated with @PactVerifyProvider(...)`. Green after the four methods: 4 tests.
+- **Facts come from the real code paths**: `HoldService.hold` (SeatsHeld, two seats), `hold` then `confirm` (SeatsSold, two seats), `hold` then `release` (SeatsReleased RELEASED, one seat), `hold`, `expireHold`, `ExpirySweeper.sweepOnce()` (SeatsReleased EXPIRED, two seats); every one reaches the outbox through the real `OutboxSeatEventPublisher`. The case reads the last outbox row with that `message_key` and that `type` and returns its `envelope` text and its `topic`. No JSON is built by hand. The multi-seat rows pass the pact's `min 1` array matcher (measured, green).
+
+### Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards)
+
+Provider (`-pl services/seat-inventory -am test -Dtest=SeatFactsPactVerificationTest`):
+
+| Mutation | Result |
+|---|---|
+| **Plan:** `SeatMessages.SeatFact` component `version` renamed `ver` | 2 of 4 red: SeatsHeld and SeatsSold, `body: $.payload Actual map is missing the following keys: version`. The two releases stay green because they use `SeatReleasedFact` (the plan's single mutation proves half of the contract) |
+| `SeatReleasedFact.version` renamed `ver` | 2 of 4 red: both SeatsReleased interactions |
+| `SeatReleasedFact.reason` renamed `why` | 2 of 4 red: both SeatsReleased interactions |
+| `SeatMessages.FACTS` changed to `seat-inventory.fact` | 4 of 4 red: `metadata: Expected 'seat-inventory.fact' (String) to be equal to 'seat-inventory.facts' (String)` |
+| the case returns metadata topic `wrong-topic` | 4 of 4 red: `metadata: Expected 'wrong-topic' ... to be equal to 'seat-inventory.facts'` |
+| the topic inside `pacts/realtime-seat-inventory-facts.json` edited to `seat-inventory.other` (file restored by copy, `cmp` equal) | 4 of 4 red |
+
+Consumer (`-pl services/realtime -am test -Dtest=SeatFactsPactTest`; one `cmp` of the pact file against the first generation after all three runs: identical):
+
+| Mutation in `FactMapper` | Result |
+|---|---|
+| **Plan:** the mapper reads `ver` instead of `version` | 4 of 4 red (inferred: the mapper finds no integer `version` and drops each fact) |
+| `SeatsSold` mapped to `HELD` | 1 of 4 red: the SeatsSold case |
+| the reason of a release dropped (`return null`) | 2 of 4 red: the RELEASED and EXPIRED cases |
+
+### Finding: the existing comment on topics is wrong in this tree (measured)
+
+`InventoryReplyPactVerificationTest` says pact-jvm does not compare a plain String `topic` (its Javadoc: "measured: six cases stayed green when the topic in the pact was changed"; I found no such measurement in the ADRs). Here pact-jvm 4.7.7 does: the rows above (a topic edited in the new pact, a topic returned by the provider, a renamed constant) all turn the cases red with a `metadata:` mismatch. I also edited `pacts/booking-seat-inventory.json` (topic `seat-inventory.replies` to `seat-inventory.other`) and ran `InventoryReplyPactVerificationTest`: **6 of 6 red**, `"topic" with value "seat-inventory.replies" (FAILED)`; `git checkout -- pacts/booking-seat-inventory.json` restored it (md5 equal before and after). So the topic of every message pact is pinned, and my first draft of `SeatFactsPactVerificationTest`, which asserted the literal topic itself, was redundant; I removed the assertion and the class comment says what pact-jvm does. I did **not** edit the existing test or its comment (outside this task); the old measurement may have been taken with a different setup (guess).
+
+### Byte-for-byte regeneration (measured)
+
+A = first generation, B = delete only `pacts/realtime-seat-inventory-facts.json` then run `-Dtest=SeatFactsPactTest`, C = run again over the existing file: `cmp` A=B and A=C equal, md5 `0a8dd8e09b09c78709b4ddd109013443`, 9576 bytes, 4 interactions (`grep -c '"description"'`), 0 matches for `eyJ` and for `@`. The one carriage return in the file is the final `\r\n` that pact-jvm writes on Windows; `pacts/*.json text eol=lf` turns it into LF on `git add` (the Linux CI writes LF). The file was rewritten by the runs B and C and by both full runs, and `cmp` against A was equal after the second full run too; with the file staged after the first full run, `git status --porcelain -- pacts` showed `A  pacts/realtime-seat-inventory-facts.json` and no second column for it.
+Not what the plan predicts: after the first full run `git status --porcelain -- pacts` listed **two** paths, the new file and ` M pacts/seat-inventory-booking.json`. The second is the known Windows false positive (rewritten by seat-inventory's own consumer test with a final CRLF): `git diff --exit-code -- pacts` exits 0 (with the CRLF warning), and I restored it with `git checkout -- pacts/seat-inventory-booking.json`.
+
+### Deviations from the plan, and decisions where it is silent
+
+1. **The combined command cannot be the first one.** The reactor order of `-pl services/realtime,services/seat-inventory -am` is messaging, seat-inventory, realtime (read in the log). With no pact file the provider class fails first: `SeatFactsPactVerificationTest.verify` `NoPactsFoundException: No Pact files were found to verify`, 1 error (measured, `-Dtest=SeatFactsPactVerificationTest` with the file deleted). The first generation therefore ran as `-pl services/realtime -am test -Dtest=SeatFactsPactTest`; in CI and after this commit the file is committed, so the combined order is harmless.
+2. **The envelope in the pact carries `messageId`** (regex, fixed example) besides `type`, `key` and the payload of D13: `EnvelopeCodec.read` rejects an envelope without it, so it is part of what realtime needs.
+3. **Matchers.** `type` and `reason` are exact values (a type matcher on `reason` would make the RELEASED and EXPIRED interactions indistinguishable); `version` is `integer` with the fixed examples 5921, 5922, 6342, 6343; `eventId`, `key`, `messageId` are lower-case UUID regexes with fixed examples (`e0000000-0000-4000-8000-000000000001`, the Task 2 id); `seats` is an array with `min 1` of strings (`FactMapper` drops an empty list). The pact lists no `occurredAt` and no `traceId`: realtime does not read them.
+4. **Descriptions say "fact"**, not "reply" ("a SeatsHeld fact", "a SeatsReleased fact with reason RELEASED", and so on), so no `@PactVerifyProvider` description of this task can collide with the six "a Seats... reply" methods of `InventoryReplyPactVerificationTest`.
+5. **The provider case drives `HoldService` and `ExpirySweeper`**, not `OutboxSeatEventPublisher` directly as the plan words it: the publisher is reached through the code that production calls (more real, same outbox row).
+6. **Gitleaks.** The envelope `key` field of the generated pact holds the fixed Task 2 event id (four interactions), as the committed pacts hold their fixed ids; no test source writes a UUID behind a `key` and no Java constant of the new tests has `KEY` in its name. The gitleaks run was not done: Task 2 above records that gitleaks is not installed here (read, not re-checked in this task: my lookup for it was denied), so the rule was not run (not verified).
+
+### Not verified in Task 9
+
+- gitleaks on the new pact and the two test files (not run; see deviation 6).
+- A real Kafka record: the pact and the provider check the outbox row's envelope, not what the relay puts on the topic (the relay is the existing, unchanged `libs/messaging` code; Task 4's `FactConsumerKafkaTest` covers the consumer end).
+- The Linux CI run of `realtime.yml` and `seat-inventory.yml` with the new pact (no push).
+- Whether the totals before this task were 110 (seat-inventory) and 218 (realtime): inferred from 114 - 4 and 222 - 4.
 
 ## Task 10
 

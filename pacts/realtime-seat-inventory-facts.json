@@ -1,0 +1,360 @@
+{
+  "consumer": {
+    "name": "realtime"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "dev.ticketpool.realtime.pact.SeatFactsPactTest.aSeatsHeldFactBecomesHeldWithItsVersionAndNoReason(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "e0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "seats": [
+              "A:1:1"
+            ],
+            "version": 5921
+          },
+          "type": "SeatsHeld"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsHeld fact",
+      "key": "d40913af",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.seats": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.payload.seats[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.facts"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.realtime.pact.SeatFactsPactTest.aSeatsReleasedFactBecomesAvailableAndKeepsTheReasonExpired(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "e0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "reason": "EXPIRED",
+            "seats": [
+              "A:1:1"
+            ],
+            "version": 6343
+          },
+          "type": "SeatsReleased"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsReleased fact with reason EXPIRED",
+      "key": "2e7939ca",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.seats": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.payload.seats[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.facts"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.realtime.pact.SeatFactsPactTest.aSeatsReleasedFactBecomesAvailableAndKeepsTheReasonReleased(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "e0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "reason": "RELEASED",
+            "seats": [
+              "A:1:1"
+            ],
+            "version": 6342
+          },
+          "type": "SeatsReleased"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsReleased fact with reason RELEASED",
+      "key": "f2f38006",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.seats": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.payload.seats[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.facts"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.realtime.pact.SeatFactsPactTest.aSeatsSoldFactBecomesSoldWithItsVersionAndNoReason(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "e0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "seats": [
+              "A:1:1"
+            ],
+            "version": 5922
+          },
+          "type": "SeatsSold"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a SeatsSold fact",
+      "key": "41c59970",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.seats": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.payload.seats[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "seat-inventory.facts"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "seat-inventory-facts"
+  }
+}
