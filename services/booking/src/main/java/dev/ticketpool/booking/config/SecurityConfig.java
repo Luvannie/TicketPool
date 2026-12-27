@@ -31,15 +31,15 @@ class SecurityConfig {
         .build();
   }
 
-  @SuppressWarnings("unchecked")
+  /** Claim sai hình dạng (không phải map, roles không phải danh sách, phần tử không phải chuỗi) là không có vai tương ứng, không phải lỗi: token đã đúng chữ ký. */
   static JwtAuthenticationConverter realmRoleConverter() {
     var converter = new JwtAuthenticationConverter();
     converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-      Map<String, Object> realmAccess = jwt.getClaim("realm_access");
-      Collection<String> roles = realmAccess == null
-          ? List.of()
-          : (Collection<String>) realmAccess.getOrDefault("roles", List.of());
-      return roles.stream().<GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
+      Object realmAccess = jwt.getClaim("realm_access");
+      if (!(realmAccess instanceof Map<?, ?> access) || !(access.get("roles") instanceof Collection<?> roles)) {
+        return List.of();
+      }
+      return roles.stream().filter(String.class::isInstance).<GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
     });
     return converter;
   }
