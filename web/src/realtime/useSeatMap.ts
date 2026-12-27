@@ -19,17 +19,22 @@ import {
 import { useSeatStream } from './useSeatStream';
 
 const POLL_INTERVAL_MS = 5000;
-/** While the stream is live the snapshot is only a check: it bounds how long a stalled Kafka consumer can hide a change. */
-const LIVE_POLL_INTERVAL_MS = 60_000;
+/** While the stream is live, or the page is hidden and has no stream, the snapshot is only a check: 60 s bounds how stale it gets. */
+const SLOW_POLL_INTERVAL_MS = 60_000;
 /** After the server ended a stream at the token expiry, the next one must be live again within this time. */
 const REJOIN_GRACE_MS = 3000;
 /** A stream that has not said `ready` after this long is not coming up soon: from then on the page says it is polling. */
 export const CONNECT_GRACE_MS = 4000;
 
-/** `connecting` claims nothing: the stream is being opened, or the event is not open for sale so there is nothing to follow. */
+/**
+ * `connecting` claims nothing: the stream is being opened, the event is not open for sale so there is nothing to follow, or
+ * the page is hidden and holds no stream.
+ */
 export type SeatMapMode = 'connecting' | 'live' | 'polling';
 
-type Phase = 'connecting' | 'polling' | 'live' | 'rejoining';
+type Phase = 'connecting' | 'polling' | 'live' | 'rejoining' | 'paused';
+
+const pageIsVisible = () => document.visibilityState === 'visible';
 
 const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
@@ -43,13 +48,17 @@ export interface SeatMap {
 /**
  * The seat map of one event. Mount it once per event (the page keys it by event id). Snapshots come from the REST endpoint,
  * every 5 s while the stream is down and every 60 s while it is live; the stream only adds deltas on top (ADR 0012 D2).
- * Sign-out on a 401 stays with the caller, which reads `error`: nothing here ends the session.
+ * The stream is open only while the page is visible: every open stream holds one of the browser's six connections per
+ * origin, so a hidden tab gives its connection back and polls every 60 s, and a tab that comes back takes a snapshot at once
+ * and opens a new stream. Sign-out on a 401 stays with the caller, which reads `error`: nothing here ends the session.
  */
 export function useSeatMap(eventId: string): SeatMap {
   const { user } = useAuth();
   const token = user?.access_token ?? '';
   const expiresAtSeconds = user?.expires_at;
-  const [phase, setPhase] = useState<Phase>('connecting');
+  const [visible, setVisible] = useState(pageIsVisible);
+  const [stored, setPhase] = useState<Phase>('connecting');
+  const phase: Phase = visible ? stored : 'paused';
   /** The check-poll error that a frame has already answered; a later failure is another object and shows again. */
   const [answered, setAnswered] = useState<unknown>(undefined);
   const [statuses, setStatuses] = useState<SeatStatuses | undefined>(undefined);
@@ -90,11 +99,30 @@ export function useSeatMap(eventId: string): SeatMap {
     [token, eventId, publish],
   );
   const streamUp = phase === 'live' || phase === 'rejoining';
-  const polled = usePolling(load, streamUp ? LIVE_POLL_INTERVAL_MS : POLL_INTERVAL_MS, eventId);
+  const polled = usePolling(load, streamUp || phase === 'paused' ? SLOW_POLL_INTERVAL_MS : POLL_INTERVAL_MS, eventId);
   const { refresh } = polled;
+
+  const shown = useRef(visible);
+  useEffect(() => {
+    const onChange = () => {
+      const now = pageIsVisible();
+      if (now === shown.current) return;
+      shown.current = now;
+      setVisible(now);
+      if (now) {
+        setPhase('connecting');
+        refresh();
+      } else {
+        session.current = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [refresh]);
 
   useSeatStream(
     eventId,
+    visible,
     { value: token, expiresAtSeconds },
     {
       onReady: () => {
@@ -130,6 +158,7 @@ export function useSeatMap(eventId: string): SeatMap {
     return () => clearTimeout(timer);
   }, [phase]);
 
-  const mode: SeatMapMode = streamUp ? 'live' : phase === 'connecting' || isNotFound(polled.error) ? 'connecting' : 'polling';
+  const mode: SeatMapMode =
+    streamUp ? 'live' : phase === 'connecting' || phase === 'paused' || isNotFound(polled.error) ? 'connecting' : 'polling';
   return { statuses, mode, error: polled.error === answered ? undefined : polled.error, refresh };
 }

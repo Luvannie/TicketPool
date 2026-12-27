@@ -22,6 +22,13 @@ interface TokenBox {
   wake: Set<() => void>;
 }
 
+/** What a stream must remember across a pause: the back-off, and the token the server just ended. */
+interface LoopMemory {
+  eventId: string;
+  attempt: number;
+  spent: string | null;
+}
+
 function untilTokenChanges(box: TokenBox, since: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted || box.version !== since) {
@@ -55,13 +62,15 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Keeps one stream of `eventId` open for as long as the component is mounted: reconnects with a growing delay, and waits for
- * a different token instead of retrying when the one it has is spent. The token is read from a ref, so a silent renewal
- * never restarts a healthy stream.
+ * Keeps one stream of `eventId` open for as long as the component is mounted and `open` is true: reconnects with a growing
+ * delay, and waits for a different token instead of retrying when the one it has is spent. While `open` is false there is no
+ * stream and no request; going back to true starts a new stream at once, with the back-off and the spent token kept. The
+ * token is read from a ref, so a silent renewal never restarts a healthy stream.
  */
-export function useSeatStream(eventId: string, token: StreamToken, handlers: SeatStreamHandlers): void {
+export function useSeatStream(eventId: string, open: boolean, token: StreamToken, handlers: SeatStreamHandlers): void {
   const handlersRef = useRef(handlers);
   const box = useRef<TokenBox>({ token, version: 0, wake: new Set() });
+  const memory = useRef<LoopMemory>({ eventId, attempt: 0, spent: null });
   useEffect(() => {
     handlersRef.current = handlers;
   });
@@ -73,17 +82,18 @@ export function useSeatStream(eventId: string, token: StreamToken, handlers: Sea
   }, [token.value, token.expiresAtSeconds]);
 
   useEffect(() => {
+    if (!open) return;
     const controller = new AbortController();
     const { signal } = controller;
     const tokens = box.current;
+    const loop = memory.current;
+    if (loop.eventId !== eventId) Object.assign(loop, { eventId, attempt: 0, spent: null });
     const url = '/api/realtime/events/' + encodeURIComponent(eventId) + '/stream';
     const sameEvent = (id: string) => id.toLowerCase() === eventId.toLowerCase();
 
     const run = async () => {
       // a StrictMode double mount aborts the first effect before this resumes, so only the second one opens a stream
       await Promise.resolve();
-      let attempt = 0;
-      let spent: string | null = null;
       while (!signal.aborted) {
         const used = tokens.token;
         const version = tokens.version;
@@ -92,7 +102,7 @@ export function useSeatStream(eventId: string, token: StreamToken, handlers: Sea
           url,
           token: used.value,
           expiresAtSeconds: used.expiresAtSeconds,
-          spentToken: spent,
+          spentToken: loop.spent,
           signal,
           staleAfterMs: STALE_AFTER_MS,
           onFrame: (frame) => {
@@ -116,15 +126,15 @@ export function useSeatStream(eventId: string, token: StreamToken, handlers: Sea
           await untilTokenChanges(tokens, version, signal);
           continue;
         }
-        const next = afterStream(attempt, readyAt === null ? 0 : Date.now() - readyAt, Math.random);
-        attempt = next.attempt;
+        const next = afterStream(loop.attempt, readyAt === null ? 0 : Date.now() - readyAt, Math.random);
+        loop.attempt = next.attempt;
         const rejoin = end.kind === 'resync' && end.reason === 'TOKEN_EXPIRED';
-        if (rejoin) spent = used.value;
+        if (rejoin) loop.spent = used.value;
         handlersRef.current.onEnd(rejoin ? 'rejoin' : 'down');
         if (!rejoin) await sleep(next.delayMs, signal);
       }
     };
     void run();
     return () => controller.abort();
-  }, [eventId]);
+  }, [eventId, open]);
 }

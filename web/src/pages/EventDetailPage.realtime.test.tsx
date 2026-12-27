@@ -230,6 +230,28 @@ describe('EventDetailPage on the realtime stream', () => {
     expect(screen.getByText(selectionText.lost('A:1:1'), { exact: false })).toBeInTheDocument();
   });
 
+  it('aTabOpenedInTheBackgroundHoldsNoStreamAndSaysNothingUntilItIsShown', async () => {
+    let pageIs = 'hidden';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => pageIs });
+    try {
+      renderPage();
+      await waitFor(() => expect(status('A:1:1')).toBe('available'));
+      await flush(10_000);
+      expect(backend.streams).toHaveLength(0);
+      expect(realtimeStatus()).toBeEmptyDOMElement();
+
+      pageIs = 'visible';
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await waitFor(() => expect(backend.streams).toHaveLength(1));
+      backend.streams[0].send(readyFrame());
+      await waitFor(() => expect(screen.getByText(realtimeText.live)).toBeInTheDocument());
+    } finally {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    }
+  });
+
   it('underStrictModeExactlyOneStreamIsRequestedAndItStaysOpen', async () => {
     renderPage({ strict: true });
     await waitFor(() => expect(status('A:1:1')).toBe('available'));

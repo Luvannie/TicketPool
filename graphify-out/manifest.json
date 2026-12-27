@@ -2310,9 +2310,9 @@
     "semantic_hash": ""
   },
   "web/e2e/support.ts": {
-    "mtime": 1798361044.2798204,
-    "seen": 1798362629.5624416,
-    "ast_hash": "988c6f80436a075761bbedc4f0562b9c",
+    "mtime": 1798399308.8214085,
+    "seen": 1798399340.9831939,
+    "ast_hash": "ba8a5a16691a68597287ac403788f58b",
     "semantic_hash": ""
   },
   "docs/evidence/phase4c-confirmed.png": {
@@ -2766,9 +2766,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.realtime.test.tsx": {
-    "mtime": 1798382075.1456585,
-    "seen": 1798382355.3494167,
-    "ast_hash": "ff4be00e532de0c7654367c8f2c159d4",
+    "mtime": 1798399265.2334418,
+    "seen": 1798399340.990152,
+    "ast_hash": "21c00b542f17277cb188054bbb08e492",
     "semantic_hash": ""
   },
   "web/src/realtime/seatState.test.ts": {
@@ -2802,15 +2802,15 @@
     "semantic_hash": ""
   },
   "web/src/realtime/useSeatMap.ts": {
-    "mtime": 1798383220.6212666,
-    "seen": 1798383610.9259284,
-    "ast_hash": "01d669c9b3e63e662632555c016abfc1",
+    "mtime": 1798399273.935442,
+    "seen": 1798399340.9921315,
+    "ast_hash": "877647879ee599fc8a0541c80caa6f9f",
     "semantic_hash": ""
   },
   "web/src/realtime/useSeatStream.ts": {
-    "mtime": 1798383230.4504006,
-    "seen": 1798383610.9259317,
-    "ast_hash": "b1ac4b95521080d9c154d992f226b4fc",
+    "mtime": 1798399166.7593005,
+    "seen": 1798399340.9921374,
+    "ast_hash": "d1ac37a03d942fac57db829a894297eb",
     "semantic_hash": ""
   },
   "pacts/realtime-seat-inventory-facts.json": {
@@ -2832,9 +2832,9 @@
     "semantic_hash": ""
   },
   "web/e2e/realtime.spec.ts": {
-    "mtime": 1798383268.300498,
-    "seen": 1798383610.9117467,
-    "ast_hash": "e7a493f75ef8ec5d5a4a51fe3bd05d4f",
+    "mtime": 1798399309.53433,
+    "seen": 1798399340.983189,
+    "ast_hash": "662e88a1a2646ac7d7d5dee57a8ac330",
     "semantic_hash": ""
   },
   "docs/evidence/phase5a-live.png": {
@@ -2877,6 +2877,24 @@
     "mtime": 1798396231.2149842,
     "seen": 1798396553.228882,
     "ast_hash": "8679b27b57134fe92b8c4d0a0b748a30",
+    "semantic_hash": ""
+  },
+  "web/e2e/zz-probe-connect.spec.ts": {
+    "mtime": 1798396940.3647654,
+    "seen": 1798399340.9831965,
+    "ast_hash": "c50f683f6f79dce82c8d09e0b4186eb0",
+    "semantic_hash": ""
+  },
+  "web/e2e/zz-probe-test1.spec.ts": {
+    "mtime": 1798398159.3195868,
+    "seen": 1798399340.9831984,
+    "ast_hash": "a47b991db3a22f06cf46b6d937cadd22",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/useSeatMap.visibility.test.tsx": {
+    "mtime": 1798399287.5971804,
+    "seen": 1798399340.9921343,
+    "ast_hash": "d3520a1d33475e398938dcbc8afc1574",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

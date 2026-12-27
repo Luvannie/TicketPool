@@ -1,9 +1,9 @@
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test';
 import { cancelText, panelText, paymentModeLabels, stateText } from '../src/booking/text';
 import { realtimeText } from '../src/realtime/text';
-import { loginAs } from './support';
+import { loginAgain, loginAs } from './support';
 
 const CONCERT = 'Hòa nhạc Mùa Xuân';
 const SNAPSHOT_URL = /\/api\/inventory\/events\/[^/]+\/seats(?:\?.*)?$/;
@@ -19,6 +19,9 @@ const SLOW_POLL_MS = 60_000;
 const OUTCOME_TIMEOUT_MS = 30_000;
 const LIVE_TIMEOUT_MS = 10_000;
 const MAX_IMAGE_BYTES = 200 * 1024;
+const HIDDEN_TABS_AT_START = 4;
+const TABS_HIDDEN_AFTER_LIVE = 3;
+const BOOKING_ANSWER_WITHIN_MS = 5000;
 
 type SeatStatus = 'available' | 'held';
 type Watched = Window & { __seatSeen?: Promise<number | null> };
@@ -333,5 +336,112 @@ test('when the stream cannot connect the map still follows another browser by po
     }
     await actor.context.close();
     await watcher.context.close();
+  }
+});
+
+function trackStreams(context: BrowserContext) {
+  const open = new Set<Request>();
+  let started = 0;
+  let peak = 0;
+  const isStream = (request: Request) => new URL(request.url()).pathname.startsWith('/api/realtime/');
+  context.on('request', (request) => {
+    if (!isStream(request)) return;
+    started++;
+    open.add(request);
+    peak = Math.max(peak, open.size);
+  });
+  const ended = (request: Request) => open.delete(request);
+  context.on('requestfinished', ended);
+  context.on('requestfailed', ended);
+  return { open: () => open.size, started: () => started, peak: () => peak };
+}
+
+/**
+ * Headless Chromium reports every page as visible (measured), so a tab is hidden by overriding what the page reads and firing
+ * the event the browser fires. The override is installed before the page's own scripts and survives the sign-in redirects.
+ */
+async function makeHideable(page: Page, hiddenAtStart: boolean) {
+  await page.addInitScript((startHidden: boolean) => {
+    let hidden = startHidden;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    (window as unknown as { __setHidden: (value: boolean) => void }).__setHidden = (value) => {
+      hidden = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  }, hiddenAtStart);
+}
+
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => (window as unknown as { __setHidden: (v: boolean) => void }).__setHidden(value), hidden);
+
+test('eight tabs of one browser profile hold one stream while one of them is visible, and a booking is answered at once', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { baseURL } = test.info().project.use;
+  const context = await browser.newContext({ baseURL });
+  const streams = trackStreams(context);
+  const pages: Page[] = [];
+  let holding = false;
+  try {
+    const front = await context.newPage();
+    pages.push(front);
+    await loginAs(front, 'alice', 'alice-dev');
+    await openConcert(front);
+    await expect(realtimeStatus(front)).toHaveText(realtimeText.live, { timeout: LIVE_TIMEOUT_MS });
+    expect(streams.open()).toBe(1);
+
+    for (let tab = 1; tab <= HIDDEN_TABS_AT_START; tab++) {
+      const page = await context.newPage();
+      pages.push(page);
+      await makeHideable(page, true);
+      await loginAgain(page, 'alice', 'alice-dev');
+      await openConcert(page);
+      await expect(realtimeStatus(page)).toBeEmpty();
+    }
+    expect(streams.started(), 'stream requests after ' + (HIDDEN_TABS_AT_START + 1) + ' tabs, ' + HIDDEN_TABS_AT_START + ' of them opened in the background').toBe(1);
+
+    for (let tab = 0; tab < TABS_HIDDEN_AFTER_LIVE; tab++) {
+      const page = await context.newPage();
+      pages.push(page);
+      await makeHideable(page, false);
+      await loginAgain(page, 'alice', 'alice-dev');
+      await openConcert(page);
+      await expect(realtimeStatus(page)).toHaveText(realtimeText.live, { timeout: LIVE_TIMEOUT_MS });
+      await setHidden(page, true);
+      await expect.poll(() => streams.open(), { message: 'streams open after a tab went to the background' }).toBe(1);
+      await expect(realtimeStatus(page)).toBeEmpty();
+    }
+    expect(pages).toHaveLength(8);
+    expect(streams.peak(), 'most streams open at the same time').toBe(2);
+
+    const lastTab = pages[pages.length - 1];
+    await setHidden(lastTab, false);
+    await expect(realtimeStatus(lastTab)).toHaveText(realtimeText.live, { timeout: LIVE_TIMEOUT_MS });
+    expect(streams.open()).toBe(2);
+    await setHidden(lastTab, true);
+    await expect.poll(() => streams.open()).toBe(1);
+
+    const seat = (await availableSeats(front)).slice(-1)[0] ?? '';
+    expect(seat).not.toBe('');
+    await chooseSeat(front, seat);
+    const reservation = await submitReservation(front);
+    holding = true;
+    expect(reservation.answeredAt - reservation.clickedAt, 'ms from the booking click to its answer with 8 tabs open').toBeLessThanOrEqual(
+      BOOKING_ANSWER_WITHIN_MS,
+    );
+    expect(streams.open()).toBe(1);
+
+    await askToCancel(front);
+    await confirmCancel(front);
+    holding = false;
+  } finally {
+    if (holding) {
+      const front = pages[0];
+      await front.getByRole('button', { name: cancelText.open, exact: true }).click({ timeout: 5000 }).catch(() => undefined);
+      await front.getByRole('button', { name: cancelText.confirm, exact: true }).click({ timeout: 5000 }).catch(() => undefined);
+    }
+    await context.close();
   }
 });
