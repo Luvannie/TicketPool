@@ -31,7 +31,7 @@ flowchart LR
 | `ping` | `{}` | 15 giây không có gì khác (mỗi frame `seats` đặt lại đồng hồ này) |
 | `resync` | `{"reason":"OVERFLOW\|RESTART\|TOKEN_EXPIRED\|SHUTDOWN"}` | ngay trước khi server đóng luồng; client phải lấy snapshot mới |
 
-Không có trường `id:` và không có `Last-Event-ID`: mỗi lần nối lại là một snapshot mới (ADR 0012 D3). Lỗi trước khi luồng bắt đầu là `application/problem+json` có `code`: 400 `INVALID_EVENT_ID`, 406 (`Accept` không thỏa được, trả **trước** khi đăng ký), 503 `NOT_READY` (consumer Kafka chưa đặt xong vị trí) và 503 `STREAM_CAPACITY` (cả hai kèm `Retry-After: 5`); 401 và 403 có thân rỗng như các service khác.
+Không có trường `id:` và không có `Last-Event-ID`: mỗi lần nối lại là một snapshot mới (ADR 0012 D3). Lỗi trước khi luồng bắt đầu là `application/problem+json` có `code`: 400 `INVALID_EVENT_ID`, 405 (`HEAD` và mọi phương thức khác `GET`: `Allow: GET`, không đăng ký gì), 406 (`Accept` không thỏa được, trả **trước** khi đăng ký; giới hạn ở mục 11 của phần Giới hạn), 503 `NOT_READY` (consumer Kafka chưa đặt xong vị trí) và 503 `STREAM_CAPACITY` (cả hai kèm `Retry-After: 5`); 401 và 403 có thân rỗng như các service khác.
 
 ## Luồng: mở luồng, snapshot, delta
 
@@ -64,10 +64,10 @@ Vì sao server đăng ký kết nối **trước** khi gửi `ready`: một thay
 
 | Việc | Cách làm | Test chứng minh |
 |---|---|---|
-| Nhận fact | `FactConsumer`: assign cả 3 partition của `seat-inventory.facts`, seek về cuối, **không** `group.id`, không commit; bản ghi hỏng hay lạ thì log (cắt 200 ký tự) và bỏ qua | `FactConsumerKafkaTest` (Kafka thật qua Testcontainers), `FactMapperTest` |
+| Nhận fact | `FactConsumer`: assign cả 3 partition của `seat-inventory.facts`, seek về cuối, **không** `group.id`, không commit; bản ghi hỏng hay lạ thì log (một dòng, cắt 200 ký tự, ký tự điều khiển thành `?`) và bỏ qua; số partition được hỏi broker tối đa mỗi 30 giây (một request metadata), đổi thì đóng mọi luồng bằng `resync RESTART`, đặt `ready` về false và đọc lại từ cuối của mọi partition | `FactConsumerKafkaTest` (Kafka thật qua Testcontainers), `FactMapperTest` |
 | Chuyển fact | `StreamHub.publish` chỉ đưa vào hàng đợi của các kết nối của đúng sự kiện; luồng Kafka không bao giờ chờ một client chậm | `StreamHubTest`, `StreamHubStressTest` |
 | Mỗi kết nối | một `Subscription` có hàng đợi giới hạn 64; hàng đợi đầy thì gửi `resync OVERFLOW` rồi **đóng** (không bao giờ bỏ một delta lẻ); một virtual thread rút hàng đợi và ghi frame | `SubscriptionTest`, `StreamClosingTest` |
-| Trần | `realtime.max-streams` (mặc định 1000) và `realtime.max-streams-per-user` (mặc định 10, theo `sub`); quá trần là 503 `STREAM_CAPACITY` và client dùng polling | `StreamHubTest`, `verify-phase5a.sh` (olivia mở 10 luồng, luồng 11 bị 503) |
+| Trần | `realtime.max-streams` (mặc định 1000) và `realtime.max-streams-per-user` (mặc định 10, theo `sub`); quá trần là 503 `STREAM_CAPACITY` và client dùng polling; trần giới hạn **chỗ trong hub**, còn luồng và kết nối của một client ngừng đọc kết thúc sau tối đa 10 giây (`server.tomcat.connection-timeout`, Tomcat áp cho mỗi lần write bị chặn; đo 10.0 giây, trước đó 60 giây) | `StreamHubTest`, `StalledClientTest`, `StreamMethodTest`, `verify-phase5a.sh` (olivia mở 10 luồng, luồng 11 bị 503) |
 | Xác thực | gateway kiểm JWT, `realtime` kiểm lại (issuer, chữ ký, JWKS; mọi người đã đăng nhập, không cần role); token chỉ đi trong header, e2e khẳng định URL không có query | `StreamAuthTest` (JWKS thật, chữ ký thật), `web/e2e/realtime.spec.ts` |
 | Hết hạn token | server đóng luồng đúng lúc `exp` bằng `resync TOKEN_EXPIRED`; client nối lại với token mới | `StreamClosingTest` |
 | Tắt máy | `StreamShutdown` (`SmartLifecycle`, phase cao hơn pha graceful của web server) gửi `resync SHUTDOWN` cho mọi luồng trước khi web server chờ | `ShutdownTest` |
@@ -88,7 +88,7 @@ stateDiagram-v2
   connecting --> polling: "luồng kết thúc hoặc bị từ chối, hoặc 4 giây chưa có ready"
   live --> live: "resync TOKEN_EXPIRED: nối lại ngay, giữ chữ trực tiếp tối đa 3 giây"
   live --> polling: "luồng đóng, lỗi, im 40 giây, resync khác"
-  polling --> connecting: "nối lại sau backoff 1, 2, 4, 8, 16, 30 giây + tối đa 20% jitter"
+  polling --> live: "nối lại sau backoff 1, 2, 4, 8, 16, 30 giây + tối đa 20% jitter; chữ vẫn là polling cho tới khi có ready và snapshot, không quay lại connecting"
 ```
 
 - **Hai nhịp, một đường lùi.** Polling vẫn là lưới an toàn: 5 giây ở mọi pha trừ khi đang `live` (60 giây, để chặn trường hợp Kafka kẹt mà socket vẫn sống, vì heartbeat chỉ chứng minh socket). Mỗi snapshot, kể cả snapshot kiểm tra 60 giây, áp lại các delta đã nhận từ lúc lệnh GET được gửi (`seatState.ts`, hàm thuần, bộ đệm tối đa 500 delta; tràn thì xin snapshot mới).
@@ -132,6 +132,10 @@ Quy tắc là mỗi container tối đa 80% của 512 MiB = 409.6 MiB trong **m�
 8. **Client chậm bị đóng luồng** khi tràn và nối lại bằng snapshot mới; một client không theo kịp sẽ nối lại liên tục, được giới hạn bởi backoff 1 đến 30 giây và trần theo người dùng.
 9. **Hai instance sau một gateway** được hỗ trợ theo thiết kế (không trạng thái chung, không group) nhưng ở đây chỉ chạy và thử một instance.
 10. Bổ sung từ phase này (ADR 0013): một client rơi giữ chỗ của nó khoảng hai nhịp heartbeat (khoảng 30 giây với heartbeat 15 giây; đo 21.5 đến 30 giây); xóa topic `seat-inventory.facts` dưới một consumer đang chạy làm kafka-clients ghi hàng trăm dòng WARN mỗi giây (517 dòng trong 346 ms khi đo), và phục hồi sau khi broker khởi động lại chưa được thử; `GET` snapshot vẫn là điểm lỗi duy nhất của đường trực tiếp (không có snapshot thì không có `live`); CI Linux chưa chạy workflow `realtime.yml`.
+11. **`Accept` có `q=0` vẫn được phục vụ** (sửa sau phản biện, ADR 0013): `Accept: text/event-stream;q=0`, `*/*;q=0` và `text/*;q=0, application/json` nhận luồng 200 (`produces` của Spring bỏ qua `q=0`), và một `q` hỏng (`q=abc`, `q=2`) cho 406 không thân. Câu "406 cho `Accept` mà endpoint không thỏa được" của ADR 0012 D12 đúng với các kiểu media endpoint không tạo ra (sáu giá trị đã đo ở Task 5) và không đúng với `q=0`. Không sửa: client của repo không gửi `q=0`, và luồng mở nhầm vẫn bị mọi giới hạn khác ràng buộc.
+12. **Hai thứ chỉ thấy trên cổng của service (127.0.0.1:18085), không qua gateway** (đo): `GET /error` có token trả 500 `{"status":999,"error":"None"}` (mặc định của Boot; booking giống hệt), còn qua gateway là 404; và một header `Host` giả được lặp lại trong `resource_metadata` của `WWW-Authenticate` của 401 do chính `realtime` sinh ra. Gateway tự trả 401 trước khi chuyển bất cứ gì, với `WWW-Authenticate: Bearer` (không token) hoặc `Bearer error="invalid_token", ...` (token hỏng) mà **không có** `resource_metadata`, nên header Host giả không tới được phản hồi nào qua cổng; `X-Forwarded-Host` giả cũng không. Host mà gateway chuyển cho `realtime` không đo được từ ngoài (một request hợp lệ không sinh 401 nào để đọc): route không có filter nào (đã đọc) nên là mặc định của Spring Cloud Gateway, suy ra là host của `REALTIME_URI`. Không sửa: cả hai chỉ có trên cổng nội bộ của service, và `booking` có cùng hành vi.
+13. **Timeout ghi 10 giây tính cho mỗi lần write bị chặn**, không phải tổng: một client đọc nhỏ giọt, mỗi lần đủ để write tiếp tục, có thể giữ luồng lâu hơn; và trong tối đa 10 giây sau khi hub trả chỗ, luồng và kết nối của client ngừng đọc vẫn còn, nên số luồng tức thời có thể vượt trần theo người dùng một lúc ngắn (mỗi vòng 2 luồng với trần 2 trong test; 3 vòng cho 6 luồng, đều hết sau 10.0 giây).
+14. **Partition thêm vào topic sau khi consumer chạy** được phát hiện trong tối đa 30 giây (lần kiểm kế tiếp) cộng tối đa 5 giây của lần hỏi metadata; fact trên partition mới trong khoảng đó không được đọc, và các luồng đang mở bị đóng bằng `resync RESTART` ngay khi phát hiện nên client lấy snapshot mới (ADR 0012 D3: mọi đường mất mát đều đóng luồng).15. **`OPTIONS` vẫn quảng cáo `HEAD`** (`Allow: GET,HEAD,OPTIONS`, Spring thêm HEAD cho mọi mapping GET), trong khi `HEAD` trả 405 `Allow: GET`. Không sửa: không có cách rẻ để bỏ HEAD khỏi câu trả lời của OPTIONS, và câu trả lời thật của HEAD là 405.
 
 ## Bản đồ tới code
 
