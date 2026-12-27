@@ -18,9 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.apache.coyote.AbstractProtocol;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.tomcat.TomcatWebServer;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -78,6 +81,12 @@ abstract class StreamIT {
     }
     int longest = longestLogLine();
     assertThat(longest < LINE_LIMIT).as("longest log line is %d characters; the limit is %d", longest, LINE_LIMIT).isTrue();
+  }
+
+  /** The protocol handler of the Tomcat connector of this test's context: the timeouts it runs with and the connections it holds. */
+  protected AbstractProtocol<?> protocol() {
+    TomcatWebServer tomcat = (TomcatWebServer) ((WebServerApplicationContext) context).getWebServer();
+    return (AbstractProtocol<?>) tomcat.getTomcat().getConnector().getProtocolHandler();
   }
 
   protected SseClient open(String token, String... headers) throws Exception {

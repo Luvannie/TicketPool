@@ -2412,9 +2412,9 @@
     "semantic_hash": ""
   },
   "services/realtime/src/main/resources/application.yaml": {
-    "mtime": 1798375146.756435,
-    "seen": 1798375161.2849035,
-    "ast_hash": "874040c40944fd66d00ba8660fe1d130",
+    "mtime": 1798394206.8977282,
+    "seen": 1798394419.4451408,
+    "ast_hash": "5260bc431e240f0e808c15f37feb01e9",
     "semantic_hash": ""
   },
   "services/realtime/src/test/java/dev/ticketpool/realtime/ArchitectureTest.java": {
@@ -2676,9 +2676,9 @@
     "semantic_hash": ""
   },
   "services/realtime/src/test/java/dev/ticketpool/realtime/web/StreamIT.java": {
-    "mtime": 1798372617.892684,
-    "seen": 1798375161.2870789,
-    "ast_hash": "b908dfb95fa26070eaddff35d5f969d1",
+    "mtime": 1798394079.459075,
+    "seen": 1798394419.4478238,
+    "ast_hash": "94a8fe365fa8f85340487e1ce5573f97",
     "semantic_hash": ""
   },
   "services/realtime/src/test/java/dev/ticketpool/realtime/web/StreamLogTest.java": {
@@ -2814,8 +2814,8 @@
     "semantic_hash": ""
   },
   "pacts/realtime-seat-inventory-facts.json": {
-    "mtime": 1798389039.4216776,
-    "seen": 1798389654.5360959,
+    "mtime": 1798394340.630786,
+    "seen": 1798394419.4201925,
     "ast_hash": "0a8dd8e09b09c78709b4ddd109013443",
     "semantic_hash": ""
   },
@@ -2865,6 +2865,18 @@
     "mtime": 1798393643.9753716,
     "seen": 1798393779.0058124,
     "ast_hash": "359f313b3b1dbd33edd5475b13439de5",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/web/IdleStreamTest.java": {
+    "mtime": 1798394082.0927715,
+    "seen": 1798394419.4467218,
+    "ast_hash": "42711ca92822c77c3e78ed7ceebed9ca",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/web/StalledClientTest.java": {
+    "mtime": 1798394081.4160771,
+    "seen": 1798394419.4474704,
+    "ast_hash": "6dc5f74e831a71036be4296e684c2446",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

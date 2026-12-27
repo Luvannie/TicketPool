@@ -1,6 +1,10 @@
 server:
   port: 8085
   shutdown: graceful
+  tomcat:
+    # Tomcat applies this to every blocked socket write too: a client that stops reading loses its thread and connection after this long.
+    connection-timeout: 10s
+    keep-alive-timeout: 60s
 spring:
   application:
     name: realtime
