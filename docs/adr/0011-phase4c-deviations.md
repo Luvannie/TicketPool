@@ -56,7 +56,64 @@ Chép nguyên văn từ kế hoạch ở HEAD 15bca16 (tiếng Anh, không sửa
 | D17 | **No new dependency** (no axe-core, zod, react-query): `web/package.json` and the lock file must not change (gate in Task 8). Accessibility proof = Testing Library role queries and keyboard tests, which is weaker than axe: stated in the limits. | Add `jest-axe` (disk is 99 % full, new transitive packages). | Constraint from the brief. |
 | D18 | **Money** is shown from the server only (`amountMinor` and `currency` after creation via `Intl.NumberFormat("en-US", {style:"currency"})`). Before creation the panel shows no price (the unit price is server config, not exposed). | Hard-code 25.00. | One source of truth. |
 
-## Task 1
+## Task 1 – Lộ `holdExpiresAt` trong view booking (2026-12-27, JDK 25.0.5.1, nhánh feat/phase4c-ui)
+
+Lệnh Maven chạy qua `bash /tmp/tp-4b2/bg.sh <tên> ...` (nền, `ctx_execute` với `background: true`), log ở `/tmp/tp-4b2/<tên>.log`.
+
+### Test đỏ trước (measured, `t4c1-red`)
+
+`-pl services/booking -am test -Dtest=CreateBookingTest,AccessTest,BookingViewTest -Dsurefire.failIfNoSpecifiedTests=false` ra `exit=1`, `Tests run: 17, Failures: 3, Errors: 0` (AccessTest 9, BookingViewTest 1, CreateBookingTest 7). Ba lỗi đều vì view chưa có khóa:
+
+- `CreateBookingTest.createReturns202WithLocationAndAPendingView:46`: tập khóa có `holdExpiresAt` nhưng view chỉ có mười khóa.
+- `AccessTest.theOwnerReadsHerBooking:33`: cùng lý do (xem "Lệch" mục 1).
+- `BookingViewTest.holdExpiresAtIsNullInPendingAndCarriesTheStoredInstantAfterTheHold:23` ([the key is present even before the hold]): đỏ ở `has("holdExpiresAt")`, tức khóa vắng, không phải NPE.
+
+### Xanh (measured, `t4c1-green`)
+
+Sau khi thêm `Instant holdExpiresAt` sau `failureCode` và truyền `b.holdExpiresAt()` trong `of`: cùng lệnh ra `exit=0`, `Tests run: 17, Failures: 0` (AccessTest 9, BookingViewTest 1, CreateBookingTest 7), BUILD SUCCESS.
+
+### Teeth (measured)
+
+Mutation: truyền `null` thay cho `b.holdExpiresAt()` trong `BookingView.of` (bản xanh đã `git add` trước, để `git diff` so với index).
+
+- Lần 1 (`t4c1-teeth`): `BookingViewTest` đỏ nhưng là **Error**, không phải Failure: `DateTimeParseException: Text '' could not be parsed at index 0` ở `Instant.parse` (`BookingViewTest.java:31`). Lý do: `asString()` của `NullNode` trả chuỗi rỗng ở Jackson 3. Đỏ đúng chỗ nhưng thông báo không nói gì về nguyên nhân.
+- Sửa test: thêm `assertThat(paying.get("holdExpiresAt").isNull()).as("the stored instant is not hidden").isFalse()` trước `Instant.parse`. Lần 2 (`t4c1-teeth2`, cùng mutation): `Tests run: 1, Failures: 1, Errors: 0`, `AssertionFailedError [the stored instant is not hidden] Expecting value to be false but was true` ở `BookingViewTest.java:31`.
+- Khôi phục `BookingView.java`; `git diff -- services/booking/src/main/java/dev/ticketpool/booking/web/BookingView.java` rỗng (measured). Bản test đã sửa chạy xanh trong lần `verify` đầy đủ dưới đây.
+
+### Số đo toàn module (measured, `bash /tmp/tp-4b2/bg.sh t4c1 -pl services/booking -am verify`)
+
+```
+exit=0
+Tests run: 62, Failures: 0, Errors: 0, Skipped: 0    libs/messaging
+Tests run: 546, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS
+```
+
+- booking 546 = 545 của README (read-in-repo, không chạy trước khi sửa trong cây này) cộng một phương thức `BookingViewTest` (inferred từ số học; không có lần chạy nền trước thay đổi để đối chiếu). messaging 62 như kỳ vọng.
+- `Total time:  03:05 min` (messaging 01:21, booking 01:44); log 209299 byte. Dòng log dài nhất (`awk`): `t4c1` 639, `t4c1-red` 312, `t4c1-green` 310, `t4c1-teeth` 341, `t4c1-teeth2` 341 ký tự; giới hạn 100000.
+- Sau `verify`, `git status` hiện `pacts/booking-payment.json` và `pacts/booking-seat-inventory.json` bị sửa: `git diff --stat -- pacts` rỗng (không đổi nội dung), `git ls-files --eol` ghi `w/mixed` (CRLF lẫn LF, do pact-jvm ghi trên Windows; `.gitattributes` ép `eol=lf`). Đã `git checkout --` hai tệp đó; không đưa vào commit. Hai lệnh `mvn ... verify` của các task sau (Task 6, 8) sẽ lặp lại hiện tượng này trên máy Windows; kiểm `git status --porcelain -- pacts` của CI chạy Linux không thấy nó (inferred).
+
+### Lệch so với kế hoạch (Task 1)
+
+1. **Khóa thứ hai cần sửa.** Kế hoạch chỉ nêu `CreateBookingTest`, nhưng `AccessTest.theOwnerReadsHerBooking` (dòng 33) cũng ghim đúng mười khóa của view (measured: `grep -rn '"amountMinor"'` trong `services/booking/src` ra hai danh sách khóa, ở `AccessTest` dòng 33 và `CreateBookingTest` dòng 46; đỏ ở lần chạy `t4c1-red`). Không sửa thì `verify` của module đỏ. Thêm `"holdExpiresAt"` sau `"failureCode"` ở cả hai (cùng vị trí với record component).
+2. **`BookingViewTest` mở rộng `BookingRestTest`**, không phải `BookingIntegrationTest` kèm bản sao helper như kế hoạch viết. `BookingRestTest` đã có MockMvc, bộ token alice/bob/olivia/admin và `read`, `json`; `AccessTest` và `CreateBookingTest` cũng kế thừa nó. Sao chép helper sẽ nhân đôi mã, và có thể tạo thêm một context Spring khi cấu hình test khác nhau (inferred; không đo), trong khi lớp cha chung giữ một context cho các lớp con (comment ở `BookingRestTest`, read-in-repo). Hiện chín lớp test kế thừa `BookingRestTest` (measured, `grep -ln "extends BookingRestTest"`, kể cả `BookingViewTest`).
+3. **Lệnh có `-am`.** Kế hoạch viết `mvn -B -pl services/booking test -Dtest=...` (không `-am`), nên booking sẽ phụ thuộc vào `libs/messaging` có sẵn trong `~/.m2`. Task 1 của ADR 0010 chạy `-pl services/booking -am test` (đọc ADR 0010); Task 0 của ADR 0010 liệt kê module tường minh, không `-am`. Ở đây dùng `-am` để không phụ thuộc bản `libs/messaging` đã cài trong `~/.m2` (inferred; không đo thử bản không `-am`). Lệnh thứ hai của kế hoạch (`-am test`) được thay bằng `-am verify` theo chỉ thị của người điều phối.
+4. **Test mạnh hơn bản kế hoạch mô tả**: thêm khẳng định `isNull()` là false trước khi parse (xem Teeth, lần 1). Seed PENDING và PAYMENT_PENDING đều có `deadline(SOON)` như `CancelTest`.
+
+### Lỗi và chỗ lệch của kế hoạch, chỉ báo cáo (không sửa kế hoạch)
+
+- Kế hoạch dòng 259 và 272 (Task 7, Task 8) kiểm `docs/images`; D16 đặt ảnh ở `docs/evidence`. Cổng ở Task 8 như đã viết sẽ nhìn nhầm thư mục.
+- Kế hoạch dòng 124: "11 fields of F5 plus `holdExpiresAt`" đọc được là mười hai; F5 có mười khóa, cộng `holdExpiresAt` là mười một.
+- Hai chỗ nói về hiện tại đã cũ sau Task 1: `README.md` dòng 68 (booking 545, tổng 857; booking giờ có 546, measured) và `docs/architecture/phase-4b2-booking.md` dòng 30 (danh sách mười khóa của view). Task 8 sửa `README.md` nhưng không nêu `phase-4b2-booking.md` trong danh sách tệp (kế hoạch dòng 144 và 265), nên **không task nào sở hữu dòng 30**; người điều phối cần giao. Dòng 135 của `phase-4b2-booking.md` (booking 545, tổng 857) ghi kết quả chạy cuối của phase 4b-2, đúng với thời điểm đó, không phải lỗi.
+- Cổng cuối của Task 8 (kế hoạch dòng 270) ghi `mvn -B -pl services/booking -am test`; Task 6 cũng đổi Java (kế hoạch nói thế), nên số test booking của Task 8 phải đối chiếu với 546 cộng phần của Task 6.
+
+### Chưa kiểm và ghi chú cho task sau (Task 1)
+
+- **Stack đang chạy chưa phản ánh thay đổi:** container `booking` vẫn chạy image cũ, nên `holdExpiresAt` mới chỉ thấy qua MockMvc (measured trong `BookingViewTest`), chưa qua gateway. Người điều phối dựng lại image trước e2e của Task 7 (D7).
+- **Không có số đo trước thay đổi** cho booking: 545 lấy từ README, nên "546 = 545 + 1" là inferred.
+- **Cho Task 2 và Task 6 (inferred từ `Saga.java` và `coalesce` trong `BookingRepository.apply`, đọc mã, không chạy):** `hold_expires_at` giữ nguyên sau khi giữ ghế xong, kể cả ở REFUNDING, CONFIRMED, CANCELLED; nên fixture của các trạng thái đó mang một instant, và `null` chỉ khi việc giữ ghế chưa từng thành công (PENDING, hoặc FAILED vì HOLD_TIMEOUT, SEAT_ALREADY_HELD...). Fixture đo ở F7 đến F9 của kế hoạch không có khóa này vì chụp trước Task 1.
+- **Cho Task 6 và 8:** trên Windows, `mvn verify` để lại `pacts/booking-payment.json` và `pacts/booking-seat-inventory.json` ở trạng thái modified (chỉ khác kết thúc dòng); khôi phục bằng `git checkout --` trước khi commit.
+
 
 ## Task 2
 

@@ -15,13 +15,14 @@ record BookingView(
     BookingState state,
     Outcome outcome,
     String failureCode,
+    Instant holdExpiresAt,
     long amountMinor,
     String currency,
     Instant createdAt,
     Instant updatedAt) {
 
   static BookingView of(Booking b) {
-    return new BookingView(b.id(), b.eventId(), b.seats(), b.state(), b.outcome(), b.failureCode(), b.amountMinor(), b.currency(),
-        b.createdAt(), b.updatedAt());
+    return new BookingView(b.id(), b.eventId(), b.seats(), b.state(), b.outcome(), b.failureCode(), b.holdExpiresAt(), b.amountMinor(),
+        b.currency(), b.createdAt(), b.updatedAt());
   }
 }
