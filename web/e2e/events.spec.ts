@@ -2,6 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { loginAs } from './support';
 
+const MIN_TARGET_PX = 24;
+const MIN_BOUNDARY_CONTRAST = 3;
+
+function channel(value: number): number {
+  const scaled = value / 255;
+  return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+}
+
+function contrastWithWhite(color: string): number {
+  const [red = 0, green = 0, blue = 0] = (color.match(/\d+/g) ?? []).map(Number);
+  return 1.05 / (0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue) + 0.05);
+}
+
 test('anonymous visitor is asked to sign in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Vui lòng đăng nhập để xem sự kiện.')).toBeVisible();
@@ -18,6 +31,27 @@ test('customer browses events and sees the seat map', async ({ page }) => {
   await expect(page.getByText('208 ghế')).toBeVisible();
   await expect(page.locator('[data-seat]')).toHaveCount(208);
   await expect(page.locator('[data-seat="A:1:1"]')).toHaveCount(1);
+});
+
+test('every seat button is at least 24 px square and has a boundary that stands out from the page', async ({ page }) => {
+  await loginAs(page, 'alice', 'alice-dev');
+  await page.getByRole('link', { name: /Hòa nhạc Mùa Xuân/ }).click();
+  const seats = page.locator('button[data-seat]');
+  await expect(seats).toHaveCount(208);
+
+  const measured = await seats.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      return { width: box.width, height: box.height, border: style.borderTopColor, borderWidth: style.borderTopWidth };
+    }),
+  );
+
+  expect(Math.min(...measured.map((seat) => seat.width))).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+  expect(Math.min(...measured.map((seat) => seat.height))).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+  expect(new Set(measured.map((seat) => seat.borderWidth))).toEqual(new Set(['1px']));
+  expect(new Set(measured.map((seat) => seat.border)).size).toBe(1);
+  expect(contrastWithWhite(measured[0].border)).toBeGreaterThanOrEqual(MIN_BOUNDARY_CONTRAST);
 });
 
 test('a 401 from the API ends the session and offers sign-in again', async ({ page }) => {

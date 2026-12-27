@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "web/e2e/events.spec.ts": {
-    "mtime": 1798356877.7232413,
-    "seen": 1798358057.850458,
-    "ast_hash": "e4bed4dc85bca6f73b0ce4640381c018",
+    "mtime": 1798358610.562518,
+    "seen": 1798358705.1814835,
+    "ast_hash": "9ca337d76af9369621caf996814e3d35",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "web/src/index.css": {
-    "mtime": 1798356877.8738835,
-    "seen": 1798358057.852588,
-    "ast_hash": "6030b146220ccf2c4c4bed46154244fc",
+    "mtime": 1798358675.5964296,
+    "seen": 1798358705.187347,
+    "ast_hash": "27b73655ed6014b699fca8ab566fc4af",
     "semantic_hash": ""
   },
   "web/src/main.tsx": {
