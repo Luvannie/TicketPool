@@ -1,0 +1,5 @@
+# Fixed UUIDs used as Idempotency-Key values in tests, flagged by generic-api-key because the variable is called KEY.
+# They guard nothing: each is a random-looking literal in a test fixture. Reviewed in PR #6.
+1407898c835df623a4577b8c8cf6b87408448bf9:services/booking/src/test/java/dev/ticketpool/booking/BookingWebPactVerificationTest.java:generic-api-key:42
+ef2988ee13d74301e866d07c7513ebe9271c29f3:web/src/booking/fixtures.ts:generic-api-key:8
+2e0688966f5406cb07116d6199a6a7ee2902d5bc:web/src/api/booking.test.ts:generic-api-key:10
