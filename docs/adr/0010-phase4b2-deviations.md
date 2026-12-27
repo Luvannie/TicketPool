@@ -837,6 +837,80 @@ Thân `BOOKING_NOT_FOUND` chứng minh yêu cầu tới được booking và đ�
 - **Container booking không có healthcheck trong Compose** (như payment và seat-inventory); gateway chỉ chờ `service_started`. Đây là hiện trạng, không phải thay đổi của task này.
 - **Trivy cục bộ** chưa chạy trên `ticketpool-booking:latest` và `ticketpool-gateway:latest` mới.
 
+## Task 9 – verify-phase4b.sh trên stack thật và đo bộ nhớ (2026-12-27)
+
+Nhánh `feat/phase4b2-wiring`, HEAD lúc bắt đầu `af3f8c2`. Mọi số dưới đây lấy từ output lệnh trong cây này và trên stack đang chạy, trừ khi ghi khác. Task này không đổi mã Java nên **không chạy Maven**: không có số test mới; các mốc test của mục Task 8 và của người điều phối giữ nguyên và không được đo lại ở đây.
+
+### Test đỏ trước (measured)
+
+Script chưa tồn tại trước task này nên "đỏ trước" là chạy bản hoàn chỉnh khi booking **không tới được** mà không dừng stack: biến `GATEWAY` của chính script trỏ vào chỗ sai. Ba lần chạy trên bản đầu của tệp (md5 `afc03f45...`; bước 0 không đổi ở bản cuối, xem mục Răng), không lần nào bán ghế (dừng ở bước 0, trần `READY_WAIT_SECONDS` = 20 s):
+
+| `GATEWAY` | dòng FAIL (cắt) | exit | thời gian |
+|---|---|---|---|
+| `http://localhost:1` | `booking is not reachable through http://localhost:1 within 20s: anonymous GET /api/bookings/<id> answered 000 [no answer from the server (connection refused or timed out)], expected 401` | 1 | 21 s |
+| `http://localhost:8080/nope` | `... alice GET /api/bookings/<id> answered 404 [{"timestamp":...,"path":"/nope/api/bookings/...","status":404,"error":"Not Found",...}], expected 404 with code BOOKING_NOT_FOUND` | 1 | 22 s |
+| `http://localhost:8180` (Keycloak) | `... anonymous GET /api/bookings/<id> answered 404 [{"error":"Unable to find matching target resource method"}], expected 401` | 1 | 21 s |
+
+Dòng thứ hai là lý do của bước 0: Task 8 đo rằng đường `/api/bookings/<uuid>` khi chưa có route trả **404** (không phải 401 hay 403), nên mã 404 một mình không chứng minh booking đã tới. Script đòi 401 cho người ẩn danh **và** 404 có `code = BOOKING_NOT_FOUND` cho alice (thân do ProblemAdvice của booking sinh ra; 404 của gateway không có trường `code`).
+
+### Hai lần chạy liên tiếp của bản cuối (measured)
+
+Bản cuối của tệp (md5 `7d9c924854ee19b39ab3601297c005fb`, 280 dòng) chạy hai lần liền nhau, không tải (`bash scripts/verify-phase4b.sh`), exit 0 cả hai, 23 s mỗi lần, dòng output dài nhất 167 ký tự. Không lần chạy nào khác nằm giữa hai lần.
+
+- Lần 1 (ghế C:4:11, C:4:10, C:4:9, C:4:8, C:4:7): PASS case 1 đến 5 (booking d3668cb2-... CONFIRMED, ghế C:4:11 bán, payment CHARGED 2500; 93bfa495-... FAILED CARD_DECLINED; replay edc492c7-... 422 IDEMPOTENCY_KEY_REUSED; 404/200/401/403 và "the 422 and 403 requests created no booking for seat C:4:8"; 58761ef9-... CANCELLED, payment VOIDED), rồi `PASS phase 4b booking`.
+- Lần 2 (**ghế mới** C:4:10, C:4:9, C:4:8, C:4:7, C:4:6, vì C:4:11 đã bán): PASS case 1 đến 5 (booking 87278a7b-... CONFIRMED, ghế C:4:10 bán; 466a0104-...; c285e9dc-...; 65ae90f6-... CANCELLED), rồi `PASS phase 4b booking`.
+
+Bản trước của tệp (md5 `afc03f45cce7e096afb9b157bd675a9d`, 275 dòng) cũng chạy hai lần liền nhau và PASS cả hai: lần 1 (`bash scripts/verify-phase4b.sh`, 22 s, ghế C:4:16 đến C:4:12) và lần 2 (`LOAD_BOOKINGS=100`, 195 s, ghế mới C:4:15 đến C:4:11, kết thúc bằng `INFO outbox sent/total 434/434` và `PASS load: 100 declined bookings, seats AVAILABLE again, outbox fully sent, booking restarts/oom [0 false]`). Tải và phép đo bộ nhớ ở dưới dùng bản này. Hai bản khác nhau đúng ở kiểm ghế G4 của ca 3 và ca 4 (mục Răng); hàm `load` và bước 0 không đổi. Bản cuối **chưa** chạy với `LOAD_BOOKINGS` và bộ nhớ không đo lại với nó.
+
+- Đối chiếu độc lập bằng psql sau lần 1 của bản trước (không dùng hàm của script; measured): bốn booking của lần chạy ở các trạng thái CONFIRMED, FAILED/CARD_DECLINED (hai), CANCELLED; outbox có đủ chuỗi lệnh (`HoldSeats`, `ChargePayment`, `ConfirmSeats`, `BookingConfirmed` cho booking vui; `HoldSeats`, `ChargePayment`, `ReleaseSeats`, `BookingFailed` cho booking bị từ chối; thêm `RefundPayment`, `BookingCancelled` cho booking bị hủy), mọi dòng `sent_at` khác null; payment `CHARGED`, `DECLINED`, `DECLINED`, `VOIDED`, cả bốn 2500 USD. Booking vui có `payment_token` NULL (`select payment_token is null` ra `t`) và payment ghi `test_ok`: token mặc định.
+- Tổng ghế bán trong task này: **9** (hai lần chạy chính của bản trước, ba lần chạy bản đột biến của bản trước, hai lần chạy của bản cuối, hai bản đột biến của kiểm G4; mỗi lần đều qua ca 1). Snapshot cuối (measured): A 199, H 0, S 9, version 2546; booking của task (từ 02:40Z): 9 CONFIRMED, 4 CANCELLED, 114 FAILED/CARD_DECLINED (100 của tải, 14 của các ca 2 và 3); 0 dòng `attention`; outbox chưa gửi 0/512; `RestartCount` 0 và `OOMKilled` false cho booking; booking 374.7 MiB (73.18%) lúc đọc cuối (một lần đọc, ngoài phương pháp). Task 10 reset tồn kho.
+
+### Răng (measured)
+
+Bản sao ở `/tmp/tp-4b2/t9/teeth{1..5}.sh` sinh bằng node từ tệp thật: dòng `cd "$(dirname "$0")/.."` phải đổi sang đường dẫn tuyệt đối (nếu không bản sao `cd` vào `/tmp` và hỏng vì thiếu `compose.yaml`, một răng giả), cộng đúng một đột biến; `diff` với tệp gốc chỉ có hai hunk đó. Răng 1 đến 3 chạy trên bản trước (md5 `afc03f45...`), răng 4 và 5 trên bản cuối (md5 `7d9c924854ee19b39ab3601297c005fb`); md5 của tệp thật trước và sau mỗi nhóm giống hệt.
+
+1. Ca 1 mong đợi `FAILED` thay vì `CONFIRMED`: `FAIL booking a60e3c6c-... ended as [CONFIRMED], expected FAILED`, exit 1, 6 s. Đúng dự đoán của kế hoạch.
+2. Ca 4: `expect 404` thành `expect 403` (olivia GET booking của alice): ca 1 đến 3 PASS rồi `FAIL olivia GET of alice's booking answered 404, expected 403: {"detail":"No such booking","status":404,"title":"Not Found","code":"BOOKING_NOT_FOUND"}`, exit 1, 17 s. Đúng dự đoán.
+3. (Thêm, kế hoạch không đòi.) Ca 1: `= CHARGED:2500` thành `= CHARGED:2600` để chứng minh kiểm psql của payment không rỗng: `FAIL payment of fb5333aa-... should be CHARGED:2500, got [CHARGED:2500]`, exit 1, 8 s. Thông báo vẫn in "should be CHARGED:2500" vì đột biến chỉ đổi phép so sánh, không đổi chữ; `got` cho thấy dữ liệu thật là 2500.
+4. (Thêm.) Kiểm "yêu cầu 422 của ca 3 không tạo booking cho G4": so sánh với `$((G4_ROWS + 1))`: ca 1 và 2 PASS rồi `FAIL the 422 request created a booking for seat C:4:6 (rows 1 -> 1)`, exit 1, 15 s. Ghế này đã có 1 dòng booking từ lần chạy trước (một booking `test_slow`), đúng lý do kiểm so trước-sau chứ không so với 0.
+5. (Thêm.) Cùng đột biến cho kiểm "yêu cầu 403 của ca 4": ca 1 đến 3 PASS rồi `FAIL the 403 request created a booking for seat C:4:5 (rows 0 -> 0)`, exit 1, 19 s.
+
+Răng 3, 4, 5 chỉ đổi phép so sánh, không đổi chữ của thông báo, nên thông báo in số dòng bằng nhau; chúng chứng minh đường FAIL tồn tại và đọc được, không chứng minh kiểm bắt được một lỗi thật (không có cách gây lỗi thật trong service mà không sửa nó). Mỗi lần chạy đột biến qua ca 1 nên **bán một ghế** (đã tính trong 9 ở trên).
+
+**Kiểm ghế G4 đã bị thay sau một lần xem xét.** Bản trước kiểm `poll seats_are A "$G4"` sau yêu cầu 403, và câu trong script, header và dòng PASS nói "rejected requests held no seat". Kiểm đó **không thể đỏ**: cả hai yêu cầu bị từ chối dùng `test_declined`, một ghế bị giữ nhầm sẽ thành H rồi về A sau khoảng một giây, mà poll chờ tới 15 s đúng chuyện đó; snapshot đầu tiên còn có thể được đọc trước khi `HoldSeats` bất đồng bộ được xử lý (**inferred** từ Saga và độ trễ đã đo của ca 2, không đo cuộc đua). Bản cuối so số dòng `booking` có ghế G4 (psql, mọi lần chạy) **trước** yêu cầu 422 với **sau** yêu cầu 422 và sau yêu cầu 403: dòng booking được ghi trước khi POST trả lời nên không đua. Bản cuối PASS hai lần liên tiếp (mục trên); hai đột biến 4 và 5 đỏ như dự đoán.
+
+Chưa có răng cho các kiểm của ca 2, 3 và 5 ngoài kiểm G4 (outbox, bia mộ VOIDED, ghế nhả, `count = 1` của khóa idempotency): chúng chạy trong mọi lần PASS và khớp đối chiếu psql ở trên, nhưng tôi chưa đột biến từng kiểm, nên chưa chứng minh từng kiểm đỏ khi sai (**guess**: chúng cùng mẫu với kiểm đã có răng).
+
+### Bộ nhớ (measured; bảng đầy đủ ở `docs/runbooks/resource-baseline.md`, mục `## booking (phase 4b-2)`)
+
+- Quy tắc 80 phần trăm (409.6 MiB) xét trên mẫu lớn hơn của hai mẫu phương pháp: **booking 377.2 MiB (73.68%)** sau hai lần chạy, tải 100 booking test_declined và 20 s; mẫu trước tải 368.4 MiB (71.96%). Đạt, **không kéo đòn bẩy nào** và không tạo lại booking (kế hoạch và người điều phối đã dự đoán có thể vượt; đã không).
+- Mẫu (i) **không phải** mẫu 75 s sau `up`: container chạy từ 02:24:15Z và mẫu lấy lúc 02:43:44Z (19.5 phút). Tạo lại booking chỉ để lấy mẫu 75 s không nằm trong quyền của task. Hai lần đọc cũ của Task 8 (130 s: 399.8 MiB, 78.08%; 6.4 phút: 405.1 MiB, 79.11%; người điều phối ghi 79.13%) là các số cao nhất của booking, cách ngưỡng 9.8 và 4.5 MiB; cùng container đọc 368.4 MiB sau đó 13 phút không có tải booking (guess: ZGC). Một mẫu có thể lệch hàng chục MiB, nên bảng là một lần rút, không phải cận.
+- Năm lần đọc phụ sau tải (02:48:40Z đến 02:50:52Z, cách 30 s): 377.2, 377.2, 377.2, 375.2, 375.2 MiB. Không đọc nào vượt 409.6.
+- Confound: container này đã tiêu thụ 8970 trả lời cũ ở lần khởi động đầu (mục Task 8) và không khởi động lại, nên không phải "mới khởi động cộng 100 booking"; số cũng không thể quy cho một đòn bẩy nào vì không có đòn bẩy. Phép đo dùng bản script md5 `afc03f45...` (bản trước); không đo lại với bản cuối (xem mục hai lần chạy).
+- Cùng lần gọi `docker stats` cho các service khác (sau tải; trước tải trong ngoặc): gateway 309.6 (321.6), seat-inventory 363.7 (362.6), payment 348.3 (340.7), event-catalog 314.5 (314.4) MiB; kafka 426.5, keycloak 451.5, postgres 133, redis 9.031. Cùng cờ JVM với booking (`-Xmx128m`, gateway 256m), nên booking cao hơn payment 29 MiB và hơn seat-inventory 13.5 MiB ở mẫu sau tải (booking có JWT, Kafka, jOOQ và web như seat-inventory; **inferred** giống kế hoạch).
+- Tổng chín container `ticketpool-*`: 2698.8 MiB trước tải, **2733.3 MiB (2.67 GiB)** sau tải (tính). ADR 0008 mục 2 ước tính khoảng 2753 MiB (2013 MiB của bảy container cộng khoảng 740 MiB cho payment và booking, suy ra): đo thấp hơn 20 MiB; một mẫu.
+- `RestartCount` 0 và `OOMKilled` false cho booking và gateway sau tải (đọc cả bằng script, `[0 false]`, và bằng `docker inspect` sau 20 s). Outbox của booking: sent/total 434/434 cuối tải (script), 0 chưa gửi trên 454 dòng sau ba lần chạy đột biến.
+- Log booking sau tải (`docker logs`, 9526 dòng từ lúc khởi động): 0 ERROR, 1 WARN (dòng jOOQ `Version mismatch` đã có ở lần khởi động), 0 `OutOfMemory`, dòng dài nhất **458** ký tự (ngưỡng 100000). Output các lần chạy script: dòng dài nhất 168 (lần 2) và 87 đến 151 (bản đột biến). Không có `ReplyService` INFO nào của lần chạy này: handler chỉ ghi INFO cho trả lời của booking không tồn tại (8970 dòng ở lần khởi động đầu), không cho trả lời khớp.
+
+### Lệch so với kế hoạch (Task 9)
+
+1. **Thêm bước 0** (`booking_ready`, trần 20 s): 401 ẩn danh và 404 `BOOKING_NOT_FOUND` cho alice, rồi `select 1` qua `compose exec`; kế hoạch chỉ nói "FAIL ở ca 1 với lý do đọc được". Lý do: xem mục đỏ trước.
+2. **Tải nằm trong script** (`LOAD_BOOKINGS=N`, mặc định 0) thay vì vòng lặp dùng một lần (như phase 3 và 4b-1 ghi "not kept in the repo"): phép đo chạy lại được bằng một lệnh. Phép đo (`docker stats`) vẫn làm tay, không nằm trong script.
+3. **Tải dùng N ghế KHÁC NHAU** (100 ghế AVAILABLE đầu danh sách, trừ A:1:1) thay vì dùng lại một ghế. Kế hoạch chỉ nói "mỗi cái hold rồi nhả". Dùng lại một ghế sẽ đua với việc nhả bất đồng bộ (booking vào FAILED trước khi ghế về A), nên booking kế tiếp có thể nhận `SEAT_ALREADY_HELD` và bỏ qua bước thanh toán (**inferred** từ Saga: `PaymentFailed` trong `PAYMENT_PENDING` chuyển FAILED và gửi ReleaseSeats ngay; không đo cuộc đua). Cuối tải script kiểm cả 100 ghế về A và 100 dòng `FAILED CARD_DECLINED` theo tiền tố khóa `verify4b-load-<run>-`.
+4. **Mỗi ca kiểm chặt hơn kế hoạch**: ca 1 kiểm danh sách loại sự kiện của booking trong outbox là đúng `BookingConfirmed` **và** mọi dòng đã gửi (`sent_at`), không chỉ "đúng một BookingConfirmed"; ca 2 và 5 tương tự (`BookingFailed`, `BookingCancelled`) cộng payment `DECLINED`; ca 3 chờ booking của khóa K về FAILED và ghế G3 về A trước khi qua ca 4; ca 4 kiểm hai yêu cầu bị từ chối (422 ở ca 3, 403 ở ca 4) không tạo dòng booking nào cho ghế G4 (so số dòng trước và sau bằng psql; bản đầu kiểm "ghế về A" bằng snapshot nhưng kiểm đó không thể đỏ, xem mục Răng). Ca 5 chỉ khẳng định `POST cancel` trả 200, không khẳng định thân của nó (kế hoạch E13 nói REFUNDING(CANCELLED); không kiểm trong script).
+5. **Phương pháp đo: mẫu (i) không là mẫu 75 s** (xem mục Bộ nhớ); không có đòn bẩy nên không có chu kỳ "đòn bẩy, tạo lại, đo lại".
+6. **Script chỉ qua gateway và `docker compose exec`** (không cổng host 18083 hay 18084); thêm biến `GATEWAY` và `KEYCLOAK_TOKEN_URL`, các trần `*_WAIT_SECONDS`. `fail` in ra stdout như script cũ nhưng không bao giờ được gọi trong `$(...)` (nếu không dòng FAIL bị nuốt vào biến); một `trap ... ERR` in `FAIL unexpected error at line N` cho lỗi không lường trước.
+7. **Chế độ tệp git**: `100644` như `verify-phase4a.sh` và `verify-phase4b1.sh` (chỉ `verify-phase3.sh` là `100755`); chạy bằng `bash scripts/verify-phase4b.sh`.
+
+### Chưa kiểm (Task 9)
+
+- **Chạy trên Linux hay CI.** Script chạy bằng Git Bash trên Windows (curl, node 24, docker compose của máy này); chưa chạy trên shell khác. Không workflow nào gọi script (như các script verify cũ). `.gitattributes` chỉ ép LF cho `pacts/*.json`: một máy có `core.autocrlf=true` có thể checkout script với CRLF và làm hỏng nó (không đo; ở đây `core.autocrlf` là false). Thêm `*.sh text eol=lf` nằm ngoài danh sách tệp của task, để người điều phối quyết.
+- **Răng của các kiểm ca 2, 3, 5 ngoài kiểm G4** (xem mục Răng) và của bước 0 với trường hợp `docker` không chạy được. **Bản cuối chưa chạy với `LOAD_BOOKINGS`**; chỉ bản trước đã chạy tải (hàm `load` không đổi giữa hai bản).
+- **Bia mộ sau 15 s:** ca 5 chỉ kiểm payment `VOIDED` ngay khi booking CANCELLED, không chờ quá 15 s để thấy PaymentCompleter không tính tiền sau đó (đã có trong script 4b-1, booking I, ở phía payment).
+- **Bộ nhớ:** mẫu 75 s sau `up`; hành vi của booking mới khởi động (không tiêu thụ 8970 trả lời cũ) chưa đo; chỉ một lần rút mỗi hàng.
+- **Trivy cục bộ** trên image booking và gateway: vẫn chưa chạy (Task 8); trivy của CI chạy ở PR B.
+- **Đường EXPIRED, hoàn tiền khi hold hết hạn, timeout thanh toán, `attention` và đường đọc của admin:** không có trong script (ngoài phạm vi theo kế hoạch).
+
 ## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại)
 
 1. Mọi mã Java của booking, mọi đoạn Java và SQL trong file này ngoài hai thứ đã chạy trong bản sao tạm (mẫu Pact ở spike A, schema V1 ở trên): **plan**, chưa biên dịch trong cây làm việc. Không có "measured" nào về hành vi của booking.

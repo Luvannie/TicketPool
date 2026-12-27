@@ -101,3 +101,32 @@ Measured 2026-12-26, one sample per row, same dev machine (16 GB, Docker Desktop
 - Taken with the full core stack up (8 containers) and the other project's containers (`ziptrip-*`, about 730 MiB in total before the stack started) running on the same Docker VM.
 - Outside the method (not a table row), payment idle: 390.7 MiB (76.3%) on four `docker stats` calls within about one minute, starting about 6 minutes after the load sample and after verify-phase1, 3 and 4a had run against the other services; then 370.7 MiB (72.4%) about 3 minutes later. The same container moved by 29 MiB with no payment traffic. The cause was not investigated (guess: ZGC heap sizing or page cache). Every reading is under 409.6 MiB, but a single sample can sit tens of MiB from another, so treat the table row as one draw, not as a bound.
 - Single sample, dev machine; not a production figure.
+
+## booking (phase 4b-2)
+
+Measured 2026-12-27, one sample per row, same dev machine (16 GB, Docker Desktop; the other project's `ziptrip-*` containers run on the same Docker VM and are not in the table). Config: `-Xmx128m`, `-XX:MaxDirectMemorySize=64m`, limit 512m, Kafka client active (consumer, producer, admin, outbox relay, deadline job). Each sample is one `docker stats --no-stream` call over all nine `ticketpool-*` containers, so usage and percent come from the same reading.
+
+Method (differs from phase 4b-1 in the first sample, see the second bullet): sample 1 on the running container; then `bash scripts/verify-phase4b.sh` (five cases, sells one seat) and `LOAD_BOOKINGS=100 bash scripts/verify-phase4b.sh` (the same five cases plus 100 sequential `test_declined` bookings through the gateway, each on a different seat: held, then released, no seat sold); wait 20 s after the script returned; sample 2.
+
+| Container | before load (19.5 min after start) | after 2 runs + 100 declined bookings + 20 s | limit | peak / limit |
+|---|---|---|---|---|
+| booking | 368.4 MiB (71.96%) | 377.2 MiB (73.68%) | 512 MiB | 73.68% (measured) |
+| gateway | 321.6 MiB (62.81%) | 309.6 MiB (60.48%) | 512 MiB | 62.81% (measured) |
+| seat-inventory | 362.6 MiB (70.83%) | 363.7 MiB (71.04%) | 512 MiB | 71.04% (measured) |
+| event-catalog | 314.4 MiB (61.40%) | 314.5 MiB (61.42%) | 512 MiB | 61.42% (measured) |
+| payment | 340.7 MiB (66.54%) | 348.3 MiB (68.03%) | 512 MiB | 68.03% (measured) |
+| kafka | 425.4 MiB (55.39%) | 426.5 MiB (55.53%) | 768 MiB | 55.53% (measured) |
+| keycloak | 426.9 MiB (47.43%) | 451.5 MiB (50.17%) | 900 MiB | 50.17% (measured) |
+| postgres | 129.8 MiB (33.80%) | 133 MiB (34.63%) | 384 MiB | 34.63% (measured) |
+| redis | 9.016 MiB (7.04%) | 9.031 MiB (7.06%) | 128 MiB | 7.06% (measured) |
+| **Total (computed)** | **2698.8 MiB** | **2733.3 MiB** | | |
+
+- booking: the 80% rule (409.6 MiB of 512 MiB) is judged on the larger of the two method samples, 377.2 MiB (73.68%), 32.4 MiB under the limit. The rule is met, so no lever was pulled (`-Xmx`, `MaxDirectMemorySize`, `fetch.max.bytes`, `-Xss` unchanged) and the container was not recreated.
+- Sample 1 is **not** a 75 s sample: the container started at 02:24:15Z and sample 1 was taken at 02:43:44Z. Recreating booking only to take a 75 s sample was not authorised. The two earlier readings of the same container (phase 4b-2 Task 8, `docker stats`, 130 s and 6.4 min after start, before any booking existed) were 399.8 MiB (78.08%) and 405.1 MiB (79.11%): 9.8 and 4.5 MiB under 409.6 MiB. Those are the highest booking readings recorded, and 405.1 MiB was read with no booking traffic. The same container read 368.4 MiB 13 minutes later (guess: ZGC heap sizing, as with payment in 4b-1). So the row is one draw, not a bound: booking sits within 5 MiB of the rule on a bad draw.
+- Five more readings after the load, outside the method (02:48:40Z to 02:50:52Z, 30 s apart): 377.2, 377.2, 377.2, 375.2, 375.2 MiB for booking.
+- This container consumed 8970 old replies from `payment.replies` and `seat-inventory.replies` at its first start (ADR 0010 Task 8) and was not restarted, so the numbers are not "fresh start plus 100 bookings".
+- During the load (log of `ticketpool-booking-1`, 9526 lines since start): 0 ERROR, 1 WARN (the jOOQ version-mismatch line also printed at start), 0 `OutOfMemory`, longest line 458 characters. `RestartCount` 0 and `OOMKilled` false for booking and gateway after the load. The booking outbox was fully sent: sent/total 434/434 at the end of the load, 454/454 after the three mutated-copy runs of the ADR 0010 Task 9 teeth (all rows of the database, not only this run's).
+- Sum of the nine containers: 2733.3 MiB after the load (2.67 GiB). ADR 0008 section 2 estimated about 2753 MiB for the core (2013 MiB for seven containers plus about 740 MiB for payment and booking, **inferred**); the measured sum is 20 MiB below that, one sample.
+- Single sample per row, dev machine; not a production figure.
+
+Reproduce: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps --build booking`, wait 75 s, `docker stats --no-stream`, `bash scripts/verify-phase4b.sh`, `LOAD_BOOKINGS=100 bash scripts/verify-phase4b.sh`, wait 20 s, `docker stats --no-stream`, `docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' ticketpool-booking-1`. If booking passes 80%, change one value of its `JAVA_OPTS` in `deploy/compose/compose.yaml` per attempt (`-Xmx128m` to `112m`, then `MaxDirectMemorySize` 64m to 48m) and repeat the whole method.

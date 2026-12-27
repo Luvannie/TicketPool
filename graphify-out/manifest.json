@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798304124.6099875,
-    "seen": 1798306058.6520963,
-    "ast_hash": "70bccced26a79a02d9699dca4d698011",
+    "mtime": 1798340047.064685,
+    "seen": 1798340063.3149014,
+    "ast_hash": "62929d4dddd9627845e6a1140b56c19c",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798338827.0672004,
-    "seen": 1798338831.6827528,
-    "ast_hash": "ceab1b0f9d6f3126e772b001b29016e3",
+    "mtime": 1798340332.9825797,
+    "seen": 1798340345.0324926,
+    "ast_hash": "a8728e6f48ab6d8d0fde3930fc44adf4",
     "semantic_hash": ""
   },
   ".github/workflows/booking.yml": {
@@ -2061,6 +2061,12 @@
     "mtime": 1798337944.6811714,
     "seen": 1798338723.8780534,
     "ast_hash": "f5619b3528122fe03343cac91658fcbe",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase4b.sh": {
+    "mtime": 1798340160.623159,
+    "seen": 1798340345.0018437,
+    "ast_hash": "7d9c924854ee19b39ab3601297c005fb",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
