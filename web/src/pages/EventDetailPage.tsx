@@ -43,7 +43,7 @@ function EventScreen({ id }: { id: string }) {
     },
     [token, id],
   );
-  const state = useAsync(load);
+  const state = useAsync(load, id);
   useSessionGuard(state);
 
   const loadSeats = useCallback((signal: AbortSignal) => inventoryApi.snapshot(token, id, signal), [token, id]);

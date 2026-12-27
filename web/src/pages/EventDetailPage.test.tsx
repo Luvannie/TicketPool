@@ -233,7 +233,7 @@ describe('EventDetailPage seat selection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(selectionText.lost('A:1:1'));
   });
 
-  it('a token refresh while 2 seats are selected keeps the selection', async () => {
+  it('a token refresh keeps the seat map mounted: the focused seat keeps focus and the selection stays', async () => {
     let hold: Promise<void> | null = null;
     vi.stubGlobal(
       'fetch',
@@ -254,12 +254,19 @@ describe('EventDetailPage seat selection', () => {
     const userLoaded = vi.mocked(userManager.events.addUserLoaded).mock.calls.at(-1)?.[0];
     expect(userLoaded).toBeDefined();
 
+    const focused = seatButton('A:1:2');
+    act(() => focused.focus());
+
     act(() => { void userLoaded?.({ access_token: 'tok-renewed', expired: false, profile: {} } as unknown as User); });
 
-    expect(screen.getByText('Đang tải…')).toBeInTheDocument();
+    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument();
+    expect(focused.isConnected).toBe(true);
+    expect(document.activeElement).toBe(focused);
     await act(async () => { release(); });
-    expect(await screen.findByRole('button', { name: 'Ghế A:1:1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(seatButton('A:1:1')).toHaveAttribute('aria-pressed', 'true');
     expect(seatButton('A:1:2')).toHaveAttribute('aria-pressed', 'true');
+    expect(seatButton('A:1:2')).toBe(focused);
+    expect(document.activeElement).toBe(focused);
     expect(screen.getByRole('status')).toHaveTextContent(selectionText.counter(2, 8));
   });
 

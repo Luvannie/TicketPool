@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "web/src/hooks/useAsync.ts": {
-    "mtime": 1797610990.2780786,
-    "seen": 1797731660.8385851,
-    "ast_hash": "9c84f5a11eca2ecc678ba2e7be2addef",
+    "mtime": 1798358811.07981,
+    "seen": 1798358821.1402583,
+    "ast_hash": "eb3c5e1cc523dbcfd8db404ccdc0e4f6",
     "semantic_hash": ""
   },
   "web/src/hooks/useSessionGuard.ts": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.tsx": {
-    "mtime": 1798357853.3274634,
-    "seen": 1798358057.8527083,
-    "ast_hash": "c426a8f2f9a3a0f3a76dfc47c261f0e6",
+    "mtime": 1798358799.890491,
+    "seen": 1798358821.1409729,
+    "ast_hash": "cc77ecbaa1e649f645b58411236d732b",
     "semantic_hash": ""
   },
   "web/src/pages/EventListPage.tsx": {
@@ -924,9 +924,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.test.tsx": {
-    "mtime": 1798357754.0490093,
-    "seen": 1798358057.8527067,
-    "ast_hash": "7a454a36d08cb488183c92290bf15f07",
+    "mtime": 1798358735.1680663,
+    "seen": 1798358821.1409705,
+    "ast_hash": "c1362c3b4d9d3d218ac40e3ea599f1b2",
     "semantic_hash": ""
   },
   "docs/evidence/phase3-seat-status.png": {
@@ -2343,6 +2343,12 @@
     "mtime": 1798356877.9930449,
     "seen": 1798358057.8549922,
     "ast_hash": "e29ae0894ed062cedbc4ad8e9a15aa13",
+    "semantic_hash": ""
+  },
+  "web/src/hooks/useAsync.test.tsx": {
+    "mtime": 1798358734.6398838,
+    "seen": 1798358821.140255,
+    "ast_hash": "9307268edcfb050a2deb2b6a3ddd0d18",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
