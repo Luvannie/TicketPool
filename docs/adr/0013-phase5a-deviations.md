@@ -844,7 +844,92 @@ All four turned a named test red. The **1700 ms bound was exercised by no mutati
 
 ## Task 11
 
-(not started)
+`scripts/verify-phase5a.sh`, 2026-12-27, branch `feat/phase5a-realtime` on top of `5ebdb98`. One new file (318 lines, mode 100755, LF, no `mvn.cmd` in it: `grep -c` gives 0) and this section. **No Java and no web file changed, so no Maven run and no npm run happened and there are no test counts and no Maven log line to report** (measured: `git status` shows only the script and this ADR). Bookings created on the live stack in this task: **12** (read-only `select count(*) from booking`: 238 before the first full run, 250 after the last mutation run; two scratch probes before the script existed opened 12 streams, and the booking-less development copy of the script (the script without its section 4) ran four times, with 11 streams each, two of those runs being the extra mutation runs m11 and m12 below; none of them created a booking, the count was 250 after the last). Split of the 12: two clean runs of the script, 4 of `verify-phase4b.sh` (cases 1, 2, 3 and 5; `verify-phase3.sh` creates none), 6 mutation runs that got past the booking step. State of the newest 12 booking rows afterwards: 9 CANCELLED, 1 CONFIRMED (case 1 of 4b), 2 FAILED (4b cases 2 and 3), none pending (measured).
+
+### Two clean runs back to back (measured)
+
+Run 1 took 36 s by the script clock (wall 35.7 s); run 2 started about 4 s after run 1 ended (inferred from the two `since` stamps, 15:17:37Z and 15:18:17Z) and took 35 s (wall 34.9 s). Both exit 0, 10 PASS lines and the final PASS each. Run 2, verbatim (seat, ms and ids are real values of that run; no token or password is printed anywhere):
+
+```
+PASS no token 401, Accept application/xml 406 (code NOT_ACCEPTABLE)
+PASS stream cap: the first 10 streams of olivia 200 with ready, number 11 503 STREAM_CAPACITY with Retry-After 5
+PASS alice's stream: 200 text/event-stream, first frame ready after 753 ms
+PASS frame seats HELD for C:4:16 arrived 233 ms after the booking answer (polled every 0.2 s: an upper bound), frame number 2
+PASS frame seats AVAILABLE reason RELEASED for C:4:16 arrived 688 ms after the cancel answer, frame number 3 after HELD 2; booking <id> CANCELLED, seat AVAILABLE in the snapshot
+PASS frame ping number 4 arrived 14897 ms after the last seats frame (heartbeat 15 s)
+PASS no background process left: 11 curl streams killed by pid, kill -0 finds none, no running job
+PASS olivia's 10 streams left the server 7 s after the last check (log 'stream closed'), so the script can run again at once
+PASS no token, eyJ or Bearer in 3919 bytes of stream output, in 22 realtime log lines (11 opened) and in the gateway log since 2026-12-27T15:18:17Z
+PASS the longest line of the realtime container log is 255 characters (limit 2000)
+PASS phase 5a realtime (10 checks, 1 booking created and cancelled, 35s)
+```
+
+Run 1, verbatim (same seat C:4:16):
+
+```
+PASS no token 401, Accept application/xml 406 (code NOT_ACCEPTABLE)
+PASS stream cap: the first 10 streams of olivia 200 with ready, number 11 503 STREAM_CAPACITY with Retry-After 5
+PASS alice's stream: 200 text/event-stream, first frame ready after 748 ms
+PASS frame seats HELD for C:4:16 arrived 700 ms after the booking answer (polled every 0.2 s: an upper bound), frame number 2
+PASS frame seats AVAILABLE reason RELEASED for C:4:16 arrived 235 ms after the cancel answer, frame number 3 after HELD 2; booking <id> CANCELLED, seat AVAILABLE in the snapshot
+PASS frame ping number 4 arrived 15264 ms after the last seats frame (heartbeat 15 s)
+PASS no background process left: 11 curl streams killed by pid, kill -0 finds none, no running job
+PASS olivia's 10 streams left the server 8 s after the last check (log 'stream closed'), so the script can run again at once
+PASS no token, eyJ or Bearer in 3919 bytes of stream output, in 22 realtime log lines (11 opened) and in the gateway log since 2026-12-27T15:17:37Z
+PASS the longest line of the realtime container log is 255 characters (limit 2000)
+PASS phase 5a realtime (10 checks, 1 booking created and cancelled, 36s)
+```
+
+Over the 8 runs of the script that reached each check (2 clean, 6 mutation runs; the mutated expectation does not change what arrives): first frame `ready` 395 to 807 ms (n = 8); HELD from the booking answer 233, 291, 646, 673, 680, 695, 700 ms (n = 7; these are not strict upper bounds: the loop sleeps 0.2 s and starts a node process per poll, which makes a figure too large, and the start time is stamped after another node process has parsed the booking id, which makes it a little too small; the error is a few hundred ms at most, small against the 3 s limit); AVAILABLE from the cancel answer 235, 655, 677, 688, 691, 692 ms (n = 6, same caveat, with the cancel answer stamped right after `call`); first `ping` 14 741 to 15 264 ms after the last `seats` frame (n = 5), i.e. the heartbeat timer restarts after every delta, as Task 6 inferred. The container clock read one second behind the host clock in the one comparison I made (`docker exec ... date` 15:11:07Z against the host 15:11:08Z; n = 1), which is why the script takes the `--since` time from the container.
+
+### The other scripts after phase 5a changed the gateway (measured)
+
+- `bash scripts/verify-phase3.sh`: exit 0, `PASS phase 3 api`.
+- `bash scripts/verify-phase4b.sh` (`/tmp/tp-4b2/env.sh` sourced): exit 0 in 25.6 s, cases 1 to 5 and `PASS phase 4b booking` (seats C:4:16 to C:4:12; case 1 sold C:4:16 and that booking stays CONFIRMED). No reset was needed before it. Phase 5a did not break either script.
+- `bash scripts/demo-inventory.sh` ran once at the end, with no booking pending: the event went from 203 AVAILABLE, 3 HELD, 2 SOLD to 204, 3, 1 (counts of the inventory `seat` table, read only). C:4:16 is AVAILABLE again while the 4b booking that bought it stays CONFIRMED: the mismatch that `docs/runbooks/reset-inventory.md` already describes. No other reset.
+
+### Teeth (measured; the script was `git add`ed first, each mutation is one exact-string edit, the file was restored with `git checkout --`, and `git diff --quiet` plus `git diff --stat` were empty after every restore; after every run the Windows process list held 0 curl processes; every mutated run exited 1 with the FAIL line as its last line. m11 and m12 ran on the booking-less copy of the script, a scratch file outside the repo, because the booking budget was spent)
+
+| # | Mutation | Result (the FAIL line, shortened) | Bookings |
+|---|---|---|---|
+| m1 | anonymous check expects 402 instead of 401 | `FAIL anonymous GET of the stream through http://localhost:8080 did not answer 401 within 20s (last answer 401: )` after 21 s, 0 checks passed (the text still says 401 because only the condition was mutated) | 0 |
+| m2 | `expect 406` becomes `expect 405` | `FAIL GET of the stream with Accept: application/xml answered 406, expected 405` | 0 |
+| m3 | the first alice frame must be named `rdy` | `FAIL alice's stream is not 200 with a first frame ready within 3 s (status [200], frames [ready], err [])` after 2 PASS lines | 0 |
+| m4 | the script believes the cap is 9 (`STREAM_CAP_PER_USER` default 9: it opens 9 streams and expects 503 on the 10th) | `FAIL stream number 10 of olivia answered 200, expected 503` (the brief's example for this mutation (12 streams, a cap of 5) is hard to read; this is the same idea with a cap that is wrong the other way) | 0 |
+| m5 | the HELD frame must have status `HELDX` | `FAIL no frame seats HELD for seat C:4:15 within 3 s of the booking answer (frames [ready,seats])`; the trap cancelled the booking (`INFO cleanup: booking ... is CANCELLED`) | 1 |
+| m6 | the AVAILABLE frame must have reason `EXPIRED` | `FAIL no frame seats AVAILABLE with reason RELEASED for seat C:4:15 within 5 s of the cancel answer (frames [ready,seats,seats])` (the text keeps RELEASED, only the condition was mutated); booking CANCELLED | 1 |
+| m7 | the heartbeat frame must be named `pong` | `FAIL no frame ping within 20 s of the last seats frame (frames [ready,seats,seats,ping])` after 5 PASS lines | 1 |
+| m8 | the leak needle `eyJ` becomes `ready` (present in every stream file) | `FAIL 11 stream output files contain a token, eyJ or Bearer` after 8 PASS lines (the 11 files are alice's and the ten of olivia) | 1 |
+| m9 | the final `kill` of the stream pids removed | `FAIL 1 of 11 background curl processes are still alive 5 s after kill, running jobs: 1`; the trap killed it afterwards (0 curl processes) | 1 |
+| m10 | the needle `eyJ` becomes `stream opened` (absent from the stream files, present in the realtime log) | `FAIL 11 lines of the realtime log contain a token, eyJ or Bearer` (the file check stays green, so this one shows the log scan has teeth) | 1 |
+| m11 | the line limit `-lt 2000` becomes `-lt 200` (the longest line is 255), booking-less copy | `FAIL the longest line of the realtime container log is 255 characters, the limit is 2000 (7 checks passed before)` (the text keeps 2000, only the condition was mutated) | 0 |
+| m12 | `SLOT_WAIT_SECONDS=1` (an existing override) instead of 45, booking-less copy | `FAIL only 0 of 10 streams of olivia left the server within 1s (5 checks passed before)`; the trap then waited 1 s only | 0 |
+
+Not shown red by any mutation, so only the PASS evidence stands: the code `STREAM_CAPACITY` and the `Retry-After: 5` of the 11th stream (m4 turned the 503 check red through the status only), the `text/event-stream` Content-Type of alice's stream, the order "AVAILABLE frame after HELD frame", the state CANCELLED and the seat back to `A` in the snapshot, the `RT_OPENED` control that the log window holds at least 11 `stream opened` lines, the exactly-10 count of `stream opened` for olivia's random event id (it is what shows the 11th stream was refused before it opened), the gateway log scan (`GW_HITS`) and the `ERR` trap path (no run hit an unexpected command failure). **The gateway scan was vacuous in the two clean runs:** `docker logs --since/--until` over their two windows gave 0 gateway lines each (measured afterwards; the gateway log holds 39 lines in all, start-up lines, nothing per request at INFO), so only the realtime log and the stream files carry evidence there. The check "first 10 streams are 200 with ready" did go red once for real: the first development run, caused by a bug of mine (an extra `at` argument to `sse_at`, fixed before the first full run). The booking budget was spent: 12 of 12.
+
+### Deviations from the plan and the brief, and decisions where they were silent
+
+1. **Commit subject.** The brief says `test(verify): add verify-phase5a.sh`; the plan says `test(realtime): add verify-phase5a.sh`. The brief was followed.
+2. **`test_slow` and a cancel instead of the plan's `test_declined`.** The brief asks for one `test_slow` booking by alice on the last available seat of the snapshot, cancelled through the API (the release frame then comes from the cancel, not from a decline), at most one booking per run. A `test_slow` booking would be charged after 15 s and sell its seat, so the EXIT trap cancels a booking that is not CANCELLED (shown by m5 and m6: both ended CANCELLED).
+3. **The over-cap check is always on** (the plan has it only with `CAP_TEST=1` and a lowered cap). It uses olivia (an organizer; any authenticated caller may open a stream, so alice's slots stay free), a random event id per run (realtime accepts any well-formed id, Task 5 item 7, so `event=<id>` in the log identifies exactly these 10 streams), 10 streams that must be 200 with a first frame `ready`, then the 11th: 503, code `STREAM_CAPACITY`, `Retry-After: 5`. The streams are killed by pid at once, so their slots free while the booking steps run. `STREAM_CAP_PER_USER` (default 10) exists so the mutation m4 can be one edit; it is not meant to be changed in normal use.
+4. **The heartbeat is checked on alice's stream, from her last `seats` frame, with a 20 s limit** (the plan: within 20 s, from the open). Each delta restarts the 15 s timer (Task 6 item 1), so a stream that carries a hold and a release shows its first ping about 15 s after the release; measured 14 741 to 15 264 ms. The plan's hard curl limit of 25 s would have been too short; the alice stream has 60 s, the olivia streams 40 s, as a safety net against a leaked process (the pids are killed anyway).
+5. **The script waits until the 10 olivia streams have left the server** (log lines `stream closed` for the run's random event id, at most 45 s) so a second run finds her slots free. Probe before the script existed (measured): 10 olivia streams opened at 15:07:59.9, killed about 3 s later, logged `stream closed ... reason=CLIENT` at 15:08:29.9 to 15:08:30.07, i.e. 30 s after they opened (two heartbeats) and about 26 s after the kill; two alice probe streams killed about 2 s after they opened closed 30.0 s after they opened. In the 5 runs that reached the check (the two clean runs, m8, m10 and the booking-less development copy) the wait after the last check was 7 to 11 s (8, 7, 8, 7 and 11) because the booking steps and the ping wait overlap it. The one alice stream of a run is **not** waited for: its slot stays taken for about 30 s (one of her 10).
+6. **On any failure the trap does the same wait** (after cancelling the booking), then prints the one FAIL line last. So a failed run takes up to 45 s longer than the failing check; the INFO line before it says so. The mutation runs lasted 3 s (m2) to 37 s.
+7. **The log checks**: realtime log and gateway log since the container clock's start time (`docker exec <container> date`), both searched for the two tokens, `eyJ` and `Bearer`; the realtime scan has a positive control (at least 11 `stream opened` lines in the window, or an empty window would pass). The gateway log is an addition to the brief. The stream files (headers, bodies and curl errors of the 11 streams) are scanned for the same four needles. Only counts are printed on a hit, never the lines.
+8. **Mid-check for background processes** (step 6): every pid (11) is killed, then `kill -0` on each and `jobs -rp` must show nothing within 5 s. In the Git Bash used here `kill` on the pid of a background native curl worked in every run (the probes too), and `jobs -rp` inside `$(...)` showed the running job in m9.
+9. **Files.** All temp files live in one `mktemp -d` directory the script enters and removes; curl output uses relative names, node reads frames from stdin (`< file`), so no path is handed to a native program. This follows the path errors Task 6 saw; in my own probe an absolute `/tmp/...` argument to curl was translated and worked, so the precaution may be unnecessary here (guess). Frames are parsed by node (complete frames only; a half frame at the end is ignored).
+10. **The plan's step 6** (first delta within 3 s of the booking answer, timestamps printed) is the HELD check; the figure is printed in the PASS line. **Plan step 7** (cap only with `CAP_TEST=1`) is deviation 3. **Total time** under the plan's 90 s: 36 s and 35 s for the two clean runs (measured).
+11. **Comments** are Vietnamese, output strings English, as in `verify-phase4b.sh`; the dev password of alice and olivia appears in the script in the same form as in `verify-phase4b.sh` (`token alice alice-dev`), a committed dev value, and the script never prints it or a token.
+12. **`POST /open` of the demo event by olivia** is called once per run, as `verify-phase4b.sh` does (idempotent; no booking).
+
+### Not verified in Task 11
+
+- Linux, CI or any shell but the Git Bash of this machine (the script uses GNU `date +%s%3N`, `jobs -rp`, `docker exec ... date` in the realtime image). The plan does not put this script in CI.
+- Behaviour with Keycloak, Docker, the gateway or realtime down or slow (the failure texts for those exist; none was provoked), and the `ERR` trap path.
+- The clean run under load: the 3 s, 5 s and 20 s limits held in every run that reached them (HELD at most 700 ms, AVAILABLE at most 692 ms, ping at most 15 264 ms after the last delta), but all 10 ran on an idle stack.
+- That a per-run wait of 45 s is always enough: the measured release is exactly two heartbeats (30 s) after the open of a stream that never receives a delta.
+- Concurrency with another client of alice's or olivia's account (a Playwright run at the same moment would take slots of the per-user cap).
+- Whether an `Accept: application/xml` request that is wrongly accepted would be caught within the 5 s of its `--max-time` (the 406 check was only shown red with a wrong expected number, m2).
 
 ## Task 12
 

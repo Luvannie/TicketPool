@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798383739.514898,
-    "seen": 1798383749.5738463,
-    "ast_hash": "9534720717d62b587df9e2641ca670a3",
+    "mtime": 1798385503.4253201,
+    "seen": 1798385519.876291,
+    "ast_hash": "25d12df3b6e22f57d9bcab09c4477eea",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2841,6 +2841,12 @@
     "mtime": 1798383241.4381902,
     "seen": 1798383610.930681,
     "ast_hash": "ee17c6abf26e22d4924036b411656ea5",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase5a.sh": {
+    "mtime": 1798385190.113345,
+    "seen": 1798385301.4884572,
+    "ast_hash": "d1a5463b3418b78b75142e967d66598f",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
