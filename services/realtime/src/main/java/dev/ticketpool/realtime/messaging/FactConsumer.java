@@ -165,7 +165,7 @@ public final class FactConsumer implements SmartLifecycle {
 
   private Map<TopicPartition, Long> awaitStart(Consumer<String, String> probe) throws InterruptedException {
     for (int attempt = 1; running; attempt++) {
-      List<PartitionInfo> partitions = partitionsOf(probe);
+      List<PartitionInfo> partitions = partitionsOf(probe, topic);
       if (!partitions.isEmpty()) {
         return probe.endOffsets(partitions.stream().map(p -> new TopicPartition(p.topic(), p.partition())).toList(), PROBE_TIMEOUT);
       }
@@ -203,7 +203,7 @@ public final class FactConsumer implements SmartLifecycle {
           }
           if (System.nanoTime() - nextPartitionCheck >= 0) {
             nextPartitionCheck = System.nanoTime() + partitionCheck.toNanos();
-            int partitions = partitionCount(probe);
+            int partitions = partitionCount(probe, topic);
             if (partitions > 0 && partitions != start.size()) {
               return new IllegalStateException(topic + " has " + partitions + " partitions, it had " + start.size() + " when reading began");
             }
@@ -216,15 +216,15 @@ public final class FactConsumer implements SmartLifecycle {
   }
 
   /** Asks the broker every time: partitionsFor answers from the consumer's own metadata once it has the topic, which never shows a partition added later. */
-  private List<PartitionInfo> partitionsOf(Consumer<String, String> probe) {
+  static List<PartitionInfo> partitionsOf(Consumer<String, String> probe, String topic) {
     List<PartitionInfo> partitions = probe.listTopics(PROBE_TIMEOUT).get(topic);
     return partitions == null ? List.of() : partitions;
   }
 
   /** The partitions the broker reports now; 0 when it gave no answer in time, which says nothing about the topic and is asked again at the next check. */
-  private int partitionCount(Consumer<String, String> probe) {
+  static int partitionCount(Consumer<String, String> probe, String topic) {
     try {
-      return partitionsOf(probe).size();
+      return partitionsOf(probe, topic).size();
     } catch (org.apache.kafka.common.errors.TimeoutException noAnswer) {
       return 0;
     }

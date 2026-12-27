@@ -1304,10 +1304,36 @@ Other loops, same tracker: 6 runs of a copy of test 1 including its booking (pac
 - The cause of the flaky run of W3 (see above); whether the reviewer's one occurrence of the own-seat notice is the interleaving of the page test (inferred, not reproduced in a browser).
 - Linux CI of the new tests; the Vietnamese wording is unchanged (no new string).
 
+## Sửa sau phản biện 5a (vòng ba)
+
+Reviewer C read d2a5f3e with one question: can a user see a wrong seat map without a correcting path, or is there a security hole, after the fixes of the first two reviews. 40-minute box, 7 of 8 live bookings, peak 11 open streams of one user. **Result: ISSUES, low only; no business-logic or security defect was proved.**
+
+**Proved and fixed here**
+1. **Doc false (README):** it still called the 6-connections-per-origin limit "a guess that was not tested". Rewritten with the measurement and the remaining limit (about 5 visible windows of one profile). The sentence that the new workflow had not run on GitHub is replaced by the CI result below.
+2. **Test gap (found by a mutation in the reviewer's copy):** changing the `catch` of `FactConsumer.partitionCount` from `return 0` to `throw noAnswer` left all 13 tests of `FactConsumerKafkaTest` green. The consequence (a slow broker once makes the supervisor restart the reader and close every stream with RESTART at each 30 s check) was inferred from the code, not run. Fix: `partitionsOf` and `partitionCount` are package-private static (the topic is a parameter) and `FactConsumerPartitionCountTest` (4 tests, a `java.lang.reflect.Proxy` over `Consumer`, no broker) fixes what each answer means: other count, no topic, no answer in time, and any other failure is not hidden. **Teeth (measured):** with `throw noAnswer` the test `saysZeroWhenTheBrokerDoesNotAnswerInTime` is red ("Timeout no answer in PT5S", 1 error in 4); restored, 4 of 4 green; the module run is messaging 62 and realtime 240 (236 + 4 new), BUILD SUCCESS, longest log line 538.
+
+**Proved, documented only**
+3. **Published port 18085:** a client that drops keeps its slot 74 to 75 s (10 of 10 streams, log `reason=CLIENT seconds=74/75`); through the gateway the same close took 30 s in 12 of 12. Cause inferred, not shown: Docker's host-to-container port proxy. The port is bound to 127.0.0.1 and the production path is the gateway, so the 30 s of the ADR stands for it. Written into the architecture page.
+
+**Measured, no finding** (reviewer C, all real runs)
+- 34 raw request variants on the stream path: HEAD (with or without trailing slash, Accept, HTTP/1.0, Connection: close), TRACE, POST/PUT/DELETE/PATCH, odd method tokens and every method-override header give 405, 404 or 401; the 10 GET-like variants opened a stream and all 10 closed. No way to hold a slot that nobody releases.
+- The 10 s connection timeout: an idle stream through the gateway for 75 s got pings at 15, 30, 45, 60 and 75 s; a partial request line was closed at 10.2 s, headers finished at 11 s at 10.3 s, headers finished at 9 s worked, one byte per 8 s was answered 200 after 32 s (the timeout is per read, not total).
+- 20 visibility flips in 2.5 s opened 10 streams (8 got 200, 2 got 503); the page said polling, was live again after 35.8 s, and ended on the REST snapshot with 0 mismatches. Hidden for 335 s (longer than the 300 s token): 0 stream requests while hidden, silent renewal worked, a held seat showed as available for at most the 60 s poll (35 s in, available; 65 s in, sold), and on return the page was live after 112 ms with 205 s of token left.
+- Two browsers (alice, olivia): hold on the other map at +525 ms, sold at +1131 ms, available 501 ms after a cancel, 0 snapshot requests, equal to the REST snapshot at the end. Two parallel POSTs of alice with different keys: one PAYMENT_PENDING, one FAILED `SEAT_ALREADY_HELD` (text does not blame the user).
+- Security: frames carry only `eventId, status, seats, version, reason`; Kafka records add `messageId` and `occurredAt`; no booking id, user id, e-mail or payment data. Anonymous calls get 401 with an empty body (a 1 GB declared body answered in 0.27 s, unread). One user at the cap of 10 does not lock out another (hub reached `open=11`). A 45-minute scan of the realtime, gateway and booking logs found no token, bearer, password, subject id or e-mail; the built bundle (360090 bytes) has no token, dev password or e-mail; the Compose service is non-root, bound to 127.0.0.1, healthy.
+- `scripts/verify-phase5a.sh` once: exit 0, 10 PASS.
+
+**CI (measured, PR 7, commit c7667c0):** all eight workflows green on Linux: web, secrets (gitleaks), gateway, event-catalog, payment, booking, seat-inventory and realtime (tests, `check-dockerfile-modules.sh`, Docker build, Trivy image scan). The ignore fingerprint of the ADR 0012 prose line works with the real gitleaks.
+
+**Not proven**
+- Real Chrome with throttled timers and real tab hiding (the test overrides `visibilityState`, as `realtime.spec.ts` does).
+- The return after a server RESTART or NOT_READY (needs a realtime restart; the 503 capacity path uses the same branch, inferred).
+- A stalled reader behind the gateway; two different customers on one seat (the realm has one customer; olivia is an organizer and gets 403 on `POST /api/bookings`); the 800 total cap; the shipped Playwright suite on CI.
+
 ## Not verified
 
 - The polling baseline is three samples and every column of it is phase-locked to the poll ticks (see above): it shows the order of magnitude and the worst case, not a median or a distribution.
 - Memory figures are single samples of `docker stats`.
 - The memory gate of Task 12 passed on two runs of one configuration with margins of 8 to 16 MiB, which is less than the 40 MiB run-to-run difference seen on the gateway; and the plan's 1000 streams per instance is not met (800). See Task 12.
-- No Linux CI run, no Trivy scan and no gitleaks run happened in this work (Windows with Docker Desktop only; the secret scan of Task 12 was a `grep`).
+- Until PR 7 no Linux CI, Trivy or gitleaks run had happened in this work (Windows with Docker Desktop only; the secret scan of Task 12 was a `grep`). PR 7 then ran all eight workflows green, including `realtime.yml` (tests, Docker build, Trivy) and `secrets`; the Linux behaviour of `StalledClientTest` is therefore measured, and the four lines below this one stay as they were.
 - The mermaid diagrams of `docs/architecture/phase-5a-realtime.md` were drawn by hand and never rendered.

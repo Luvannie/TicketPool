@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798400755.4464843,
-    "seen": 1798400766.6094596,
-    "ast_hash": "1bdab5331c00d562000fa97cbfdabb64",
+    "mtime": 1798402599.4019053,
+    "seen": 1798402606.3301976,
+    "ast_hash": "7b009b341b835e0a06a995172dde9ace",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798400414.9369009,
-    "seen": 1798400428.7670474,
-    "ast_hash": "6207185c8dec356e96175f628f804a05",
+    "mtime": 1798402599.8993204,
+    "seen": 1798402606.331383,
+    "ast_hash": "014100927e7d40c9ab9f98be69334c83",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2532,9 +2532,9 @@
     "semantic_hash": ""
   },
   "services/realtime/src/main/java/dev/ticketpool/realtime/messaging/FactConsumer.java": {
-    "mtime": 1798395056.266894,
-    "seen": 1798395109.8174348,
-    "ast_hash": "26dcd7a09b546a3873a87dd293d1225f",
+    "mtime": 1798402346.6366045,
+    "seen": 1798402606.307946,
+    "ast_hash": "310feb69da6870c9a0638bff0fc4721d",
     "semantic_hash": ""
   },
   "services/realtime/src/test/java/dev/ticketpool/realtime/config/KafkaConsumerConfigTest.java": {
@@ -2814,8 +2814,8 @@
     "semantic_hash": ""
   },
   "pacts/realtime-seat-inventory-facts.json": {
-    "mtime": 1798400679.0587497,
-    "seen": 1798400766.5643601,
+    "mtime": 1798402525.87377,
+    "seen": 1798402606.2836225,
     "ast_hash": "0a8dd8e09b09c78709b4ddd109013443",
     "semantic_hash": ""
   },
@@ -2856,9 +2856,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-5a-realtime.md": {
-    "mtime": 1798400755.7595043,
-    "seen": 1798400766.6115875,
-    "ast_hash": "8cc7962418f0432ff39320c49efc3eec",
+    "mtime": 1798402599.6480894,
+    "seen": 1798402606.3322012,
+    "ast_hash": "8631fea6cecf328dbb1fa5d6d5c61b15",
     "semantic_hash": ""
   },
   "services/realtime/src/test/java/dev/ticketpool/realtime/web/StreamMethodTest.java": {
@@ -2883,6 +2883,12 @@
     "mtime": 1798399287.5971804,
     "seen": 1798399340.9921343,
     "ast_hash": "d3520a1d33475e398938dcbc8afc1574",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/messaging/FactConsumerPartitionCountTest.java": {
+    "mtime": 1798402320.9458013,
+    "seen": 1798402606.3099577,
+    "ast_hash": "84011357e893f49d84d78ffa7c07f53e",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
