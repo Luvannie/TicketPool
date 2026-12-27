@@ -25,7 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  * Các trả lời mà booking đọc (pacts/booking-seat-inventory.json), kiểm bằng SeatCommandHandler thật: tin được so với pact là dòng
  * outbox mà mã sản xuất đã ghi, không phải tin dựng tay. Mỗi ca tự đi đúng chuỗi lệnh dẫn tới trả lời đó rồi đọc dòng outbox CUỐI mang khóa là bookingId
  * (trả lời; seat-inventory.facts cũng nhận một dòng SeatsHeld nhưng khóa là eventId, nên không lẫn và không cần lọc theo type). Topic của dòng đó đi
- * kèm làm metadata: pact nêu topic mà booking nghe, và với một giá trị String thì pact-jvm không so topic (đo: sáu ca vẫn xanh khi đổi topic trong pact).
+ * kèm làm metadata: pact nêu topic mà booking nghe, và pact-jvm 4.7.7 so topic này với metadata của pact (đo, ADR 0013 Task 9: đổi topic trong pacts/booking-seat-inventory.json làm cả sáu ca đỏ).
  */
 @Provider("seat-inventory")
 @PactFolder("../../pacts")

@@ -157,7 +157,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
       KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
-      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
+      REALTIME_MAXSTREAMS: "800"
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx176m -XX:MaxDirectMemorySize=64m
     restart: on-failure
     depends_on:
       kafka: { condition: service_healthy }
@@ -186,7 +187,7 @@ services:
       INVENTORY_URI: http://seat-inventory:8082
       BOOKING_URI: http://booking:8084
       REALTIME_URI: http://realtime:8085
-      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx256m -XX:MaxDirectMemorySize=64m
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx176m -XX:SoftMaxHeapSize=128m -XX:MaxDirectMemorySize=64m
     depends_on:
       keycloak: { condition: service_started }
       event-catalog: { condition: service_started }

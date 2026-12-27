@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1798376432.591638,
-    "seen": 1798376938.7055163,
-    "ast_hash": "8e8f901f21e8fd47007ecff5bed83726",
+    "mtime": 1798388016.5463586,
+    "seen": 1798389654.531356,
+    "ast_hash": "933fca759e25bf31f714a83ff6cd8b10",
     "semantic_hash": ""
   },
   "deploy/compose/keycloak/ticketpool-realm.json": {
@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-event-catalog.json": {
-    "mtime": 1798383289.1358488,
-    "seen": 1798383610.8745856,
+    "mtime": 1798389133.044588,
+    "seen": 1798389654.5361142,
     "ast_hash": "ccf2511e271a5a2e657603093761a723",
     "semantic_hash": ""
   },
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/web.md": {
-    "mtime": 1798361044.24117,
-    "seen": 1798362629.5670707,
-    "ast_hash": "86973ac4fad2b9c08545d4b414895d59",
+    "mtime": 1798386288.6266513,
+    "seen": 1798389654.6070487,
+    "ast_hash": "b48a406d43666963eb8c72b8f1e07024",
     "semantic_hash": ""
   },
   "docs/runbooks/reset-catalog.md": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798343622.574261,
-    "seen": 1798345070.6197824,
-    "ast_hash": "135cf5103b9dadfcce7b71b8aaee0b95",
+    "mtime": 1798390025.668691,
+    "seen": 1798390042.6187475,
+    "ast_hash": "a85b982f5eced3004292a3718365a81f",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798381131.5451856,
-    "seen": 1798381519.7155755,
+    "mtime": 1798388592.4896317,
+    "seen": 1798389654.5361054,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798361044.234143,
-    "seen": 1798362629.5656064,
-    "ast_hash": "1a4b439058921339298b8d8f1625bfa6",
+    "mtime": 1798390024.9971776,
+    "seen": 1798390042.6150303,
+    "ast_hash": "f98d381fe92126ec8fbd673888d37d1f",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
-    "mtime": 1798361044.2371712,
-    "seen": 1798362629.5665472,
-    "ast_hash": "55179c4e6425786eb9320ab12a654597",
+    "mtime": 1798388573.7095792,
+    "seen": 1798389654.6062558,
+    "ast_hash": "af74b4f69b9f051478cf538114996978",
     "semantic_hash": ""
   },
   "docs/architecture/phase-1-foundation.md": {
@@ -1980,14 +1980,14 @@
     "semantic_hash": ""
   },
   "pacts/booking-payment.json": {
-    "mtime": 1798354488.3856013,
-    "seen": 1798354855.1903985,
+    "mtime": 1798389109.976661,
+    "seen": 1798389654.5360801,
     "ast_hash": "1bc4561f6121e192d7abfaaf9277f687",
     "semantic_hash": ""
   },
   "pacts/booking-seat-inventory.json": {
-    "mtime": 1798380602.5380204,
-    "seen": 1798381519.715424,
+    "mtime": 1798389109.976661,
+    "seen": 1798389654.536086,
     "ast_hash": "af39169d95b72dabe7bcf18261ff2868",
     "semantic_hash": ""
   },
@@ -2016,20 +2016,20 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/InventoryReplyPactVerificationTest.java": {
-    "mtime": 1798343622.6280394,
-    "seen": 1798345070.6129043,
-    "ast_hash": "8cf3b734451c4158194101695da974ce",
+    "mtime": 1798385806.7982485,
+    "seen": 1798389654.5876515,
+    "ast_hash": "fd96959c0c0165ab2f1c0470e46a0cf5",
     "semantic_hash": ""
   },
   "pacts/payment-booking.json": {
-    "mtime": 1798354488.3866022,
-    "seen": 1798354855.190404,
+    "mtime": 1798389109.9776688,
+    "seen": 1798389654.5360909,
     "ast_hash": "9a580b241bc2715a4c8ba7b704609eea",
     "semantic_hash": ""
   },
   "pacts/seat-inventory-booking.json": {
-    "mtime": 1798381355.5384355,
-    "seen": 1798381519.7155726,
+    "mtime": 1798389109.9786747,
+    "seen": 1798389654.5361004,
     "ast_hash": "3986adc2ae0746daedc563ace73c011d",
     "semantic_hash": ""
   },
@@ -2274,9 +2274,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/BookingPage.test.tsx": {
-    "mtime": 1798361044.3000143,
-    "seen": 1798362629.5646098,
-    "ast_hash": "08cfd354417a228a3e6a66194d07e11e",
+    "mtime": 1798389237.7971833,
+    "seen": 1798389654.5996585,
+    "ast_hash": "5f69df20030d0cdb70d7639792067cb0",
     "semantic_hash": ""
   },
   "web/src/pages/BookingPage.tsx": {
@@ -2286,8 +2286,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-booking-rest.json": {
-    "mtime": 1798383289.1829443,
-    "seen": 1798383610.8745816,
+    "mtime": 1798389133.103087,
+    "seen": 1798389654.53611,
     "ast_hash": "48582c15a1a6169f37a06606a2ce8839",
     "semantic_hash": ""
   },
@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798385503.4253201,
-    "seen": 1798385519.876291,
-    "ast_hash": "25d12df3b6e22f57d9bcab09c4477eea",
+    "mtime": 1798390065.2769763,
+    "seen": 1798390078.198599,
+    "ast_hash": "a65c0b32a38b62152a5ad3029a1f998f",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2814,8 +2814,8 @@
     "semantic_hash": ""
   },
   "pacts/realtime-seat-inventory-facts.json": {
-    "mtime": 1798381295.806446,
-    "seen": 1798381519.7155685,
+    "mtime": 1798389039.4216776,
+    "seen": 1798389654.5360959,
     "ast_hash": "0a8dd8e09b09c78709b4ddd109013443",
     "semantic_hash": ""
   },
@@ -2847,6 +2847,18 @@
     "mtime": 1798385190.113345,
     "seen": 1798385301.4884572,
     "ast_hash": "d1a5463b3418b78b75142e967d66598f",
+    "semantic_hash": ""
+  },
+  "scripts/sse-connections.mjs": {
+    "mtime": 1798385793.2906735,
+    "seen": 1798389654.5367982,
+    "ast_hash": "7606fe3bbebcf00383f931e0b3a69512",
+    "semantic_hash": ""
+  },
+  "docs/architecture/phase-5a-realtime.md": {
+    "mtime": 1798390025.341909,
+    "seen": 1798390042.6184125,
+    "ast_hash": "a93641d14073d74d52006a8a9ea381e2",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
