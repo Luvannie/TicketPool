@@ -4,6 +4,7 @@
 [![event-catalog](https://github.com/Luvannie/TicketPool/actions/workflows/event-catalog.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/event-catalog.yml)
 [![seat-inventory](https://github.com/Luvannie/TicketPool/actions/workflows/seat-inventory.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/seat-inventory.yml)
 [![payment](https://github.com/Luvannie/TicketPool/actions/workflows/payment.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/payment.yml)
+[![booking](https://github.com/Luvannie/TicketPool/actions/workflows/booking.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/booking.yml)
 [![web](https://github.com/Luvannie/TicketPool/actions/workflows/web.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/web.yml)
 
 A microservice ticketing system built to practise the hard parts of the problem: **never selling the same seat twice** under concurrent load, and keeping services independent behind a single authenticated entry point.
@@ -21,8 +22,8 @@ Java 25 · Spring Boot 4 · Spring Cloud Gateway · PostgreSQL · jOOQ · Flyway
 | 3 | seat-inventory: hold / confirm / release with double-sale protection | done |
 | 4a | messaging foundation (outbox, relay, inbox) and seat-inventory over Kafka, expiry sweeper | done |
 | 4b-1 | payment service: charge and refund over Kafka, idempotent, asynchronous completion | done |
-| 4b-2 | booking service and the saga with compensation, headless | next |
-| 4c | UI hold and pay flow | planned |
+| 4b-2 | booking service and the saga with compensation, headless | done |
+| 4c | UI hold and pay flow | next |
 | 5-7 | realtime, notification, waiting room, observability, k6, Kubernetes | planned |
 
 ## Architecture
@@ -37,6 +38,10 @@ flowchart LR
   inv -- REST + organizer JWT --> cat
   cat --> pgc[(Postgres: catalog)]
   inv --> pgi[(Postgres: inventory)]
+  gw -- /api/bookings/** --> bk[booking]
+  bk -- Kafka --> inv
+  bk -- Kafka --> pay[payment]
+  bk --> pgb[(Postgres: booking)]
 ```
 
 Per-phase diagrams with sequence flows: [docs/architecture/](docs/architecture/README.md).
@@ -60,7 +65,7 @@ Design decisions: [ADR 0004](docs/adr/0004-seat-inventory-design.md). Deviations
 seat-inventory takes `HoldSeats`, `ConfirmSeats`, `ReleaseSeats` from Kafka and answers each exactly once. Design: [ADR 0006](docs/adr/0006-messaging-and-saga-contract.md); page with diagrams: [docs/architecture/phase-4a-messaging.md](docs/architecture/phase-4a-messaging.md).
 
 - Outbox written in the same transaction as the change; one relay per service under a transaction-level advisory lock. A redelivered command hits the inbox table and gets no second reply. A business failure is a committed reply, not a DLT entry.
-- Real Postgres and Kafka via Testcontainers: 62 tests in libs/messaging, 101 in seat-inventory, 90 in payment (gateway 4, event-catalog 36).
+- Real Postgres and Kafka via Testcontainers: 62 tests in libs/messaging, 110 in seat-inventory, 97 in payment, 545 in booking (gateway 7, event-catalog 36; 857 in total).
 - Teeth, measured: removing the advisory lock fails 2 relay tests; replacing the savepoint (`NESTED`) with `REQUIRED` fails 6 handler and 3 Kafka tests; removing the sweeper's row lock fails the confirm-vs-sweeper race test (26 violations in 60 rounds).
 - Retry blocks in place (3 attempts, 1 s apart), then `seat-inventory.commands.DLT`. No JWT travels over Kafka.
 - Deviations from the plan and measured numbers: [ADR 0007](docs/adr/0007-phase4a-deviations.md).
@@ -74,6 +79,18 @@ payment takes `ChargePayment` and `RefundPayment` from Kafka and answers each ex
 - The Kafka error handler (retry, then `<topic>.DLT`, malformed messages straight to the DLT) now lives in `libs/messaging`, shared by seat-inventory and payment.
 - Deviations and measured numbers: [ADR 0009](docs/adr/0009-phase4b1-deviations.md).
 
+## Booking: a saga over Kafka and REST
+
+booking takes `POST /api/bookings` (header `Idempotency-Key`) behind the gateway, answers 202, and drives the purchase: hold the seats in seat-inventory, charge in payment, confirm the seats; when a step fails, times out or the customer cancels, it compensates (release the seats, refund). Design: [ADR 0008](docs/adr/0008-phase4b-payment-and-booking-design.md); page with diagrams: [docs/architecture/phase-4b2-booking.md](docs/architecture/phase-4b2-booking.md).
+
+- The saga is a pure function of (state, input): 8 states and 14 inputs give 112 pairs, and a table test requires every pair to have exactly one expected result. A payment that arrives after the booking ended as FAILED, EXPIRED or CANCELLED gets a refund; a CONFIRMED booking never does.
+- One road to the outbox: only a row locked with `SELECT ... FOR UPDATE` (`LockedBooking`) can write a command or an event, ArchUnit enforces it, and every message gets a fresh `messageId`. The state change and the outgoing messages commit together.
+- Every waiting state has a deadline on the database clock. A job (every 5 s, one transaction per row, re-check after the row lock) enforces the deadlines: a booking waiting for the hold or for payment is failed or refunded when its deadline passes, and one waiting for a confirm or refund reply (CONFIRMING, REFUNDING) is resent at most 5 times and then flagged `attention` for a human instead of being refunded blindly.
+- Real Postgres and Kafka via Testcontainers, and message Pact both ways between booking, seat-inventory and payment (four files, 16 interactions; the providers are verified against the real handlers and the real outbox rows). `scripts/verify-phase4b.sh` runs five cases through the gateway on the real stack.
+- An adversarial review found two HTTP-level 500s (multipart and form bodies) that MockMvc cannot see; the fix is covered by tests over real Tomcat (`WireEdgeTest`).
+- Honest limits: the EXPIRED, payment-timeout and `attention` paths are proven only against simulated peers; there is no request body size limit; a row stuck at the head of the deadline queue can starve healthy rows; booking read 73.68% of its memory limit after load (an earlier reading was 79.11%, 4.5 MiB under the 80% target; one sample each).
+- Deviations and measured numbers: [ADR 0010](docs/adr/0010-phase4b2-deviations.md).
+
 ## Run it
 
 Needs Docker, JDK 25, Node 24. Create `.env` from `.env.example` first.
@@ -84,6 +101,7 @@ bash scripts/verify-phase1.sh   # gateway rejects anonymous, accepts a Keycloak 
 bash scripts/verify-phase3.sh   # open sale as organizer, read the seat snapshot
 bash scripts/verify-phase4a.sh  # hold, conflict, release and expiry through real Kafka (about 160 s)
 bash scripts/verify-phase4b1.sh # payment: charge, refund, async completion and DLT through real Kafka (about 80 s)
+bash scripts/verify-phase4b.sh  # booking: happy path, declined card, idempotency, access and cancel through the gateway (about 25 s; sells one seat per run)
 cd web && npm ci && npm run dev  # UI on http://localhost:5173 (alice / alice-dev)
 ```
 
@@ -94,14 +112,14 @@ Tests: `mvn -B test` (needs Docker for Testcontainers), `cd web && npm test && n
 ## Engineering practices
 
 - Layer rules enforced by ArchUnit; services may not depend on each other.
-- Consumer-driven contracts with Pact between web, seat-inventory and event-catalog.
+- Consumer-driven contracts with Pact between web, seat-inventory and event-catalog, and message Pact between booking, seat-inventory and payment (four files, 16 interactions).
 - Security tests push realistic Keycloak-shaped JWTs through the real filter chain.
 - CI per service with actionlint-checked workflows, pinned action SHAs, gitleaks and a Trivy image scan.
 - Measured memory per container is tracked in [docs/runbooks/resource-baseline.md](docs/runbooks/resource-baseline.md).
 
 ## Limits and known gaps
 
-No booking flow yet (phase 4b-2); payment decides outcomes from test tokens and never talks to a real processor. Only seat-inventory and payment use Kafka; Redis is unused. Deferred on purpose and written down: Redis cache, hold ownership checks (they belong to booking's REST API), `aud`/`azp` validation, outbox and inbox cleanup. The snapshot version moves when a hold lapses only from the moment the sweeper runs (up to 5 s late). Other honest limits: the relay's `ORDER BY id` and the sweeper's `SKIP LOCKED` are not proven by any test; one outbox row that can never be sent blocks all outgoing messages of that service (no DLQ for the outbox); relay throughput is unmeasured; seat-inventory sits at 78.3% of its memory limit, 8.5 MiB under the 80% target, and payment at 70.6% (one sample each; payment read 76.3% at one idle moment, 18.9 MiB under the target). See ADR 0005, ADR 0006, ADR 0007, ADR 0008 and ADR 0009.
+Booking is headless (no UI yet, phase 4c); payment decides outcomes from test tokens and never talks to a real processor. seat-inventory, payment and booking use Kafka; Redis is unused. Deferred on purpose and written down: Redis cache, hold ownership checks (they belong to booking's REST API), `aud`/`azp` validation, outbox and inbox cleanup. The snapshot version moves when a hold lapses only from the moment the sweeper runs (up to 5 s late). Other honest limits: the relay's `ORDER BY id` and the sweeper's `SKIP LOCKED` are not proven by any test; one outbox row that can never be sent blocks all outgoing messages of that service (no DLQ for the outbox); relay throughput is unmeasured; seat-inventory sits at 78.3% of its memory limit, 8.5 MiB under the 80% target, payment at 70.6% (one sample each; payment read 76.3% at one idle moment, 18.9 MiB under the target) and booking at 73.68% after load (readings of 78.08% and 79.11% earlier on the same container, the latter 4.5 MiB under the target). See ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009 and ADR 0010.
 
 ---
 
@@ -109,8 +127,8 @@ No booking flow yet (phase 4b-2); payment decides outcomes from test tokens and 
 
 TicketPool là hệ thống bán vé microservice dùng để luyện các phần khó: **chống bán trùng ghế** khi tải đồng thời, và tách service độc lập sau một cổng kiểm token.
 
-- **Hiện có:** gateway kiểm JWT, Keycloak, event-catalog, seat-inventory (nhận lệnh qua Kafka với outbox và inbox, có sweeper nhả hold hết hạn), payment (nhận lệnh thanh toán qua Kafka, idempotent theo booking, hoàn tất bất đồng bộ), giao diện React xem sơ đồ ghế và trạng thái ghế theo thời gian gần thực (polling 5 giây).
+- **Hiện có:** gateway kiểm JWT, Keycloak, event-catalog, seat-inventory (nhận lệnh qua Kafka với outbox và inbox, có sweeper nhả hold hết hạn), payment (nhận lệnh thanh toán qua Kafka, idempotent theo booking, hoàn tất bất đồng bộ), booking (REST tạo, đọc, hủy; saga giữ ghế, tính tiền, xác nhận và bù trừ; job hạn), giao diện React xem sơ đồ ghế và trạng thái ghế theo thời gian gần thực (polling 5 giây).
 - **Chống bán trùng:** giữ ghế bằng một câu `UPDATE` có điều kiện, so số dòng với số ghế yêu cầu, thiếu thì rollback toàn bộ. Có test đồng thời trên PostgreSQL thật; thay bằng "đọc rồi ghi" thì test đỏ.
-- **Giới hạn thật:** bỏ `ORDER BY` khóa ghế, `ORDER BY id` của relay hay `SKIP LOCKED` của sweeper đều không làm test nào đỏ, nên chúng là lớp phòng thủ, chưa được chứng minh. seat-inventory dùng 78.3% và payment dùng 70.6% giới hạn bộ nhớ (mỗi service một mẫu; payment từng đọc 76.3% lúc rảnh, cách ngưỡng 80% 18.9 MiB).
-- **Chưa có:** booking (giai đoạn 4b-2), realtime, Kubernetes (xem bảng Status).
+- **Giới hạn thật:** bỏ `ORDER BY` khóa ghế, `ORDER BY id` của relay hay `SKIP LOCKED` của sweeper đều không làm test nào đỏ, nên chúng là lớp phòng thủ, chưa được chứng minh. seat-inventory dùng 78.3% và payment dùng 70.6% giới hạn bộ nhớ (mỗi service một mẫu; payment từng đọc 76.3% lúc rảnh, cách ngưỡng 80% 18.9 MiB). booking dùng 73.68% sau tải (từng đọc 78.08% và 79.11%, lần sau cách ngưỡng 4.5 MiB). Nhánh EXPIRED, timeout thanh toán và attention của booking chỉ được thử với peer giả.
+- **Chưa có:** giao diện đặt vé (giai đoạn 4c), realtime, Kubernetes (xem bảng Status).
 - **Chạy thử:** xem mục "Run it". Tài liệu kiến trúc theo từng giai đoạn: [docs/architecture/](docs/architecture/README.md). Quyết định thiết kế: [docs/adr/](docs/adr/).

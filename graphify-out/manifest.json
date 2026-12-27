@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798340047.064685,
-    "seen": 1798340063.3149014,
-    "ast_hash": "62929d4dddd9627845e6a1140b56c19c",
+    "mtime": 1798342358.0530262,
+    "seen": 1798342380.8941517,
+    "ast_hash": "135cf5103b9dadfcce7b71b8aaee0b95",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798337190.4578624,
-    "seen": 1798337674.683739,
+    "mtime": 1798340715.946116,
+    "seen": 1798342380.862664,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798304124.5966794,
-    "seen": 1798306058.6506608,
-    "ast_hash": "ae3490929444e74780fb313009a7f709",
+    "mtime": 1798342573.078206,
+    "seen": 1798342588.8971508,
+    "ast_hash": "19257756f9efb68a337793949382db6e",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
-    "mtime": 1798304124.607508,
-    "seen": 1798306058.6513202,
-    "ast_hash": "dd8dfae8c86665f6c740d6f5d309f479",
+    "mtime": 1798341944.1132581,
+    "seen": 1798342380.893301,
+    "ast_hash": "0b0ba9627c9626d4e481f8bcb0f85e55",
     "semantic_hash": ""
   },
   "docs/architecture/phase-1-foundation.md": {
@@ -1200,9 +1200,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0008-phase4b-payment-and-booking-design.md": {
-    "mtime": 1798304124.6052947,
-    "seen": 1798306058.6513152,
-    "ast_hash": "2fc4f9bba9dc8f19e52228a9aa797047",
+    "mtime": 1798342572.5507114,
+    "seen": 1798342588.8977852,
+    "ast_hash": "886236abb7872a07b9fdc7fe10f05c1d",
     "semantic_hash": ""
   },
   "docs/adr/0009-phase4b1-deviations.md": {
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798340332.9825797,
-    "seen": 1798340345.0324926,
-    "ast_hash": "a8728e6f48ab6d8d0fde3930fc44adf4",
+    "mtime": 1798342583.8207617,
+    "seen": 1798342588.8978918,
+    "ast_hash": "d22b95a0a3ac958688d95fa6bfc6ec36",
     "semantic_hash": ""
   },
   ".github/workflows/booking.yml": {
@@ -1980,14 +1980,14 @@
     "semantic_hash": ""
   },
   "pacts/booking-payment.json": {
-    "mtime": 1798337506.3667345,
-    "seen": 1798337674.683728,
+    "mtime": 1798341034.097518,
+    "seen": 1798342380.8626535,
     "ast_hash": "f9295306bf003c5b6c78a6577936c816",
     "semantic_hash": ""
   },
   "pacts/booking-seat-inventory.json": {
-    "mtime": 1798337506.3832483,
-    "seen": 1798337674.6837318,
+    "mtime": 1798341034.1147215,
+    "seen": 1798342380.862657,
     "ast_hash": "29b1766049b39917bab122f087968ecd",
     "semantic_hash": ""
   },
@@ -2022,14 +2022,14 @@
     "semantic_hash": ""
   },
   "pacts/payment-booking.json": {
-    "mtime": 1798337320.516961,
-    "seen": 1798337674.6837342,
+    "mtime": 1798340847.6025221,
+    "seen": 1798342380.8626597,
     "ast_hash": "3ce5d78ed590192a85eac135534de6a4",
     "semantic_hash": ""
   },
   "pacts/seat-inventory-booking.json": {
-    "mtime": 1798337219.4036539,
-    "seen": 1798337674.6837363,
+    "mtime": 1798340745.5490248,
+    "seen": 1798342380.8626618,
     "ast_hash": "a73d25b8e7cf943244db51b042e5eac1",
     "semantic_hash": ""
   },
@@ -2067,6 +2067,12 @@
     "mtime": 1798340160.623159,
     "seen": 1798340345.0018437,
     "ast_hash": "7d9c924854ee19b39ab3601297c005fb",
+    "semantic_hash": ""
+  },
+  "docs/architecture/phase-4b2-booking.md": {
+    "mtime": 1798342571.804852,
+    "seen": 1798342588.8985045,
+    "ast_hash": "94ad9a5386a638a14ba7d6bd7827db0a",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
