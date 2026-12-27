@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798365356.4588876,
-    "seen": 1798365361.953409,
-    "ast_hash": "8ae4add71fd88c5d795246e419c33289",
+    "mtime": 1798368814.7665043,
+    "seen": 1798368929.3775046,
+    "ast_hash": "b53973b56dce930804b00889555a7bf1",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2463,6 +2463,66 @@
     "mtime": 1798364733.1295254,
     "seen": 1798365361.9555223,
     "ast_hash": "740f9a998e7de81c252b8cb3c85a06e5",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/CapacityExceededException.java": {
+    "mtime": 1798365762.2394552,
+    "seen": 1798368555.2234766,
+    "ast_hash": "8867fa584a25bb26f3acab46a53422c7",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/NotReadyException.java": {
+    "mtime": 1798365762.5615177,
+    "seen": 1798368555.22348,
+    "ast_hash": "b00b017b0ca329995193ab1d1d1687df",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/StreamClosed.java": {
+    "mtime": 1798365761.973161,
+    "seen": 1798368555.2236984,
+    "ast_hash": "a7f3e12b97e49395bd21c894cefccfe9",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/StreamHub.java": {
+    "mtime": 1798368342.7855763,
+    "seen": 1798368555.2238061,
+    "ast_hash": "3fb127ba76ec76c3bed3203be902d909",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/StreamLimits.java": {
+    "mtime": 1798365761.7168014,
+    "seen": 1798368555.223808,
+    "ast_hash": "cd2655666c7551055bd1677da5f7b170",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/Subscription.java": {
+    "mtime": 1798368370.7307067,
+    "seen": 1798368555.2238097,
+    "ast_hash": "8991a434df97f4a30c3824f2f5816fce",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/app/MutableClock.java": {
+    "mtime": 1798365505.2483635,
+    "seen": 1798368555.2245567,
+    "ast_hash": "6d9f761189793908ba53d77631452f89",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/app/StreamHubStressTest.java": {
+    "mtime": 1798368802.601395,
+    "seen": 1798368929.354158,
+    "ast_hash": "e825f21f95e35c18b95062128c51333b",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/app/StreamHubTest.java": {
+    "mtime": 1798368787.6293511,
+    "seen": 1798368929.3541636,
+    "ast_hash": "cf3575d4a0fa92bfa86a2d872d507b3e",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/app/SubscriptionTest.java": {
+    "mtime": 1798367522.1376219,
+    "seen": 1798368555.224566,
+    "ast_hash": "834e045cf80db657c5c7c5699d2d41f5",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

@@ -150,7 +150,69 @@ Harness note: my first mutation harness restored a file by a reverse edit; for t
 
 ## Task 3
 
-(not started)
+Subscription and StreamHub, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 2 commit. Test counts (measured, full run `mvn -B -pl services/realtime -am test`, BUILD SUCCESS): **messaging 62, realtime 129** (`ArchitectureTest` 10, `FactMapperTest` 51, `NoDatabaseTest` 1, `SseFramesTest` 11, `SubscriptionTest` 17, `StreamHubTest` 19, `StreamHubStressTest` 20 repetitions of one test). Longest line of that log: **538 characters**; longest over every other Maven run of this task (red, greens, about forty mutation runs, 40 stress invocations): 538 (measured; limit 100000). The stress invocations alone: 221.
+
+### Red run (measured)
+
+Tests first (`SubscriptionTest`, `StreamHubTest`, `StreamHubStressTest`, `MutableClock`), no main class: `mvn -B -pl services/realtime -am test`: messaging 62 green, then `BUILD FAILURE` at test compilation, 200 "cannot find symbol" lines (each error is printed twice) for `Subscription`, `StreamHub`, `StreamLimits`, `StreamClosed`, `CapacityExceededException` and `NotReadyException`. A missing class is the red reason, as the plan expects. After the classes: 127 tests (before the two additions below), 0 failures, first run.
+
+### Design as built
+
+- **`Subscription`**: one `ReentrantLock` with one `Condition`, an `ArrayDeque` bounded at the queue capacity, and the close reason. `offer` takes the lock for a few instructions, never waits: queued, or false with the reason set to OVERFLOW. `close` sets the reason once and wakes the reader. `next(Duration)` returns queued deltas first, then **one** `Resync(reason)` for any close, then empty at once. The close callback runs **after** the lock is released, on whichever thread closed it.
+- **Expiry**: `next` checks the clock (an `InstantSource`) at the start of every pass and waits `min(remaining timeout, expiresAt - now)`; a busy stream expires too, its queued deltas first. Durations are compared before `toNanos()` so `Instant.MAX` cannot overflow (tested).
+- **`StreamHub`**: one lock guards the ready flag, the two caps and the registry, so the ready check, both cap checks and the registration are one step. `publish` takes no lock: it reads a `ConcurrentHashMap` of `CopyOnWriteArraySet` per event. `setReady(false)` flips the flag and takes its snapshot under the lock and closes with RESTART outside it. `closeAll` and the close callback of the hub also run outside every lock. The hub starts **not ready**.
+- Stream ids are a counter formatted `%08x` (the ArchUnit rule bans randomness in `app`); `StreamLimits` refuses non-positive values and has `defaults()` (1000, 10, 64, 15 s).
+
+### Deviations from the plan, and decisions where it is silent
+
+1. **D7 says `ArrayBlockingQueue` (64); I used a lock-guarded `ArrayDeque`.** The plan's own test needs a Resync after three queued deltas in a subscription of capacity three (a fourth slot that is not a delta), and a reader blocked in `next` for 15 s must wake when the stream is closed; an `ArrayBlockingQueue` does neither without a sentinel item and an extra slot. Behaviour as D7 states it: bounded at the capacity, FIFO, the producer never waits for a reader.
+2. **`StreamClosed` is not in the plan's file list** although the hub constructor takes a `Consumer<StreamClosed>`: new `app/StreamClosed.java`, `record StreamClosed(String id, UUID eventId, CloseReason reason, long seconds, long sent, int open)`. It carries no user key (D11: no `sub` in logs; a test pins that the record text holds neither user key). `sent` is the number of events handed out by `next` **when the close happened**, so it undercounts deltas still queued and counts the Resync only when it was already read.
+3. **`next(Duration)` declares `InterruptedException`** (the plan's signature has none): it blocks.
+4. **A package-private `StreamHub.watchers(UUID)`** exists only for tests (see the teeth: without it nothing observable showed whether closed subscriptions were removed from the per-event index).
+5. **Plan D3/D7 do not say what `closeAll(reason)` does to later subscribers: nothing.** It closes the registered ones and does not stop new ones. **For Task 5: shutdown should call `closeAll(SHUTDOWN)` and then `setReady(false)`** (the second call also closes a subscriber that slipped in between, with RESTART, and refuses the next). There is no shutdown latch; I did not add one (not in the plan, not tested).
+6. **Task 4 note:** `setReady(false)` already closes everything with RESTART, so the plan's "`closeAll(RESTART)` + `setReady(false)` before every re-position" is one call too many (harmless).
+7. **Protocol for the Task 5 drain loop (found by the stress test, see below).** `Ready` is not queued by the hub (it would use a slot of the capacity): the controller writes `ready` after `subscribe` and before the first `next`. In the loop an **empty result is only a timeout**: write `ping` and call `next` again. **Do not stop on "empty and `closedBy()` present"**: a close can land right after a timed-out `next`, and stopping then loses the queued deltas and the Resync. Stop when `next` **returns** a `Resync`, and write its frame only when the reason is OVERFLOW, RESTART, TOKEN_EXPIRED or SHUTDOWN (a `Resync(CLIENT)` or `Resync(ERROR)` ends the loop without a frame, item 8); that way the client is told why the stream ends. `next` has one reader per subscription (the drain thread); `offer` and `close` may come from any thread. The close callback runs on the closing thread: on the Kafka thread for an OVERFLOW during `publish`, on the drain thread for an expiry, so it must be short (logging and counters only) and **must not throw**: an exception from the `StreamClosed` consumer aborts the `publish` loop (later subscribers miss that delta without a trace) and aborts `closeAll` and `setReady(false)` part-way (streams stay open). The hub does not guard against it.
+8. **`Resync(CLIENT)` and `Resync(ERROR)` exist** (every close yields its Resync from `next`) but are not wire values (see Task 2, 6): the controller must not write them. In the stress test, a Resync read for a close made by the reader itself is expected.
+9. **Test classes carry `@Timeout`** (30 s unit, 90 s per stress repetition) after a run hung (see teeth).
+
+### Stress test (`StreamHubStressTest`, 20 repetitions per run, each on a new hub)
+
+Cap limits 40 streams, 6 per user, queue 16. Phase 1, exact: 30 threads of one user race for the per-user cap (exactly 6 get in), then 120 attempts of 12 users race for the total cap (exactly 40 get in, no user above 6), all behind a start latch. Phase 2, chaos: one publisher per event (as Kafka gives one partition per key), 30 µs between publishes, versions 1, 2, 3 and so on; 8 workers cycling 40 subscribe, read (fast or slow), close, overflow; a toggler running `setReady(false)`, a thread running `closeAll(SHUTDOWN)`, a watcher sampling `openCount()`. One witness subscriber is registered before the publishers start and never reads. Asserted: per subscription the versions are consecutive (no gap before the Resync); the first version is at most "last version started when `subscribe` returned" plus 1; one Resync, last, and `next` after it empty at once; its reason equals `closedBy()`; OVERFLOW only with at least a full queue read; the witness holds exactly versions 1 to 16 then Resync OVERFLOW; every subscription that was open before a `setReady(false)` is closed when it returns; `subscribe` is refused right after it; a subscription that `subscribe` returned while the hub was fully not ready is already closed; `openCount` stays within 0 to 40; at the end `closeAll` leaves `openCount` 0 and no subscription in the event index; the close callback fired exactly once per subscription with the reason of `closedBy()` and `open` below the cap; and a user that was churned can open exactly 6 streams again, a seventh is refused.
+Mix per repetition (measured once on the final test, with a temporary print that is not committed, 20 repetitions): 76 to 189 subscriptions opened (the other cycles of the 8 workers met a not-ready window and were refused); CLIENT 60 to 149, OVERFLOW 2 to 36, RESTART 0 to 8, SHUTDOWN 0 to 7; 900 to 11400 deltas per event. An earlier version of the test (without the 2 ms not-ready hold) gave 172 to 364 subscriptions, CLIENT 125 to 278, OVERFLOW 34 to 81, RESTART 3 to 13, SHUTDOWN 0 to 13. The first version (no pause between publishes) gave 71 to 84 % OVERFLOW and 0 to 6 RESTART per repetition (measured the same way), so most subscriptions never lived; the 30 µs pause fixed that.
+
+**Runs in a row (measured):** after the final change, `mvn -B -pl services/realtime -am test -Dtest=StreamHubStressTest` **twice 20 invocations, each its own JVM and each 20 repetitions: 40 of 40 BUILD SUCCESS, 800 repetitions, 0 failures** (log lines at most 221 characters). **An earlier set of 20 invocations had one failure in 400 repetitions** (`empty after close before the Resync was read`): the test itself assumed that an empty `next` followed by a present `closedBy()` meant the Resync had been read; a close can land between the two. That is the hazard of item 7, not a hub defect. I removed the assertion and added `anEmptyNextIsOnlyATimeoutSoACloseRightAfterItStillDeliversTheResync`; the two sets above ran after it.
+
+### Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards; runs with `-Dtest=... -Dsurefire.failIfNoSpecifiedTests=false`; the stress rows are the final test, the others of the final unit tests)
+
+| Mutation | Result |
+|---|---|
+| **Plan:** `offer` blocks until there is room | red: `aSlowSubscriberDoesNotBlockOrDelayTheOthers` "execution timed out after 10000 ms"; also two timeouts of 30 s (`anOverflowFreesTheSlotToo`, `aFullQueueClosesTheConnection...`). **First attempt hung for more than 500 s** (no `@Timeout` yet, a test thread blocked for ever): I killed my own Maven JVM and surefire fork by PID (two processes) and added the timeouts. The 2 mutation runs that overlapped with the hung JVM were run again. |
+| **Plan:** per-user check dropped | red: `capsReturnCapacityExceededForTotalAndPerUser`; stress 20 of 20 repetitions red (30 racers of one user all get in; run on the earlier version of the stress test, whose first phase is unchanged) |
+| `close` does not wake the reader | red: `closeWakesANextThatIsBlockedForLong` (5 s join) |
+| close callback of `Subscription` inside its lock | red: `theCloseCallbackRunsOutsideTheSubscriptionLock` |
+| close callback of the hub inside the hub lock | red: `theCloseCallbackRunsOutsideTheHubLock` |
+| wait not capped by `expiresAt` | red: `theWaitIsCappedByExpiresAt...` "timed out after 10000 ms" |
+| expiry test shifted by an hour | 4 failures and 1 error in `SubscriptionTest` and `StreamHubTest` (the error is `Instant` overflow of `Instant.MAX` + 1 hour in my mutation, not in the product) |
+| event index keyed by one constant (all events share subscribers) | 3 failures: `deltasArriveInOrderAndOnlyForTheirEvent`, `publishingForAnEventNobodyWatchesChangesNothing`, `closedSubscriptionsAreForgottenByTheEventIndex` |
+| `setReady(false)` does not close | red: `setReadyFalseClosesAllWithRestartAndRefusesNewOnes` |
+| closed subscriptions never leave the event index | **first attempt: BUILD SUCCESS, 38 tests, nothing red** (the leak is not observable through the public API). Added `watchers(UUID)`, `closedSubscriptionsAreForgottenByTheEventIndex` and an end-of-run check in the stress test: now red in both (stress 20 of 20) |
+| per-user count never decremented | **first attempt: only 2 unit errors, the stress test stayed green** (it reused a fresh user at the end). The end check now reuses users that were churned: stress 20 of 20 red (errors) |
+| `offer` drops the oldest delta instead of closing (silent gap) | stress 20 of 20 red (through the witness) |
+| `offer` silently drops every 97th delta | stress 20 of 20 red ("gap 387 to 389" and "first version 389 after subscribe saw 387" are from the first run of this mutation; the run on the final test was also 20 of 20) |
+| close guard removed (callback fires more than once) | stress 17 of 20 red (callbacks per subscription) |
+| caps checked, lock released and taken again, then registered (check-then-act) | stress 20 of 20 red (a user with 7 open streams against 6) |
+| **extra (not in the plan): ready check before the hub lock** | stress **1 of 20** red (earlier version of the test: 2 of 20): the window is a few nanoseconds, so this tooth is probabilistic |
+| the same plus a 300 µs pause before the lock | stress 7 of 20 red (earlier version: 11 of 20) |
+
+So the stress test **does** catch the ready race, but only in a minority of repetitions with the plain mutation; the unit test `setReadyFalseClosesAllWithRestartAndRefusesNewOnes` cannot see it at all (single thread). I cannot claim the race is proven absent; I can claim the hub holds the lock across check and registration (read) and that 800 repetitions of the stress test found nothing.
+
+### Not verified in Task 3
+
+- The hub under the real Kafka thread and real servlet threads (Tasks 4 and 5); virtual-thread behaviour of `ReentrantLock` and `awaitNanos` (inferred to park without pinning on JDK 25, not run).
+- The cost of `publish` with 1000 subscribers on one event (one short lock per offer, linear in the subscribers): not measured.
+- Memory per `Subscription` (F10 stays with Task 12).
+- gitleaks on the new test files (not installed).
+- The stress test has only run on this machine. It keeps four threads spinning (three publishers and the `openCount` watcher) next to the workers, so its first run on a small CI runner (two cores) is the real test of its timing; it uses only bounded waits and `@Timeout(90)` per repetition, so a slow runner should fail it loudly, not hang it.
 
 ## Task 4
 
