@@ -26,10 +26,17 @@ const BOOKING_ANSWER_WITHIN_MS = 5000;
 type SeatStatus = 'available' | 'held';
 type Watched = Window & { __seatSeen?: Promise<number | null> };
 
+interface StreamRecord {
+  requests: number;
+  statuses: number[];
+  ended: string[];
+}
+
 interface Actor {
   context: BrowserContext;
   page: Page;
   pageErrors: Error[];
+  stream: StreamRecord;
 }
 
 interface Snapshots {
@@ -51,15 +58,47 @@ const isSnapshotGet = (method: string, url: string) => method === 'GET' && SNAPS
 const seatOf = (page: Page, seat: string) => page.locator('[data-seat="' + seat + '"]');
 const realtimeStatus = (page: Page) => page.getByRole('status').first();
 
+const isStreamUrl = (url: string) => new URL(url).pathname.startsWith('/api/realtime/');
+
+/** What the page did with its stream request, so a stream that never goes live says why instead of only that it did not. */
+function recordStream(page: Page): StreamRecord {
+  const record: StreamRecord = { requests: 0, statuses: [], ended: [] };
+  page.on('request', (request) => {
+    if (isStreamUrl(request.url())) record.requests++;
+  });
+  page.on('response', (response) => {
+    if (isStreamUrl(response.url())) record.statuses.push(response.status());
+  });
+  page.on('requestfinished', (request) => {
+    if (isStreamUrl(request.url())) record.ended.push('finished');
+  });
+  page.on('requestfailed', (request) => {
+    if (isStreamUrl(request.url())) record.ended.push(request.failure()?.errorText ?? 'failed');
+  });
+  return record;
+}
+
+async function expectLive(actor: Actor) {
+  try {
+    await expect(realtimeStatus(actor.page)).toHaveText(realtimeText.live, { timeout: LIVE_TIMEOUT_MS });
+  } catch (error) {
+    const shown = await realtimeStatus(actor.page).textContent({ timeout: 1000 }).catch(() => null);
+    throw new Error(`the realtime element did not say live within ${LIVE_TIMEOUT_MS} ms: ${JSON.stringify({ shown, stream: actor.stream })}`, {
+      cause: error,
+    });
+  }
+}
+
 async function signIn(browser: Browser, streamBlocked: boolean): Promise<Actor> {
   const { baseURL } = test.info().project.use;
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
+  const stream = recordStream(page);
   if (streamBlocked) await page.route('**/api/realtime/**', (route) => route.abort());
   await loginAs(page, 'alice', 'alice-dev');
-  return { context, page, pageErrors };
+  return { context, page, pageErrors, stream };
 }
 
 async function openConcert(page: Page) {
@@ -212,7 +251,7 @@ test('a seat held and released in one browser reaches a second browser through t
     await openConcert(a);
     const eventUrl = a.url();
     await openConcert(b);
-    await expect(realtimeStatus(b)).toHaveText(realtimeText.live, { timeout: LIVE_TIMEOUT_MS });
+    await expectLive(watcher);
     const seats = (await availableSeats(b)).slice(-SAMPLES);
     expect(seats).toHaveLength(SAMPLES);
 
@@ -282,7 +321,7 @@ test('the stream request carries the token in a header and nothing in the URL', 
   });
   try {
     await openConcert(b);
-    await expect(realtimeStatus(b)).toHaveText(realtimeText.live, { timeout: LIVE_TIMEOUT_MS });
+    await expectLive(watcher);
     await expect.poll(() => streamRequests.length).toBeGreaterThan(0);
     expect(streamRequests.map((request) => STREAM_PATH.test(request.path))).not.toContain(false);
     expect(streamRequests.filter((request) => request.search !== '')).toEqual([]);

@@ -2808,8 +2808,8 @@
     "semantic_hash": ""
   },
   "web/src/realtime/useSeatStream.ts": {
-    "mtime": 1798399166.7593005,
-    "seen": 1798399340.9921374,
+    "mtime": 1798399579.2937908,
+    "seen": 1798399622.780312,
     "ast_hash": "d1ac37a03d942fac57db829a894297eb",
     "semantic_hash": ""
   },
@@ -2832,9 +2832,9 @@
     "semantic_hash": ""
   },
   "web/e2e/realtime.spec.ts": {
-    "mtime": 1798399309.53433,
-    "seen": 1798399340.983189,
-    "ast_hash": "662e88a1a2646ac7d7d5dee57a8ac330",
+    "mtime": 1798399534.5634375,
+    "seen": 1798399622.7705286,
+    "ast_hash": "3460f63dd656a52e6d08066fb795eb33",
     "semantic_hash": ""
   },
   "docs/evidence/phase5a-live.png": {
@@ -2880,9 +2880,9 @@
     "semantic_hash": ""
   },
   "web/e2e/zz-probe-connect.spec.ts": {
-    "mtime": 1798396940.3647654,
-    "seen": 1798399340.9831965,
-    "ast_hash": "c50f683f6f79dce82c8d09e0b4186eb0",
+    "mtime": 1798399587.8700407,
+    "seen": 1798399622.7706373,
+    "ast_hash": "95477be82445a331f8587a6d9af5f23f",
     "semantic_hash": ""
   },
   "web/e2e/zz-probe-test1.spec.ts": {
