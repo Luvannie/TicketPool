@@ -68,9 +68,9 @@
             "currency": "USD",
             "eventId": "e0000000-0000-4000-8000-000000000001",
             "failureCode": null,
-            "holdExpiresAt": "2026-12-27T04:08:19.612345Z",
             "id": "ee6949e5-f366-4576-b8f3-4f877af5692b",
             "outcome": null,
+            "paymentDeadline": "2026-12-27T04:00:19.751640Z",
             "seats": [
               "C:4:13"
             ],
@@ -120,21 +120,21 @@
                 }
               ]
             },
-            "$.holdExpiresAt": {
-              "combine": "AND",
-              "matchers": [
-                {
-                  "match": "regex",
-                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
-                }
-              ]
-            },
             "$.id": {
               "combine": "AND",
               "matchers": [
                 {
                   "match": "regex",
                   "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                }
+              ]
+            },
+            "$.paymentDeadline": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
                 }
               ]
             },
@@ -191,6 +191,7 @@
             "failureCode": null,
             "id": "a04a11f9-a58f-4f5c-9976-56403dcdfc7e",
             "outcome": null,
+            "paymentDeadline": null,
             "seats": [
               "C:4:13"
             ],
@@ -302,6 +303,7 @@
             "failureCode": "SEAT_ALREADY_HELD",
             "id": "3aedf436-4ba3-4074-8d61-a16c84f96c77",
             "outcome": null,
+            "paymentDeadline": null,
             "seats": [
               "C:4:13"
             ],
@@ -421,6 +423,7 @@
             "failureCode": null,
             "id": "ee6949e5-f366-4576-b8f3-4f877af5692b",
             "outcome": "CANCELLED",
+            "paymentDeadline": null,
             "seats": [
               "C:4:13"
             ],
@@ -579,9 +582,9 @@
             "currency": "USD",
             "eventId": "e0000000-0000-4000-8000-000000000001",
             "failureCode": null,
-            "holdExpiresAt": null,
             "id": "a04a11f9-a58f-4f5c-9976-56403dcdfc7e",
             "outcome": null,
+            "paymentDeadline": null,
             "seats": [
               "C:4:13"
             ],

@@ -35,6 +35,8 @@ Trạng thái: đang làm (2026-12-27). Ghi theo từng task của kế hoạch 
 
 Chép nguyên văn từ kế hoạch ở HEAD 15bca16 (tiếng Anh, không sửa chữ). D14 (ngôn ngữ) và D16 (ảnh bằng chứng) là hai chỗ người điều phối ghi đè bản nháp đầu; kế hoạch nhờ người điều phối kiểm lại D4, D7, D8, D14, D16. Chỗ nào task sau lệch khỏi một quyết định thì ghi ở mục `## Task N` của task đó, không sửa bảng này.
 
+**Cập nhật (Task 7b, 2026-12-27): D4 và D7 trong bảng dưới đã bị thay thế.** Bộ đếm đếm tới `paymentDeadline` (hạn thanh toán thật, `deadline_at` ở PAYMENT_PENDING), không còn tới `holdExpiresAt`; view không còn `holdExpiresAt`; `HoldCountdown` đã thành `PaymentCountdown`. Chữ gốc của hai dòng giữ nguyên bên dưới làm lịch sử; quyết định hiện hành nằm ở mục `## Task 7b`.
+
 | # | Decision | Alternatives | Why |
 |---|---|---|---|
 | D1 | The booking lives at **`/bookings/:id`** (`BookingPage`); the POST handler navigates there with the id from the 202 body (not parsed from `Location`). | State only in React; `/events/:id/booking`; `?booking=` query. | A reload or a pasted link resumes: the server is the source of truth (F13: sign-in returns to the same path). The id is in the body already (F7). |
@@ -565,6 +567,120 @@ Các tệp xanh đã `git add` trước. Mỗi mutation: sửa một chỗ, ch�
 - Hiệu chỉnh lệch đồng hồ giữa trình duyệt và server khác máy; hạn thanh toán 120 s hết hạn thật (xem trên).
 - Cửa sổ hủy 357 ms đo một lần (mã đo đã gỡ), tức độ ổn định về thời gian dựa trên 5 lần chạy xanh của `booking.spec.ts` (1 đầu, 1 có ảnh, 3 đầy đủ; chưa tính các lần chạy teeth đỏ có chủ ý và lần thăm dò) và không có lần nào flaky; không phải bằng chứng cho tải nặng hơn hay máy chậm hơn.
 - Không đo dung lượng ảnh trên màn hình độ phân giải khác (ảnh rộng 1264 px, `deviceScaleFactor` 1).
+
+## Task 7b – Đếm ngược theo hạn thanh toán thật (2026-12-27)
+
+Task này không có trong kế hoạch. Người điều phối thêm sau số đo của Task 7: bộ đếm hiện 10:00 ("Ghế còn được giữ trong") trong khi server cho booking chưa trả tiền thất bại sau khoảng 2:00. Bộ đếm dài gấp năm lần hạn thật là lỗi người dùng thấy được, nên bộ đếm phải đếm tới hạn thanh toán thật. Một commit duy nhất (Java, web, pact, e2e, ADR) vì pact và kiểu dữ liệu phải đổi cùng lúc. Lệnh Maven chạy qua `bash /tmp/tp-4b2/bg.sh t4c7b* ...` (nền), lệnh web trong `web/`; log nằm ngoài repo.
+
+### Quyết định cũ bị thay thế (kế hoạch không sửa; mục Task 1 và Task 7 phía trên giữ nguyên làm lịch sử)
+
+| Cũ | Mới |
+|---|---|
+| D7: view lộ `holdExpiresAt` (hạn giữ ghế) cho bộ đếm | **Bỏ** `holdExpiresAt` khỏi view (không còn ai dùng; trừ trước, cộng sau). Thêm `paymentDeadline` = `deadline_at`, **chỉ** khi `state = PAYMENT_PENDING`, các trạng thái khác `null`. |
+| D4: bộ đếm là cận trên, nhãn "Ghế còn được giữ trong", dòng hết giờ nói "hết thời gian giữ ghế" | Bộ đếm đếm tới `paymentDeadline`; nhãn "Thời gian còn lại để hoàn tất thanh toán: m:ss"; dòng hết giờ "Đã hết thời gian thanh toán. Đang chờ máy chủ xác nhận kết quả." Phần còn lại của D4 giữ nguyên: chỉ hiển thị, bù lệch đồng hồ theo header `Date`, nằm ngoài vùng live, ở 0 vẫn poll tiếp, UI không tự đổi trạng thái. |
+
+### Hạn thanh toán: `deadline_at` có đúng là lúc Deadline làm hỏng khoản thanh toán không
+
+Đã đọc (read-in-repo, không phải suy đoán):
+
+- `Saga.paymentPending`: đầu vào `Deadline` đi tới `startRefund(FAILED, PAYMENT_TIMEOUT, ReleaseSeats)`; `PaymentSucceeded` đi tới CONFIRMING, `PaymentFailed` tới FAILED, `Cancel` tới REFUNDING. Đầu vào khác là `Transition.ignored`, mang `DeadlineRule.UNCHANGED` (`Transition` ép điều đó).
+- `SeatsHeld` ở PENDING vào PAYMENT_PENDING với `PAYMENT_WINDOW`; `BookingRepository.apply` ghi `deadline_at = LEAST(now() + payment-timeout, hold_expires_at − payment-margin)` bằng đồng hồ Postgres. Cột chỉ đổi khi rời trạng thái hoặc qua `postpone` (xem dưới), nên trong PAYMENT_PENDING nó là hạn đó.
+- `DeadlineService.expire` chỉ chạy `Deadline` khi `booking.due() && !booking.attention()`; `due` = `deadline_at <= now()` do SQL tính. `attention` chỉ đặt trong `Saga.resend` (CONFIRMING và REFUNDING), không bao giờ ở PAYMENT_PENDING. Ở CONFIRMING và REFUNDING `deadline_at` là hạn trả lời hoặc giờ gửi lại: người dùng không làm được gì trước nó, nên view giấu (`BookingViewTest` ghim).
+
+Đo trên booking thật (measured, probe Playwright tạm, đã xóa; `test_slow`, một booking PAYMENT_PENDING còn sống, truy vấn `docker compose exec postgres psql` chỉ đọc, không chọn `contact_email`): `extract(epoch from deadline_at − updated_at)` = **120** ở cả hai lần truy vấn (+0 s và +10 s); JSON GET có đúng 11 khóa (`id, eventId, seats, state, outcome, failureCode, paymentDeadline, amountMinor, currency, createdAt, updatedAt`, không có `holdExpiresAt`) và `paymentDeadline` = `2026-12-27T06:34:00.627393Z`, **bằng từng ký tự** với `deadline_at` trong DB; `updatedAt` = `06:32:00.627393Z`.
+
+Ngoại lệ của "đúng lúc đó" (inferred từ mã, không đo): (1) job quét mỗi `booking.deadline.interval` = PT5S, nên bước `Deadline` chạy ở nhịp đầu tiên sau hạn, trễ tối đa khoảng 5 s; (2) bước đó đưa booking sang REFUNDING(FAILED) trước, FAILED chỉ sau khi hoàn tiền xong; (3) `PaymentSucceeded` đến trước nhịp đó thắng (CONFIRMING); (4) nếu bước `Deadline` ném lỗi, `postpone` đẩy `deadline_at` thêm `retry-delay`, khi đó `paymentDeadline` đã qua và sẽ nhảy sang giờ thử lại (hiếm, không có test). **Không đo**: một booking thật sự hết hạn ở giây 120 (`test_slow` trả tiền ở giây 15 và không có token nào giữ PAYMENT_PENDING đến hết hạn; PAYMENT_TIMEOUT vẫn chưa từng thấy trên stack thật).
+
+### Java (services/booking)
+
+- `Booking` có thêm `Instant deadlineAt` (sau `holdExpiresAt`). Ba chỗ `new Booking(` (grep): `BookingRepository.toBooking` và hai chỗ trong `SagaSamples` (`booking` và `applied`, truyền `null`: saga không đọc nó); `COLUMNS` thêm `BOOKING.DEADLINE_AT`.
+- `BookingView`: bỏ `holdExpiresAt`, thêm `paymentDeadline` = `state == PAYMENT_PENDING ? deadlineAt : null`.
+- Test sửa: `CreateBookingTest` và `AccessTest` (tập khóa), `BookingViewTest` viết lại (6 ca: có hạn ở PAYMENT_PENDING và bằng cột; null ở PENDING, CONFIRMING, REFUNDING **dù `deadline_at` có giá trị** (test khẳng định seed có hạn nên null là quyết định của view); null sau khi kết thúc; không còn `holdExpiresAt`); `BookingRepositoryTest` thêm ba khẳng định `deadlineAt` (insert, apply, tham số `PAYMENT_WINDOW`) và một test `findCarriesTheDeadlineColumnAndNullWhereTheRowHasNone`. `BookingWebPactVerificationTest` **không đổi**: state PAYMENT_PENDING đã seed `.hold(LATER).deadline(SOON)` từ Task 6 (răng ở dưới).
+
+| Lần chạy | Kết quả (measured) |
+|---|---|
+| Đỏ 1, `t4c7b-red` (`-Dtest=CreateBookingTest,AccessTest,BookingViewTest`) | `Tests run: 22, Failures: 8`: `AccessTest.theOwnerReadsHerBooking:33` và `CreateBookingTest.createReturns202WithLocationAndAPendingView:46` (tập khóa: `holdExpiresAt` thừa, `paymentDeadline` thiếu); sáu ca `BookingViewTest` đều đỏ ("the key is present" false, và "the seat hold ..." tức `holdExpiresAt` vẫn còn). Đỏ vì thiếu khóa, không phải NPE. |
+| Đỏ 2, `t4c7b-red2` (`BookingRepositoryTest`) | Lỗi biên dịch: 4 chỗ `cannot find symbol: method deadlineAt()` (dòng 108, 126, 127, 275). |
+| Xanh, `t4c7b-green` (`CreateBookingTest, AccessTest, BookingViewTest, BookingRepositoryTest, Saga*Test`) | `Tests run: 209, Failures: 0`, BUILD SUCCESS. |
+
+Răng (measured; bản xanh đã `git add` trước; sau mỗi lần `git checkout --` và `git diff` của tệp = 0 byte):
+
+| # | Đột biến | Kết quả |
+|---|---|---|
+| A | `BookingView.of`: lộ `deadlineAt` cả ở CONFIRMING (`PAYMENT_PENDING \|\| CONFIRMING`) | `BookingViewTest`: 6 chạy, **1 đỏ**: ca tham số `[2]` (CONFIRMING), thông báo "a resend or reply deadline is not a payment deadline". |
+| B | `BookingView.of`: luôn truyền `b.deadlineAt()` | 6 chạy, **3 đỏ**: `[1]` PENDING, `[2]` CONFIRMING, `[3]` REFUNDING. |
+
+Cổng đầy đủ (measured, `bash /tmp/tp-4b2/bg.sh t4c7b -pl services/booking -am verify`): `exit=0`, libs/messaging `Tests run: 62`, booking `Tests run: 560, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS, Total time 03:11 min. 560 = 554 (sau Task 6) − 1 (`BookingViewTest` cũ) + 6 (`BookingViewTest` mới) + 1 (`BookingRepositoryTest`). Dòng log dài nhất (`awk`): 639 ký tự (giới hạn 100000). Sau `verify`, `pacts/booking-payment.json` và `pacts/booking-seat-inventory.json` lại hiện sửa (`git ls-files --eol`: `w/mixed`, CRLF do pact-jvm trên Windows; `git diff --stat` rỗng nội dung); đã `git checkout --` hai tệp đó, `git diff --exit-code -- pacts` thoát 0 sau đó.
+
+### Web
+
+- `types.ts`: `paymentDeadline: string | null` thay `holdExpiresAt`. `fixtures.ts`: bỏ hai hằng `*_HOLD_EXPIRES_AT`, thêm `SLOW_PAYMENT_DEADLINE` (`2026-12-27T04:00:19.751640Z` = `updatedAt` của dòng PAYMENT_PENDING + 120 s, đặt tay theo số đo 120 s ở trên); mọi dòng dây khác `paymentDeadline` là `null` (kể cả REFUNDING và CANCELLED, nơi `deadline_at` có giá trị).
+- `HoldCountdown.tsx` đổi tên thành `PaymentCountdown.tsx` (prop `deadline`, lớp CSS `payment-countdown`), `secondsLeft(deadlineIso, ...)`; logic lệch đồng hồ theo `Date` không đổi. `text.ts`: `countdownText.remaining` = `Thời gian còn lại để hoàn tất thanh toán: ${clock}`; `countdownText.timeUp` = "Đã hết thời gian thanh toán. ..." (xem lệch 2).
+- `BookingPage.test.tsx`: bộ chọn nhãn lấy từ `countdownText.remaining('')` (bản cũ chép chữ `/^Ghế còn được giữ trong /`: sau khi đổi nhãn, hai test "không có bộ đếm" sẽ xanh rỗng nghĩa); thêm một test PAYMENT_PENDING với `paymentDeadline: null`.
+
+Đỏ (measured, `t4c7b-web-red.log`): `npm run typecheck` 10 lỗi (`TS2305` thiếu `SLOW_HOLD_EXPIRES_AT` hoặc `TS2339`/`TS2353` thiếu `paymentDeadline`); vitest `Tests 1 failed | 337 passed (338)`: "is not inside a live region and reaches 0:00 plus the time-is-up sentence on the server clock" (trang vẫn đọc `holdExpiresAt`, không dựng bộ đếm). Các test khẳng định "không có bộ đếm" xanh ngay từ đầu (khẳng định vắng mặt không đỏ tự nhiên); răng của chúng ở M1 và M3. Xanh: typecheck, lint, vitest **21 files, 338 tests** (337 cũ + 1 mới).
+
+Răng web (measured, `BookingPage.test.tsx`, 42 test; `git checkout --` sau mỗi lần, diff 0):
+
+| # | Đột biến | Kết quả |
+|---|---|---|
+| M1 | `BookingPage`: bỏ điều kiện `state === 'PAYMENT_PENDING'` | 1 đỏ: "renders no countdown outside PAYMENT_PENDING" |
+| M2 | `secondsLeft`: bỏ `skewMs` | 1 đỏ: test 0:00 trên đồng hồ server |
+| M3 | bộ đếm đếm tới `createdAt` thay `paymentDeadline` | 3 đỏ: test 0:00 và hai test "không có bộ đếm" |
+
+### Pact
+
+`booking.pact.test.ts`: mọi thân booking có `paymentDeadline`: matcher instant cho GET PAYMENT_PENDING, `null` đúng chữ cho tạo (PENDING), CONFIRMED, FAILED và hủy (REFUNDING: ở đó `deadline_at` có giá trị trong DB, nên `null` là điểm ghim thật). Tệp `pacts/ticketpool-web-booking-rest.json` xóa rồi sinh lại.
+
+- Ổn định từng byte (measured): A = xóa rồi `test:pact`; B = chạy lại đè lên A; C = xóa rồi chạy; `cmp` A=B, A=C trùng; lần `test:pact` của cổng cuối và lần `verify` Maven cũng không đổi tệp (`cmp` với A). 19655 byte, md5 `48582c15a1a6169f37a06606a2ce8839`, 0 byte CR, `grep -c holdExpiresAt` = 0, `grep -c paymentDeadline` = 6 (năm thân và một matcher).
+- Provider (`t4c7b-prov`, `BookingWebPactVerificationTest` + `BookingCommandPactVerificationTest`): `Tests run: 14, Failures: 0` (8 + 6).
+
+| # | Đột biến (một lần chạy `BookingWebPactVerificationTest`, 8 ca) | Kết quả (measured) |
+|---|---|---|
+| P1 | view bỏ hẳn thành phần `paymentDeadline` (record và `of`) | **5 đỏ**: tạo, GET PAYMENT_PENDING, GET CONFIRMED, GET FAILED, hủy; thông báo `Actual map is missing the following keys: paymentDeadline`. Ba ca còn lại (404 không tồn tại, hủy CONFIRMED 409, khóa dùng lại 422) không có thân booking. |
+| P2 | state PAYMENT_PENDING seed không có `.deadline(SOON)` | **1 đỏ** (GET PAYMENT_PENDING): `$.paymentDeadline Expected null to match '^\d{4}-...Z$'` |
+| P3 | view luôn truyền `b.deadlineAt()` | **2 đỏ**: hủy (REFUNDING có hạn trả lời trong DB) và tạo (PENDING có hạn giữ ghế): `Expected '2026-12-27T06:29:05.666953Z' (String) to be equal to null (Null)` |
+
+### e2e và số đo trên trình duyệt
+
+Container `booking` dựng lại và tạo lại **chỉ** bằng hai lệnh người điều phối cho phép (`... --profile core build booking`, 64 s, `exit=0`; `up -d --no-deps booking`); sau 60 s `/actuator/health` = `UP`. `docker ps` sau đó: tám container `ticketpool-*` còn lại giữ nguyên thời gian chạy (gateway 4 giờ, kafka 17 giờ, ...); mười một container `ziptrip-*` không đụng tới. Dùng `docker compose exec postgres psql` chỉ để đọc.
+
+Số đo một lần chạy (measured; probe tạm `web/e2e/probe-7b.spec.ts`, đã xóa, `test_slow`, đọc bộ đếm bằng trình duyệt rồi truy vấn DB ngay sau đó; đồng hồ trình duyệt và Docker cùng một máy):
+
+| Thời điểm | Bộ đếm hiển thị | Hạn thật theo DB trừ đồng hồ máy chủ trình duyệt lúc đọc | Chữ đúng nếu `ceil` |
+|---|---|---|---|
+| +0 s (ngay khi tiêu đề "Đang chờ thanh toán" hiện, 06:32:01.366) | `2:01` | 119.261 s | `2:00` |
+| +10 s (06:32:11.621) | `1:51` | 109.006 s | `1:50` |
+
+Bộ đếm hai lần đều **cao hơn thật 1 s**, và hiệu hai lần đọc (10 s) đúng bằng thời gian trôi 10.255 s (làm tròn `ceil`). Nguyên nhân thấy được trong số liệu: phản hồi GET PAYMENT_PENDING đầu tiên có header `Date: Sun, 27 Dec 2026 06:32:00 GMT` (cắt về giây) trong khi trình duyệt nhận nó lúc 06:32:00.992, nên độ lệch ước tính khoảng −0.99 s trong khi độ lệch thật xấp xỉ 0 (cùng một máy, inferred); cộng thêm `nowMs` của trang chỉ cập nhật mỗi giây (đọc từ mã). Đây là sai số đã nêu ở Task 7, không đổi ở đây (luật: logic lệch đồng hồ giữ nguyên). Hệ quả cho test: **bộ đếm có thể mở đầu ở `2:01`** (thấy đúng ở lần đo này).
+
+`booking.spec.ts` test 3: khẳng định đầu tiên về bộ đếm là `toBeVisible` tự thử lại với `^<nhãn>(?:2:00|1:5\d)$` (nhãn dựng từ `countdownText`), không phải một lần đọc `≤ 2:00`: lần đọc `2:01` của số đo trên sẽ làm bản "một lần đọc" đỏ, còn bản thử lại qua ở giây kế tiếp. Nó không bao giờ khớp `10:00` hay mọi giá trị dưới `1:50` hoặc trên `2:00`. Sau `reload` vẫn dùng mẫu `\d+:\d{2}` chung.
+
+- `booking.spec.ts` (3 test): `3 passed (12.9 s)`. Răng: cộng 480 s vào đích của `secondsLeft` trong `PaymentCountdown` (inferred: bộ đếm hiện khoảng `10:00`, đúng lỗi gốc) làm test 3 đỏ sau 7.6 s ở `booking.spec.ts:108`: `Locator: getByText(/^Thời gian còn lại để hoàn tất thanh toán: (?:2:00|1:5\d)$/)`, `Expected: visible`, `element(s) not found`; khôi phục, `git diff` = 0. Lần đỏ này bỏ lại một booking `test_slow` được trả tiền sau 15 s (CONFIRMED, ghế bán), `demo-inventory.sh` của lần chạy sau dọn.
+- Ảnh `docs/evidence/phase4c-payment-pending.png` chụp lại bằng `E2E_SCREENSHOTS=1 ... -g "cancelling while waiting"` (một test; hai ảnh kia không đổi, `git status` chỉ báo ảnh này): 11496 byte, 1264×170, đã mở bằng công cụ Read: tiêu đề "Đang chờ thanh toán", dòng "Ghế của bạn đã được giữ. Khoản thanh toán đang được xử lý (chế độ thử nghiệm).", `Thời gian còn lại để hoàn tất thanh toán: 2:00`, hộp xác nhận hủy với hai nút. Không có tên người dùng hay email trong ảnh.
+- Toàn bộ e2e ba lần liên tiếp (`npx playwright test`, không biến môi trường, 1 worker): **9 passed** ở cả ba lần (18.1 s, 17.2 s, 18.1 s), không flaky, không bỏ qua; test 3 mất 4.2 s, 4.1 s và 4.9 s. Dòng log dài nhất 153 ký tự.
+- Booking tôi tạo trên stack dev từ lúc dựng lại (measured, truy vấn đọc, `created_at > 06:31Z`): 15 (CANCELLED `test_slow` 6, CONFIRMED `test_ok` 4, CONFIRMED `test_slow` 1, FAILED `test_declined` 4). Kho ghế sau lần chạy đầy đủ thứ ba ở trạng thái demo (inferred từ thứ tự test).
+
+### Cổng web (measured)
+
+`npm run typecheck`, `npm run lint`, `npm run build` thoát 0 (JS 350.34 kB); `npm test` **21 files, 338 tests**; `npm run test:pact` **2 files, 12 tests**. `git diff --exit-code -- web/package.json web/package-lock.json` thoát 0. `npm run typecheck` không phủ `e2e/` (Task 7), nên kiểm riêng `npx tsc --noEmit --ignoreConfig --strict ... e2e/support.ts e2e/booking.spec.ts e2e/events.spec.ts` (lệnh đầy đủ ở mục Task 7): exit 0, không in gì. Dòng log dài nhất: typecheck 21, lint 16, vitest 131, pact 161, build 59 ký tự.
+
+### Lệch so với yêu cầu của người điều phối và kế hoạch
+
+1. **Một commit**, không tách (pact, kiểu web và view Java đổi cùng lúc; không có lý do tách).
+2. **Dòng "hết giờ" đổi chữ**: yêu cầu nói giữ câu "time is up, waiting for the server", nhưng câu cũ nói "hết thời gian **giữ ghế**" và sẽ sai (hạn giữ ghế còn dài sau hạn thanh toán). Giữ hành vi và cấu trúc câu, đổi danh từ thành "thời gian thanh toán".
+3. **Đổi tên** `HoldCountdown` thành `PaymentCountdown` cùng tệp, prop và lớp CSS (tên cũ nói dối); `countdown.ts` đổi tên tham số.
+4. **Khẳng định e2e tự thử lại** thay cho một lần đọc "giữa 1:50 và 2:00" (xem trên: số đo thật cho `2:01`). Cận dưới 1:50 giữ; cận trên cho phép `2:01` thoáng qua đã tự hết trong 1 s.
+5. **`BookingWebPactVerificationTest` không sửa**: seed PAYMENT_PENDING đã mang hạn từ Task 6; răng P2 chứng minh nó cần thiết.
+6. **Kế hoạch Task 8 và các tài liệu còn nói `holdExpiresAt`, `HoldCountdown`, "Seats held for"**: không sửa kế hoạch; mục Task 1 và Task 7 của ADR này giữ nguyên làm lịch sử. `docs/architecture/phase-4b2-booking.md` dòng 30 (danh sách khóa của view) đã cũ từ Task 1 và nay thiếu `paymentDeadline`: tệp ngoài danh sách của task này, báo cáo cho người điều phối. Task 8 (README, `docs/architecture/phase-4c-ui.md`) phải mô tả bộ đếm tới `paymentDeadline` và ảnh `phase4c-payment-pending.png` mới.
+7. Lỡ chạy `npx prettier --version` (không có trong `node_modules`): npx tải prettier 3.10.3 (12 MB) vào bộ nhớ đệm `_npx` của npm, **ngoài repo**; đã xóa đúng thư mục đó. Không có tệp nào của repo đổi (`git status`).
+
+### Chưa kiểm (Task 7b)
+
+- Booking thật sự hết hạn ở giây 120 và đi tới PAYMENT_TIMEOUT (cả đường `postpone` ở ngoại lệ 4).
+- Lệch đồng hồ giữa trình duyệt và server khác máy trên trình duyệt thật (chỉ có test đơn vị và một lần đo cùng máy). Sai số +1 s của bộ đếm chỉ đo ở hai điểm của một lần chạy; tần suất của lần đọc đầu `2:01` trên nhiều lần chạy không đo (ba lần chạy đầy đủ và các lần chạy lẻ đều xanh nhờ khẳng định tự thử lại, không ghi lại giá trị đầu).
+- Hold ngắn hơn 150 s (hạn = hold − 30 s): có test ở tầng repository (`BookingRepositoryTest`, đã có từ trước), không có trên trình duyệt.
+- Chỉ Chromium, `npm run dev`, không CI, như Task 7.
 
 ## Task 8
 

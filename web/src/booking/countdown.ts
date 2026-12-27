@@ -2,8 +2,8 @@ export function estimateSkewMs(serverTimeMs: number | null, receivedAtMs: number
   return serverTimeMs === null ? 0 : serverTimeMs - receivedAtMs;
 }
 
-export function secondsLeft(expiresAtIso: string, nowMs: number, skewMs: number): number {
-  const remainingMs = Date.parse(expiresAtIso) - (nowMs + skewMs);
+export function secondsLeft(deadlineIso: string, nowMs: number, skewMs: number): number {
+  const remainingMs = Date.parse(deadlineIso) - (nowMs + skewMs);
   return Number.isFinite(remainingMs) ? Math.max(0, Math.ceil(remainingMs / 1000)) : 0;
 }
 

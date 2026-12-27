@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Ảnh chụp một dòng booking. `due` do SQL tính (deadline_at <= now()) để saga và job không phải đọc đồng hồ. */
+/**
+ * Ảnh chụp một dòng booking. `due` do SQL tính (deadline_at <= now()) để saga và job không phải đọc đồng hồ. `deadlineAt` là cột deadline_at:
+ * hạn chờ trả lời hoặc giờ gửi lại tùy trạng thái, null khi không có hạn.
+ */
 public record Booking(
     UUID id,
     String owner,
@@ -20,6 +23,7 @@ public record Booking(
     Outcome outcome,
     String failureCode,
     Instant holdExpiresAt,
+    Instant deadlineAt,
     int attempts,
     boolean attention,
     boolean due,

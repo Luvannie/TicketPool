@@ -62,7 +62,7 @@ export interface BookingView {
   state: BookingState;
   outcome: BookingOutcome | null;
   failureCode: string | null;
-  holdExpiresAt: string | null;
+  paymentDeadline: string | null;
   amountMinor: number;
   currency: string;
   createdAt: string;

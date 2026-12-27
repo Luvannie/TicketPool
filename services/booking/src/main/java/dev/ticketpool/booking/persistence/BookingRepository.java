@@ -53,7 +53,7 @@ public class BookingRepository {
   private static final SelectFieldOrAsterisk[] COLUMNS = {
       BOOKING.ID, BOOKING.OWNER, BOOKING.EVENT_ID, BOOKING.SEATS, BOOKING.PAYMENT_TOKEN, BOOKING.AMOUNT_MINOR, BOOKING.CURRENCY,
       BOOKING.CONTACT_EMAIL, BOOKING.TRACE_ID, BOOKING.STATE, BOOKING.OUTCOME, BOOKING.FAILURE_CODE, BOOKING.HOLD_EXPIRES_AT,
-      BOOKING.ATTEMPTS, BOOKING.ATTENTION, DUE, BOOKING.CREATED_AT, BOOKING.UPDATED_AT};
+      BOOKING.DEADLINE_AT, BOOKING.ATTEMPTS, BOOKING.ATTENTION, DUE, BOOKING.CREATED_AT, BOOKING.UPDATED_AT};
 
   private final DSLContext dsl;
   private final BookingProperties props;
@@ -194,7 +194,8 @@ public class BookingRepository {
         r.get(BOOKING.ID), r.get(BOOKING.OWNER), r.get(BOOKING.EVENT_ID), List.of(r.get(BOOKING.SEATS)), r.get(BOOKING.PAYMENT_TOKEN),
         r.get(BOOKING.AMOUNT_MINOR), r.get(BOOKING.CURRENCY), r.get(BOOKING.CONTACT_EMAIL), r.get(BOOKING.TRACE_ID),
         BookingState.valueOf(r.get(BOOKING.STATE)), outcome == null ? null : Outcome.valueOf(outcome), r.get(BOOKING.FAILURE_CODE),
-        instant(r.get(BOOKING.HOLD_EXPIRES_AT)), r.get(BOOKING.ATTEMPTS), r.get(BOOKING.ATTENTION), r.get(DUE),
+        instant(r.get(BOOKING.HOLD_EXPIRES_AT)), instant(r.get(BOOKING.DEADLINE_AT)), r.get(BOOKING.ATTEMPTS), r.get(BOOKING.ATTENTION),
+        r.get(DUE),
         r.get(BOOKING.CREATED_AT).toInstant(), r.get(BOOKING.UPDATED_AT).toInstant());
   }
 

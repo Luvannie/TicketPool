@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router';
 import { toBookingProblem } from '../booking/bookingErrors';
 import { BookingStatus } from '../booking/BookingStatus';
 import { CancelControl } from '../booking/CancelControl';
-import { HoldCountdown } from '../booking/HoldCountdown';
 import { idempotencyStore } from '../booking/idempotencyKeys';
+import { PaymentCountdown } from '../booking/PaymentCountdown';
 import { isTerminal, presentBooking } from '../booking/presentBooking';
 import { bookingPageText, nextText, sessionText, stateText } from '../booking/text';
 import { useBookingFeed } from '../booking/useBookingFeed';
@@ -78,8 +78,8 @@ function BookingScreen({ id }: { id: string }) {
     }
     below = (
       <>
-        {current.state === 'PAYMENT_PENDING' && current.holdExpiresAt && (
-          <HoldCountdown expiresAt={current.holdExpiresAt} nowMs={nowMs} skewMs={skewMs} />
+        {current.state === 'PAYMENT_PENDING' && current.paymentDeadline && (
+          <PaymentCountdown deadline={current.paymentDeadline} nowMs={nowMs} skewMs={skewMs} />
         )}
         {presentation.canCancel && (
           <CancelControl

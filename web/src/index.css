@@ -18,7 +18,7 @@ button.seat[aria-pressed='true']::after { content: '\2713'; display: block; colo
 [role='alert'] { color: #b91c1c; }
 .cancel-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
 .cancel-group p { flex-basis: 100%; margin: 0; }
-.hold-countdown p { margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
+.payment-countdown p { margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
 h1[tabindex='-1'] { width: fit-content; }
 h1[tabindex='-1']:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 4px; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }

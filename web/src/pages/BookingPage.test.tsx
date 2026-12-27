@@ -57,6 +57,7 @@ import { BookingPage } from './BookingPage';
 
 const NOW = Date.parse('2026-12-27T03:58:18.000Z');
 const view = (overrides: Partial<BookingView> = {}) => JSON.stringify(bookingView(overrides));
+const countdownLabel = (content: string) => content.startsWith(countdownText.remaining(''));
 
 type Reply = string | Error | 'pending' | { status: number; body?: string };
 
@@ -329,7 +330,7 @@ describe('BookingPage screens for HTTP problems', () => {
 });
 
 describe('BookingPage cancel', () => {
-  const paymentPending = () => view({ state: 'PAYMENT_PENDING', holdExpiresAt: '2026-12-27T04:08:19.612345Z' });
+  const paymentPending = () => view({ state: 'PAYMENT_PENDING', paymentDeadline: '2026-12-27T04:00:19.751640Z' });
 
   it('asks first, focuses "Giữ đặt chỗ", and "Có, hủy đặt chỗ" posts cancel once', async () => {
     const server = serve({ get: [paymentPending()], cancel: [CANCEL_WIRE] });
@@ -470,45 +471,54 @@ describe('BookingPage countdown', () => {
   it('is not inside a live region and reaches 0:00 plus the time-is-up sentence on the server clock', async () => {
     const skewMs = 600_000;
     const server = serve({
-      get: [view({ state: 'PAYMENT_PENDING', holdExpiresAt: iso(NOW + skewMs + 30_000) })],
+      get: [view({ state: 'PAYMENT_PENDING', paymentDeadline: iso(NOW + skewMs + 30_000) })],
       skewMs,
     });
     renderPage();
 
-    const countdown = await screen.findByText(/^Ghế còn được giữ trong /);
+    const countdown = await screen.findByText(countdownLabel);
     expect(countdown.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
-    expect(countdown).toHaveTextContent(/trong 0:3[01]$/);
+    expect(countdown).toHaveTextContent(/ 0:3[01]$/);
     expect(screen.queryByText(countdownText.timeUp)).not.toBeInTheDocument();
     const asked = server.calls.get;
 
     await advance(32_000);
 
-    expect(screen.getByText(/^Ghế còn được giữ trong /)).toHaveTextContent(countdownText.remaining('0:00'));
+    expect(screen.getByText(countdownLabel)).toHaveTextContent(countdownText.remaining('0:00'));
     expect(screen.getByText(countdownText.timeUp).closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(stateText.PAYMENT_PENDING.headline);
     expect(server.calls.get).toBeGreaterThan(asked);
     expectLiveRegions(0);
   });
 
-  it('renders no countdown when the server view has no holdExpiresAt (a booking image from before 4c)', async () => {
+  it('renders no countdown when the server view has no paymentDeadline (a booking image from before Task 7b)', async () => {
     const withoutField = JSON.parse(view({ state: 'PAYMENT_PENDING' })) as Record<string, unknown>;
-    delete withoutField.holdExpiresAt;
+    delete withoutField.paymentDeadline;
     serve({ get: [JSON.stringify(withoutField)] });
     renderPage();
 
     await headline(stateText.PAYMENT_PENDING.headline);
 
-    expect(screen.queryByText(/^Ghế còn được giữ trong /)).not.toBeInTheDocument();
+    expect(screen.queryByText(countdownLabel)).not.toBeInTheDocument();
     expect(screen.queryByText(countdownText.timeUp)).not.toBeInTheDocument();
   });
 
+  it('renders no countdown when PAYMENT_PENDING carries a null paymentDeadline', async () => {
+    serve({ get: [view({ state: 'PAYMENT_PENDING', paymentDeadline: null })] });
+    renderPage();
+
+    await headline(stateText.PAYMENT_PENDING.headline);
+
+    expect(screen.queryByText(countdownLabel)).not.toBeInTheDocument();
+  });
+
   it('renders no countdown outside PAYMENT_PENDING', async () => {
-    serve({ get: [view({ state: 'CONFIRMING', holdExpiresAt: iso(NOW + 60_000) })] });
+    serve({ get: [view({ state: 'CONFIRMING', paymentDeadline: iso(NOW + 60_000) })] });
     renderPage();
 
     await headline(stateText.CONFIRMING.headline);
 
-    expect(screen.queryByText(/^Ghế còn được giữ trong /)).not.toBeInTheDocument();
+    expect(screen.queryByText(countdownLabel)).not.toBeInTheDocument();
   });
 });
 
@@ -613,7 +623,7 @@ describe('BookingPage in App', () => {
 describe('BookingPage under StrictMode', () => {
   it('a confirmed cancel under double effects sends one POST and follows the new state', async () => {
     const server = serve({
-      get: [view({ state: 'PAYMENT_PENDING', holdExpiresAt: '2026-12-27T04:08:19.612345Z' })],
+      get: [view({ state: 'PAYMENT_PENDING', paymentDeadline: '2026-12-27T04:00:19.751640Z' })],
       cancel: [CANCEL_WIRE],
     });
     renderPage({ strict: true });

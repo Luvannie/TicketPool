@@ -75,7 +75,7 @@ const table: Record<BookingState, Row[]> = {
   PAYMENT_PENDING: [
     {
       name: 'PAYMENT_PENDING',
-      view: bookingView({ state: 'PAYMENT_PENDING', holdExpiresAt: '2026-12-27T04:08:17.042113Z' }),
+      view: bookingView({ state: 'PAYMENT_PENDING', paymentDeadline: '2026-12-27T04:00:19.751640Z' }),
       expected: inProgress(stateText.PAYMENT_PENDING.headline, stateText.PAYMENT_PENDING.detail, true),
     },
   ],

@@ -7,25 +7,24 @@ export const SLOW_BOOKING_ID = 'ee6949e5-f366-4576-b8f3-4f877af5692b';
 export const FAILED_BOOKING_ID = '3aedf436-4ba3-4074-8d61-a16c84f96c77';
 export const IDEMPOTENCY_KEY = '5b0f4d1e-0f6f-4a53-8a2c-7f3a2b9c1d10';
 export const CREATED_AT = '2026-12-27T03:58:16.896531Z';
-export const CONFIRMED_HOLD_EXPIRES_AT = '2026-12-27T04:08:17.042113Z';
-export const SLOW_HOLD_EXPIRES_AT = '2026-12-27T04:08:19.612345Z';
+export const SLOW_PAYMENT_DEADLINE = '2026-12-27T04:00:19.751640Z';
 
 export const CREATE_BODY: CreateBookingBody = { eventId: EVENT_ID, seats: ['C:4:13'], paymentToken: 'test_ok' };
 
-// Wire lines measured through the gateway while the plan was written (F7 to F10). holdExpiresAt did not exist
-// then: it is added by hand (null before the hold succeeded, an instant after), as the Task 1 notes of ADR 0011 describe.
+// Wire lines measured through the gateway while the plan was written (F7 to F10). paymentDeadline did not exist
+// then: it is added by hand, null in every state but PAYMENT_PENDING, where it is updatedAt plus the 120 s payment window.
 export const PENDING_WIRE =
-  '{"id":"a04a11f9-a58f-4f5c-9976-56403dcdfc7e","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:13"],"state":"PENDING","outcome":null,"failureCode":null,"holdExpiresAt":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:16.896531Z","updatedAt":"2026-12-27T03:58:16.896531Z"}';
+  '{"id":"a04a11f9-a58f-4f5c-9976-56403dcdfc7e","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:13"],"state":"PENDING","outcome":null,"failureCode":null,"paymentDeadline":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:16.896531Z","updatedAt":"2026-12-27T03:58:16.896531Z"}';
 export const CONFIRMED_WIRE =
-  '{"id":"a04a11f9-a58f-4f5c-9976-56403dcdfc7e","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:13"],"state":"CONFIRMED","outcome":null,"failureCode":null,"holdExpiresAt":"2026-12-27T04:08:17.042113Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:16.896531Z","updatedAt":"2026-12-27T03:58:18.236753Z"}';
+  '{"id":"a04a11f9-a58f-4f5c-9976-56403dcdfc7e","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:13"],"state":"CONFIRMED","outcome":null,"failureCode":null,"paymentDeadline":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:16.896531Z","updatedAt":"2026-12-27T03:58:18.236753Z"}';
 export const PAYMENT_PENDING_WIRE =
-  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"PAYMENT_PENDING","outcome":null,"failureCode":null,"holdExpiresAt":"2026-12-27T04:08:19.612345Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:19.751640Z"}';
+  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"PAYMENT_PENDING","outcome":null,"failureCode":null,"paymentDeadline":"2026-12-27T04:00:19.751640Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:19.751640Z"}';
 export const CANCEL_WIRE =
-  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"REFUNDING","outcome":"CANCELLED","failureCode":null,"holdExpiresAt":"2026-12-27T04:08:19.612345Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:21.745845Z"}';
+  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"REFUNDING","outcome":"CANCELLED","failureCode":null,"paymentDeadline":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:21.745845Z"}';
 export const CANCELLED_WIRE =
-  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"CANCELLED","outcome":null,"failureCode":null,"holdExpiresAt":"2026-12-27T04:08:19.612345Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:22.082761Z"}';
+  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"CANCELLED","outcome":null,"failureCode":null,"paymentDeadline":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:22.082761Z"}';
 export const FAILED_WIRE =
-  '{"id":"3aedf436-4ba3-4074-8d61-a16c84f96c77","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"FAILED","outcome":null,"failureCode":"SEAT_ALREADY_HELD","holdExpiresAt":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:20.670670Z","updatedAt":"2026-12-27T03:58:20.963412Z"}';
+  '{"id":"3aedf436-4ba3-4074-8d61-a16c84f96c77","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"FAILED","outcome":null,"failureCode":"SEAT_ALREADY_HELD","paymentDeadline":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:20.670670Z","updatedAt":"2026-12-27T03:58:20.963412Z"}';
 
 export const PROBLEM_400 =
   '{"detail":"The Idempotency-Key header is required","status":400,"title":"Bad Request","code":"INVALID_BOOKING_REQUEST"}';
@@ -43,7 +42,7 @@ export function bookingView(overrides: Partial<BookingView> = {}): BookingView {
     state: 'PENDING',
     outcome: null,
     failureCode: null,
-    holdExpiresAt: null,
+    paymentDeadline: null,
     amountMinor: 2500,
     currency: 'USD',
     createdAt: CREATED_AT,

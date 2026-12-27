@@ -22,7 +22,9 @@ const MAX_IMAGE_BYTES = 200 * 1024;
 const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 const CLOCK_MARK = '@@';
 const [beforeClock = '', afterClock = ''] = countdownText.remaining(CLOCK_MARK).split(CLOCK_MARK);
-const COUNTDOWN = new RegExp('^' + escapeRegExp(beforeClock) + '\\d+:\\d{2}' + escapeRegExp(afterClock) + '$');
+const countdownShowing = (clock: string) => new RegExp('^' + escapeRegExp(beforeClock) + clock + escapeRegExp(afterClock) + '$');
+const COUNTDOWN = countdownShowing('\\d+:\\d{2}');
+const COUNTDOWN_NEAR_TWO_MINUTES = countdownShowing('(?:2:00|1:5\\d)');
 
 test.beforeAll(() => {
   execFileSync('bash', ['../scripts/demo-inventory.sh'], { stdio: 'inherit' });
@@ -103,7 +105,7 @@ test('cancelling while waiting for payment ends in "Đã hủy đặt chỗ", su
   await expect(page.getByRole('heading', { name: stateText.PAYMENT_PENDING.headline, exact: true })).toBeVisible({
     timeout: OUTCOME_TIMEOUT_MS,
   });
-  await expect(page.getByText(COUNTDOWN)).toBeVisible();
+  await expect(page.getByText(COUNTDOWN_NEAR_TWO_MINUTES)).toBeVisible();
 
   await page.goto(eventUrl);
   await expect(seatOf(page, seat)).toHaveAttribute('data-status', 'held');

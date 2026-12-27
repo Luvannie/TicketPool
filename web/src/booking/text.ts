@@ -122,6 +122,6 @@ export const cancelText = {
 } as const;
 
 export const countdownText = {
-  remaining: (clock: string) => `Ghế còn được giữ trong ${clock}`,
-  timeUp: 'Đã hết thời gian giữ ghế. Đang chờ máy chủ xác nhận kết quả.',
+  remaining: (clock: string) => `Thời gian còn lại để hoàn tất thanh toán: ${clock}`,
+  timeUp: 'Đã hết thời gian thanh toán. Đang chờ máy chủ xác nhận kết quả.',
 } as const;

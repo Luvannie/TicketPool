@@ -102,7 +102,7 @@ describe('bookingApi.create', () => {
 });
 
 describe('bookingApi.get', () => {
-  it('parses all eleven view fields and keeps outcome, failureCode and holdExpiresAt as null', async () => {
+  it('parses all eleven view fields and keeps outcome, failureCode and paymentDeadline as null', async () => {
     const fetchMock = stubFetch(reply(PENDING_WIRE, 200));
 
     const { value } = await createBookingApi().get('t', ID);
@@ -111,7 +111,7 @@ describe('bookingApi.get', () => {
     expect(value).toStrictEqual(JSON.parse(PENDING_WIRE));
     expect(value.outcome).toBeNull();
     expect(value.failureCode).toBeNull();
-    expect(value.holdExpiresAt).toBeNull();
+    expect(value.paymentDeadline).toBeNull();
     const sent = lastRequest(fetchMock);
     expect(sent.url).toBe('/api/bookings/' + ID);
     expect(sent.method).toBe('GET');
@@ -119,14 +119,13 @@ describe('bookingApi.get', () => {
     expect(Object.keys(sent.headers).map((k) => k.toLowerCase())).not.toContain('content-type');
   });
 
-  it('keeps the hold deadline as the ISO string of the server', async () => {
+  it('keeps the payment deadline as the ISO string of the server', async () => {
     stubFetch(reply(PAYMENT_PENDING_WIRE, 200));
 
     const { value } = await createBookingApi().get('t', SLOW_ID);
 
     expect(value.state).toBe('PAYMENT_PENDING');
-    expect(value.holdExpiresAt).toBe('2026-12-27T04:08:19.612345Z');
-  });
+    expect(value.paymentDeadline).toBe('2026-12-27T04:00:19.751640Z');  });
 });
 
 describe('bookingApi.cancel', () => {

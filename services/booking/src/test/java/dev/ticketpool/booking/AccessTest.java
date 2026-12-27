@@ -30,7 +30,7 @@ class AccessTest extends BookingRestTest {
     assertThat(view.get("id").asString()).isEqualTo(id);
     assertThat(view.get("state").asString()).isEqualTo("PENDING");
     assertThat(view.properties().stream().map(Map.Entry::getKey))
-        .containsExactlyInAnyOrder("id", "eventId", "seats", "state", "outcome", "failureCode", "holdExpiresAt", "amountMinor", "currency", "createdAt", "updatedAt");
+        .containsExactlyInAnyOrder("id", "eventId", "seats", "state", "outcome", "failureCode", "paymentDeadline", "amountMinor", "currency", "createdAt", "updatedAt");
   }
 
   @Test

@@ -9,7 +9,7 @@ import {
   FAILED_BOOKING_ID,
   IDEMPOTENCY_KEY,
   SLOW_BOOKING_ID,
-  SLOW_HOLD_EXPIRES_AT,
+  SLOW_PAYMENT_DEADLINE,
 } from '../booking/fixtures';
 import { createBookingApi } from './booking';
 import { ApiError } from './client';
@@ -40,7 +40,13 @@ const pact = new PactV4({
 const id = (example: string) => regex('^' + UUID + '$', example);
 const instant = (example: string) => regex('^' + INSTANT + '$', example);
 
-function bookingBody(fields: { id: string; state: string; outcome: string | null; failureCode: unknown }) {
+function bookingBody(fields: {
+  id: string;
+  state: string;
+  outcome: string | null;
+  failureCode: unknown;
+  paymentDeadline: unknown;
+}) {
   return {
     id: id(fields.id),
     eventId: id(EVENT_ID),
@@ -48,6 +54,7 @@ function bookingBody(fields: { id: string; state: string; outcome: string | null
     state: fields.state,
     outcome: fields.outcome,
     failureCode: fields.failureCode,
+    paymentDeadline: fields.paymentDeadline,
     amountMinor: integer(2500),
     currency: string('USD'),
     createdAt: instant(CREATED_AT),
@@ -72,20 +79,17 @@ describe('booking contract', () => {
       })
       .willRespondWith(202, (b) => {
         b.headers({ Location: regex('^/api/bookings/' + UUID + '$', '/api/bookings/' + BOOKING_ID) });
-        b.jsonBody({
-          ...bookingBody({ id: BOOKING_ID, state: 'PENDING', outcome: null, failureCode: null }),
-          holdExpiresAt: null,
-        });
+        b.jsonBody(bookingBody({ id: BOOKING_ID, state: 'PENDING', outcome: null, failureCode: null, paymentDeadline: null }));
       })
       .executeTest(async (mockServer) => {
         const created = await api(mockServer.url).create(TOKEN, CREATE_BODY, IDEMPOTENCY_KEY);
         expect(created.value.state).toBe('PENDING');
         expect(created.value.id).toBe(BOOKING_ID);
-        expect(created.value.holdExpiresAt).toBeNull();
+        expect(created.value.paymentDeadline).toBeNull();
       });
   });
 
-  it('reads a booking that is waiting for payment, with the instant its hold ends', async () => {
+  it('reads a booking that is waiting for payment, with the instant its payment window ends', async () => {
     await pact
       .addInteraction()
       .given(STATES.paymentPending)
@@ -94,15 +98,20 @@ describe('booking contract', () => {
         b.headers(HEADERS);
       })
       .willRespondWith(200, (b) => {
-        b.jsonBody({
-          ...bookingBody({ id: SLOW_BOOKING_ID, state: 'PAYMENT_PENDING', outcome: null, failureCode: null }),
-          holdExpiresAt: instant(SLOW_HOLD_EXPIRES_AT),
-        });
+        b.jsonBody(
+          bookingBody({
+            id: SLOW_BOOKING_ID,
+            state: 'PAYMENT_PENDING',
+            outcome: null,
+            failureCode: null,
+            paymentDeadline: instant(SLOW_PAYMENT_DEADLINE),
+          }),
+        );
       })
       .executeTest(async (mockServer) => {
         const read = await api(mockServer.url).get(TOKEN, SLOW_BOOKING_ID);
         expect(read.value.state).toBe('PAYMENT_PENDING');
-        expect(read.value.holdExpiresAt).toBe(SLOW_HOLD_EXPIRES_AT);
+        expect(read.value.paymentDeadline).toBe(SLOW_PAYMENT_DEADLINE);
       });
   });
 
@@ -115,7 +124,9 @@ describe('booking contract', () => {
         b.headers(HEADERS);
       })
       .willRespondWith(200, (b) => {
-        b.jsonBody(bookingBody({ id: BOOKING_ID, state: 'CONFIRMED', outcome: null, failureCode: null }));
+        b.jsonBody(
+          bookingBody({ id: BOOKING_ID, state: 'CONFIRMED', outcome: null, failureCode: null, paymentDeadline: null }),
+        );
       })
       .executeTest(async (mockServer) => {
         const read = await api(mockServer.url).get(TOKEN, BOOKING_ID);
@@ -135,7 +146,13 @@ describe('booking contract', () => {
       })
       .willRespondWith(200, (b) => {
         b.jsonBody(
-          bookingBody({ id: FAILED_BOOKING_ID, state: 'FAILED', outcome: null, failureCode: like('SEAT_ALREADY_HELD') }),
+          bookingBody({
+            id: FAILED_BOOKING_ID,
+            state: 'FAILED',
+            outcome: null,
+            failureCode: like('SEAT_ALREADY_HELD'),
+            paymentDeadline: null,
+          }),
         );
       })
       .executeTest(async (mockServer) => {
@@ -174,7 +191,9 @@ describe('booking contract', () => {
         b.headers(HEADERS);
       })
       .willRespondWith(200, (b) => {
-        b.jsonBody(bookingBody({ id: SLOW_BOOKING_ID, state: 'REFUNDING', outcome: 'CANCELLED', failureCode: null }));
+        b.jsonBody(
+          bookingBody({ id: SLOW_BOOKING_ID, state: 'REFUNDING', outcome: 'CANCELLED', failureCode: null, paymentDeadline: null }),
+        );
       })
       .executeTest(async (mockServer) => {
         const cancelled = await api(mockServer.url).cancel(TOKEN, SLOW_BOOKING_ID);

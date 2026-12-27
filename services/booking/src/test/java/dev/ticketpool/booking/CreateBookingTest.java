@@ -43,7 +43,7 @@ class CreateBookingTest extends BookingRestTest {
     assertThat(Instant.parse(view.get("updatedAt").asString())).isNotNull();
     assertThat(view.properties().stream().map(Map.Entry::getKey))
         .as("the view never carries owner, token, email, trace id, attention or attempts")
-        .containsExactlyInAnyOrder("id", "eventId", "seats", "state", "outcome", "failureCode", "holdExpiresAt", "amountMinor", "currency", "createdAt", "updatedAt");
+        .containsExactlyInAnyOrder("id", "eventId", "seats", "state", "outcome", "failureCode", "paymentDeadline", "amountMinor", "currency", "createdAt", "updatedAt");
     assertThat(bookings()).isEqualTo(1);
   }
 

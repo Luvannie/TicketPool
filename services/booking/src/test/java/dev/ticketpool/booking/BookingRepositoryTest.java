@@ -105,6 +105,7 @@ class BookingRepositoryTest extends BookingIntegrationTest {
       assertThat(b.outcome()).isNull();
       assertThat(b.failureCode()).isNull();
       assertThat(b.holdExpiresAt()).isNull();
+      assertThat(b.deadlineAt()).as("the snapshot carries the hold-reply deadline the INSERT wrote").isEqualTo(dbInstant("now() + interval '31 seconds'"));
       assertThat(b.attempts()).isZero();
       assertThat(b.attention()).isFalse();
       assertThat(b.due()).isFalse();
@@ -113,6 +114,17 @@ class BookingRepositoryTest extends BookingIntegrationTest {
     });
 
     assertThat(jdbc.queryForObject("select count(*) from booking where state = 'PENDING'", Integer.class)).isEqualTo(1);
+  }
+
+  @Test
+  void findCarriesTheDeadlineColumnAndNullWhereTheRowHasNone() {
+    UUID waiting = seed(new Seed().state("PAYMENT_PENDING").hold(LATER).deadline("now() + interval '90 seconds'"));
+    UUID done = seed(new Seed().state("CONFIRMED").hold(LATER));
+
+    Instant column = jdbc.queryForObject("select deadline_at from booking where id = ?", OffsetDateTime.class, waiting).toInstant();
+
+    assertThat(repo.find(waiting).orElseThrow().deadlineAt()).isEqualTo(column);
+    assertThat(repo.find(done).orElseThrow().deadlineAt()).isNull();
   }
 
   @Test
@@ -260,6 +272,8 @@ class BookingRepositoryTest extends BookingIntegrationTest {
 
       assertThat(after.state()).isEqualTo(BookingState.PAYMENT_PENDING);
       assertThat(after.holdExpiresAt()).isEqualTo(held);
+      assertThat(after.deadlineAt()).as("the snapshot returned by apply carries the payment deadline the UPDATE wrote")
+          .isEqualTo(dbInstant("now() + interval '" + expectedSeconds + " seconds'"));
       assertThat(sql("deadline_at = now() + interval '" + expectedSeconds + " seconds'", id))
           .as("the deadline is now() + %d s (timeout 121, hold %d, margin 29)", expectedSeconds, holdSeconds).isTrue();
       assertThat(after.due()).as("a hold that expires within the margin leaves a deadline already in the past (E20)")
