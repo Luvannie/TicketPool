@@ -761,7 +761,86 @@ Not what the plan predicts: after the first full run `git status --porcelain -- 
 
 ## Task 10
 
-(not started)
+Playwright flows, 2026-12-27, branch `feat/phase5a-realtime` on top of `6a64615`. Web only: new `web/e2e/realtime.spec.ts`, new `docs/evidence/phase5a-live.png` (37 421 bytes, measured by `ls -l`), this section. `git diff` of `web/src` is empty, `web/package.json` and the lock file are untouched (measured: `git status --short` showed only the two new files before this ADR edit). No Java file changed, so there is no Maven run in this task and no Java test count to report.
+
+**Counts (measured).** Full suite `npx playwright test --reporter=list`, no grep, three runs back to back on the final spec: **13 passed, 0 failed, "Running 13 tests using 1 worker"** each (10 existing plus the 3 below), 36.7 s, 36.7 s, 38.9 s. Web gates: `npm run typecheck`, `npm run lint`, `npm run build` exit 0; `npm test` **29 files, 623 tests passed**; `npm run test:pact` **2 files, 12 tests passed**; one-off `npx tsc --noEmit --ignoreConfig --strict --module esnext --moduleResolution bundler --target es2023 --lib es2023,dom --skipLibCheck --types node --verbatimModuleSyntax --erasableSyntaxOnly --noUnusedLocals --noUnusedParameters e2e/support.ts e2e/booking.spec.ts e2e/events.spec.ts e2e/realtime.spec.ts`: exit 0, no output (the teeth of that check were shown in ADR 0011 Task 7 and not repeated). Longest log line (awk, limit 100000): vitest 131, pact 161, build 77 characters; the realtime container log of the 30 minutes that held every run of this task: 217 characters over 100 lines (measured).
+
+### What the spec does
+
+Three tests, one file, one worker. A is the actor, B the watcher; both are alice, in two separate browser contexts (`browser.newContext({ baseURL })`; the base URL is read from the project because it was not verified that `newContext` inherits it).
+
+1. **`a seat held and released in one browser reaches a second browser through the stream, with no snapshot request in between`** (flows 1 and 2). B opens the concert and waits for the live text (first `role=status` region, `realtimeText.live`, 10 s). Per sample, with a different seat each time (the last `SAMPLES` seats that B shows as available): B installs a `MutationObserver` that stamps `Date.now()` in the page when the seat reaches the wanted `data-status` (no `expect` polling, whose retry steps would blur a 400 ms figure); A picks the seat, chooses `test_slow` and clicks the submit button; B must show `held`; A waits for the "payment pending" heading, opens the cancel question and confirms; B must show `available`. Asserted per sample: B issued **0** snapshot GETs from the pick to the hold and **0** from the hold to the release (`page.on('request')`, GET on `/api/inventory/events/*/seats`; the two windows are contiguous), the hold and the release each appear within **N = 1700 ms of A's click**, B still says live, B had no `pageerror`. Each sample is printed as one `realtime-latency {...}` JSON line (from the click and from the answer of the POST, for hold and release).
+2. **`the stream request carries the token in a header and nothing in the URL`** (flow 4; no booking; takes the screenshot). Every request to `/api/realtime/` has the path `/api/realtime/events/<uuid>/stream`, an empty query string and an `Authorization` header that starts with `Bearer ` (a boolean is asserted, never the header text, so a failure cannot print a token).
+3. **`when the stream cannot connect the map still follows another browser by polling and says so (a cut in mid-stream is covered by the vitest stream tests)`** (flow 3). `page.route('**/api/realtime/**', abort)` on B before sign-in; B shows the polling text; A books; B must show `held` within **5000 + 1500 ms of the answer of the booking POST**, must have issued at least one snapshot GET in that time (the update came from polling) and must still say polling; then A cancels and the CANCELLED heading appears. A mid-stream cut cannot be made with `page.route` (it intercepts at request time); it is covered by the vitest tests of Tasks 7 and 8 (`seatStream.test.ts`, `useSeatMap.test.tsx`, `streamLayer.test.ts`).
+
+Cleanup: a `finally` closes both contexts and, if a booking is still open, tries the cancel clicks once (errors of the cleanup are swallowed so that the first failure stays the one reported). The spec does not call `demo-inventory.sh` (F18); the existing specs still do, as before.
+
+### Latency (measured, same host, ms, UI path through the gateway)
+
+Calibration run: `E2E_LATENCY_SAMPLES=10 npx playwright test e2e/realtime.spec.ts -g "held and released"` (passed; the test took 24.2 s, the run 26.0 s). p95 is nearest-rank, which for n = 10 is the maximum.
+
+| Column (n = 10) | min | median | p95 | max |
+|---|---|---|---|---|
+| hold, from A's click | 451 | 566 | 587 | 587 |
+| hold, from the POST answer | 340 | 501 | 524 | 524 |
+| release, from the cancel click | 331 | 346 | 649 | 649 |
+| release, from the cancel POST answer | 245 | 293 | 589 | 589 |
+
+Samples (hold from click / hold from answer / release from click / release from answer, ms): 580/510/649/589, 451/340/631/579, 544/475/349/293, 535/473/348/295, 587/520/345/275, 586/524/332/280, 555/488/331/245, 566/506/346/277, 568/501/347/293, 567/501/344/296. B's snapshot GETs in all 20 windows: 0. The two slowest releases are the first two samples (649 and 631 against about 345 for the other eight; a warm-up effect is a guess).
+
+**N.** Plan rule: p95 plus 1000 ms, rounded up. The larger p95 is the release one (649): 649 + 1000 = 1649, rounded up to the next 100: **N = 1700 ms**, one constant for both phases, measured from the click (an upper bound that includes the POST round trip; in the calibration run the figures from the answer are 48 to 111 ms lower). Seven more unmutated samples: one from the smoke run that came before the calibration (hold from click 1027, release 616) and six from the three full runs after it (hold from click 436, 511, 312, 526, 484, 268; release from click 346, 346, 325, 344, 366, 451). **Over all 17 unmutated samples: hold from click min 268, median 544, max 1027; release from click min 325, median 346, max 649; 0 snapshot GETs in 34 windows.** The 1027 is the first booking of the smoke run: 414 ms of it is the booking POST round trip (click to answer, measured: 1027 against 613 from the answer) and 613 ms is the stream part; that it was a cold start is a guess. It leaves 673 ms to N. The floor stated by the plan (relay p50 180 ms, p99 303 ms, F5) is consistent with the 213 to 613 ms seen from the POST answer (the booking saga adds its own hops: inferred).
+
+**Against the polling baseline (Task 0, measured, n = 3, phase-locked):** held after 2968, 2974, 4968 ms from the POST answer; the stream gave a median of 475 ms and a maximum of 613 ms from the answer over the 17 samples. The randomised polling baseline that Task 0 said Task 10 might take was **not** taken (booking budget below; the fallback test only asserts the bound).
+
+### Teeth (measured; each mutation applied with an exact-string edit, the file restored with `git checkout --`, and `git diff -- <file>` empty afterwards: "diff lines: 0" was printed after every restore)
+
+| Mutation | Test run | Result |
+|---|---|---|
+| `useSeatStream.ts`: stream path `/stream` to `/streams` (stands in for "the spec is red before Task 8", which cannot be reproduced now that Task 8 is deployed) | latency test, 1 sample | **red at the live-text wait** (`toHaveText` on the first status region): expected "Đang cập nhật trực tiếp.", received the polling sentence for 10 s. 0 bookings created (count 205 before and after) |
+| `useSeatMap.ts`: `LIVE_POLL_INTERVAL_MS` 60 000 to 1000 (a snapshot GET every second while live) | latency test, 1 sample, run twice | **red both times on the zero-GET assertion**: hold window 0, **release window 1**. The second run used a version of the assertion that also summed both windows, which I then removed because the two windows are contiguous and the sum adds nothing. The **hold window alone stayed green in both runs**: it lasts about 0.9 s (inferred from the sample figures), shorter than the 1 s poll, so it can miss; the release window caught it. A mutation with a period longer than the windows would pass |
+| `useSeatMap.ts`: `POLL_INTERVAL_MS` 5000 to 60 000 (plan: poll only every 60 s while not live) | fallback test, 1 sample | **red**: "seat ... never became held in 11700 ms", thrown by the watcher (its in-page timeout fired before the 6500 ms assertion could, because a 60 s poll shows nothing within 11.7 s) |
+| `useSeatStream.ts`: `?access_token=x` appended to the stream URL (not in the plan) | no-token test | **red** on the assertion that no request has a query string: one request with `"search": "?access_token=x"` (the value is a dummy, not a token) |
+
+All four turned a named test red. The **1700 ms bound was exercised by no mutation** (no run came near it; it is an arithmetic bound on measured numbers).
+
+### Deviations from the plan and the brief, and decisions where it was silent
+
+1. **The sample count is a parameter, default 2** (`E2E_LATENCY_SAMPLES`; 10 for the calibration). The plan's 10 samples per run would make the suite create about 14 bookings per run, and the live-stack budget of this task was 40 over all runs, three full suites included. Every run asserts every sample against N and against zero GETs, so a default of 2 still gates; 2 samples are not a distribution. Bookings created (read-only `select count(*) from booking`, measured): **205 before, 238 after = 33**: smoke run 2, calibration 10, teeth 3 (zero-GET twice, fallback once), three full runs 3 x 6 = 18 (the 3 existing bookings, 2 latency samples, 1 fallback).
+2. **The release is measured on the booking of the hold** (the sample ends with the cancel), not on a separate booking: flow 2 costs no extra booking. The plan wrote "API cancel"; the spec cancels **through the UI** (the cancel question and confirm button of the booking page, as the existing booking spec does), so the spec never reads or handles a token. The release time starts at the cancel click and at the answer of the cancel POST.
+3. **A runs without a stream** (its realtime requests are aborted) and **B is loaded once per test, not once per sample.** Reason: Task 5 measured that a disconnected client holds its slot of the per-user cap (10) for about two heartbeats (about 30 s at 15 s); every test uses alice, and a reload per sample on both sides would approach the cap and turn a flake into a 503 and a polling page. Effect measured in the realtime log of this task: 50 streams opened, 50 closed (all `reason=CLIENT`), **peak `open=7`**, the maximum of the whole 30 minute window and reached in each of the three back-to-back full runs (opens logged at 14:55:24, 14:56:13 and 14:56:57 UTC), 0 `STREAM_CAPACITY`, 0 ERROR or WARN lines, 0 occurrences of `eyJ` or `Bearer` in the realtime log and 0 of `eyJ`, `Bearer`, `access_token` in the gateway log (same window). A peak of 7 of 10 is not a wide margin if more specs open event pages for alice.
+4. **Instead of a reload per sample, a guard:** a sample starts only if B's last snapshot response is at most 40 s old; otherwise it first waits for the next one (`waitForResponse`, up to 60 s). The ticks of the slow poll are 60 s apart (read in `usePolling`: the timer re-arms after every tick), so a sample (about 2.4 s each in the calibration: 24.2 s for 10; the 2-sample test takes 7 to 9 s with its set-up) that starts within 40 s of a snapshot cannot contain the next tick (inferred from the code, not observed). **The waiting branch of the guard never ran in any run** (every latency test lasted under 40 s): it matters only above about 15 samples per run (inferred). It is unexercised code in the spec.
+5. **N is asserted from A's click**, the plan's "from A's click to the change"; the figure from the POST answer (the F7 baseline convention) is printed next to it. B's timestamp is taken in the page; A's click and the answer are stamped in Node; both clocks are the one host clock. The answer is stamped when Node sees the end of the response, a few ms late (inferred), so the "from answer" columns are a few ms too small; the "from click" columns have no such error.
+6. **The plan's "red before Task 8" is not reproducible** (Task 8 is in the tree and deployed); the wrong-path mutation is the red run (table above).
+7. **The plan's whole-suite command** `--grep-invert "treating an expired hold"` was not used: the brief asked for the whole suite with no grep, and that test passed in all three runs (`demo-inventory.sh` resets every seat to AVAILABLE, so earlier bookings do not leak into the next run).
+8. **Flow 3 asserts more than the plan:** at least one snapshot GET of B in the window (the update came from polling, not from a stream that survived the abort) and the polling text still showing at the end.
+9. **Screenshot:** one image, `docs/evidence/phase5a-live.png`, taken only when `E2E_SCREENSHOTS=1`, by running the no-token test alone (a full run with the flag would also rewrite the three `phase4c-*.png`). I looked at it with the Read tool before committing: the `main` area of the event page, heading "Hòa nhạc Mùa Xuân", "208 ghế", "205 ghế trống", the sentence **"Đang cập nhật trực tiếp."**, the legend, sections Khu A, Khu B and Ban công with the demo state (two held seats and one sold seat in row 1 of A) and the payment panel with the submit button disabled. No token, e-mail address or user name is visible. The state is the `demo-inventory.sh` one left by the preceding spec.
+
+### Per-test times (measured, list reporter, three full runs)
+
+| Test | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| booking: gateway timeout, no second booking | 3.1 s | 3.1 s | 3.2 s |
+| booking: declined card frees the seat | 2.5 s | 2.5 s | 2.7 s |
+| booking: cancel while payment pending | 4.5 s | 5.1 s | 4.4 s |
+| events: anonymous visitor | 306 ms | 267 ms | 285 ms |
+| events: browse and seat map | 1.1 s | 828 ms | 949 ms |
+| events: seat size and contrast | 1.1 s | 843 ms | 911 ms |
+| events: 401 ends the session | 876 ms | 870 ms | 856 ms |
+| events: sign out | 800 ms | 1.0 s | 867 ms |
+| events: held, sold, expired hold | 2.1 s | 2.0 s | 2.1 s |
+| events: not open for sale | 913 ms | 864 ms | 1.1 s |
+| realtime: held and released (2 samples) | 7.4 s | 7.6 s | 8.0 s |
+| realtime: token in header only | 900 ms | 1.1 s | 987 ms |
+| realtime: polling fallback | 7.6 s | 7.5 s | 9.3 s |
+| **suite** | **36.7 s** | **36.7 s** | **38.9 s** |
+
+### Not verified
+
+- The fallback delay itself: the test passed in 4 of 4 runs (the first smoke run and the three full runs) under 6500 ms, but the value is not printed, so the margin to 6500 ms is unknown. From the 5 s polling interval plus the saga (about 0.5 s from the answer, measured above) I expect 5.5 to 5.7 s at worst (inferred).
+- A `TOKEN_EXPIRED` reconnect inside a sample: every run is far below the 300 s token life, so the path was never hit; a snapshot GET caused by it inside a window would fail the zero-GET assertion.
+- The waiting branch of the guard (item 4), the 1700 ms bound (no mutation), and the clean-up path of the `finally` blocks beyond one observation: the red fallback run created a booking, and a read-only count by state of the newest 33 bookings of the booking table (created 14:50:27 to 14:57:07 UTC, which are exactly the 33 of this task) gave **27 CANCELLED, 3 CONFIRMED, 3 FAILED**, no `attention` flag; the 3 CONFIRMED and 3 FAILED are the first two existing booking tests of the three full runs, so the booking of the red run ended CANCELLED (the cleanup worked once, n = 1; the cleanup does not wait for the cancel answer before closing the context, so a slower cancel could be lost: inferred). The inventory afterwards held 204 AVAILABLE, 3 HELD, 1 SOLD, i.e. the `demo-inventory.sh` state (measured, counts only).
+- Linux CI, or any browser other than headless Chromium of the project config: the spec ran only here, against the Task 6 images.
+- The 1027 ms first-sample outlier has one observation.
 
 ## Task 11
 
