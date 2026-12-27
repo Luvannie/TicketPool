@@ -1,0 +1,22 @@
+name: realtime
+on:
+  push:
+    branches: [main, master]
+    paths: ['services/realtime/**', 'libs/**', 'pacts/**', 'pom.xml', 'scripts/check-dockerfile-modules.sh', '.github/workflows/realtime.yml']
+  pull_request:
+    paths: ['services/realtime/**', 'libs/**', 'pacts/**', 'pom.xml', 'scripts/check-dockerfile-modules.sh', '.github/workflows/realtime.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash scripts/check-dockerfile-modules.sh
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: '25', cache: maven }
+      - run: mvn -B -pl services/realtime -am verify
+      - run: git status --porcelain -- pacts | tee /dev/stderr | (! grep .)
+      - run: docker build -f services/realtime/Dockerfile -t ticketpool/realtime:ci .
+      - name: trivy image scan
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:0.77.0 image --severity CRITICAL,HIGH --exit-code 1 --ignore-unfixed ticketpool/realtime:ci

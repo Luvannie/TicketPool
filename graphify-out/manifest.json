@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "pom.xml": {
-    "mtime": 1798333211.2022483,
-    "seen": 1798333731.5746973,
-    "ast_hash": "0eb591c3596a6c14ad851b39cfe19de9",
+    "mtime": 1798363382.1147215,
+    "seen": 1798363903.098251,
+    "ast_hash": "fb4f8b997ca9e561393054c54298e5bd",
     "semantic_hash": ""
   },
   "scripts/verify-phase1.sh": {
@@ -2364,9 +2364,69 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798363366.6669579,
-    "seen": 1798363371.354784,
-    "ast_hash": "a98185db56cbc4dfdc9709e4b288ac55",
+    "mtime": 1798364059.4282682,
+    "seen": 1798364168.2742667,
+    "ast_hash": "deabea288bb2c4fbf009a624165ff9d9",
+    "semantic_hash": ""
+  },
+  ".github/workflows/realtime.yml": {
+    "mtime": 1798363541.9481938,
+    "seen": 1798363903.0946834,
+    "ast_hash": "0b72566f552aebfca37a00caccbe9316",
+    "semantic_hash": ""
+  },
+  "scripts/check-dockerfile-modules.sh": {
+    "mtime": 1798363382.3581233,
+    "seen": 1798363903.0982533,
+    "ast_hash": "db21a3438543ff8f6794ec4e0e6d032b",
+    "semantic_hash": ""
+  },
+  "services/realtime/pom.xml": {
+    "mtime": 1798363469.7079785,
+    "seen": 1798363903.116596,
+    "ast_hash": "ec582c0fd448e1e2dd6e49dcfa69ea12",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/RealtimeApplication.java": {
+    "mtime": 1798363653.3469222,
+    "seen": 1798363903.1165981,
+    "ast_hash": "1f20ddf861f61d020e7c7580b0b6d345",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/app/SeatStatus.java": {
+    "mtime": 1798363598.651361,
+    "seen": 1798363903.1165993,
+    "ast_hash": "6c4e82bc28e38ba0209a2a0cdb308ead",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/messaging/RealtimeMessages.java": {
+    "mtime": 1798363506.9618056,
+    "seen": 1798363903.1166005,
+    "ast_hash": "6f7e179471d98b9306423dd3cb534b8f",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/java/dev/ticketpool/realtime/web/SseFrames.java": {
+    "mtime": 1798363507.2404084,
+    "seen": 1798363903.1166024,
+    "ast_hash": "f98ce7649d99ac57687aee7991b229d7",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/main/resources/application.yaml": {
+    "mtime": 1798363507.5009987,
+    "seen": 1798363903.1166039,
+    "ast_hash": "874040c40944fd66d00ba8660fe1d130",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/ArchitectureTest.java": {
+    "mtime": 1798363981.5108113,
+    "seen": 1798364168.2543628,
+    "ast_hash": "c157cd6a5addf9ac6ae4eb770c5c25b2",
+    "semantic_hash": ""
+  },
+  "services/realtime/src/test/java/dev/ticketpool/realtime/NoDatabaseTest.java": {
+    "mtime": 1798363470.9704092,
+    "seen": 1798363903.116608,
+    "ast_hash": "e74179311acafde4347093c43c07997c",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
