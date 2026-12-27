@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1798304124.597679,
-    "seen": 1798306058.6309872,
-    "ast_hash": "a2b64bd4aa87fdf7fde345e14cdf8560",
+    "mtime": 1798338005.321092,
+    "seen": 1798338723.8613744,
+    "ast_hash": "f3b89543a72c0c39f4be681bcd16eb19",
     "semantic_hash": ""
   },
   "deploy/compose/keycloak/ticketpool-realm.json": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "services/gateway/src/main/resources/application.yaml": {
-    "mtime": 1797778249.4310472,
-    "seen": 1797782529.4368634,
-    "ast_hash": "ea92a535f1458ed3c351c41f459884b8",
+    "mtime": 1798338091.271358,
+    "seen": 1798338723.8779404,
+    "ast_hash": "57ecae82792dce415a5088fd7099999c",
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/ArchitectureTest.java": {
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798337752.8066964,
-    "seen": 1798337760.7555778,
-    "ast_hash": "b944a5a7c004e67ff3cb94c2d680a210",
+    "mtime": 1798338827.0672004,
+    "seen": 1798338831.6827528,
+    "ast_hash": "ceab1b0f9d6f3126e772b001b29016e3",
     "semantic_hash": ""
   },
   ".github/workflows/booking.yml": {
@@ -2049,6 +2049,18 @@
     "mtime": 1798336511.873618,
     "seen": 1798336638.25051,
     "ast_hash": "e93184841805026d3f7716a056a64982",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/BookingRouteSecurityTest.java": {
+    "mtime": 1798338047.8918023,
+    "seen": 1798338723.8780515,
+    "ast_hash": "031c52fbd4171ed344afbc8ea2925a53",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/RoutesTest.java": {
+    "mtime": 1798337944.6811714,
+    "seen": 1798338723.8780534,
+    "ast_hash": "f5619b3528122fe03343cac91658fcbe",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

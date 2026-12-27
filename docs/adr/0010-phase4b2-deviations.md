@@ -730,6 +730,113 @@ Hàng của seat-inventory ở mục "Test đỏ trước" (`@JsonProperty("owne
 - **Mới thử một lý do hoàn tiền** (`EXPIRED_HOLD`); `CANCELLED`, `PAYMENT_TIMEOUT` và `LATE_PAYMENT` cùng kiểu chuỗi và pact dùng `stringType`, nên không phân biệt chúng.
 - **`EnvelopeCodec` của test consumer là một thể riêng** (như 7a): nếu bean của service được tùy biến thì cả hai lệch mà test này không biết.
 
+## Task 8 – Compose, gateway và cổng kiểm image (2026-12-27)
+
+Nhánh `feat/phase4b2-wiring`, HEAD lúc bắt đầu `3b160ca`. Mọi số dưới đây lấy từ output lệnh trong cây này trừ khi ghi khác.
+
+### Test đỏ trước (measured, `bash /tmp/tp-4b2/bg.sh t8red2 -pl services/gateway test -Dtest=RoutesTest,BookingRouteSecurityTest`)
+
+- `RoutesTest.routesIncludeBookingBehindTheApiPrefix` đỏ đúng lý do (route chưa có): `Expecting ArrayList: ["event-catalog", "seat-inventory"] to contain: ["event-catalog", "seat-inventory", "booking"] but could not find the following element(s): ["booking"]`.
+- `BookingRouteSecurityTest.bookingsWithValidJwtPassesSecurityAndIsForwardedToTheUpstream` đỏ: `Range for response status value 404 NOT_FOUND expected:<SERVER_ERROR> but was:<CLIENT_ERROR>`. Khi chưa có route, đường `/api/bookings/<uuid>` có token hợp lệ trả **404** (không phải 401 hay 403). Vì vậy câu "không phải 401 hay 403" của kế hoạch **đã đúng khi chưa có route** và không chứng minh được gì về việc chuyển tiếp; test khẳng định 5xx (xem mục dưới).
+- `bookingsWithoutTokenIsUnauthorized` (kế hoạch: "không token là 401") xanh ngay cả khi chưa có route: gateway đặt `anyExchange().authenticated()`, nên nó là chốt chặn chống lùi, không phải test đỏ-rồi-xanh.
+- Lần chạy đỏ đầu tiên (`t8red`) dùng `expectStatus().isEqualTo(0)` làm chỗ giữ chỗ và ra `IllegalArgument Status code '0' should be a three-digit positive integer`: lỗi của chính test nháp, không tính; sửa sang `is5xxServerError()` rồi chạy lại (`t8red2`, số liệu ở trên).
+
+### Mã trạng thái khi upstream từ chối kết nối (measured)
+
+Đã có route (`BOOKING_URI=http://localhost:1`), thay tạm `is5xxServerError()` bằng `value(s -> assertThat(s).isEqualTo(-1))`: `expected: -1 but was: 500`. Log của lần chạy (`t8meas`) có `AbstractErrorWebExceptionHandler: 500 Server Error for HTTP GET "/api/bookings/..."` với `io.netty.channel.AbstractChannel$AnnotatedConnectException: Connection refused: getsockopt: localhost/127.0.0.1:1`. Tức là gateway trả **500** khi cổng đích từ chối kết nối, không phải 502 hay 503 (measured). Giới hạn: đo bằng `WebTestClient.bindToApplicationContext` (cùng chuỗi `WebHandler` và bộ xử lý lỗi, không qua máy chủ Netty thật); trên container gateway thật chưa đo trường hợp từ chối kết nối (**inferred** là cùng 500, vì `DefaultErrorWebExceptionHandler` đứng sau cùng). Test chốt ở `is5xxServerError()`, không ghim đúng 500, để một lần nâng Spring Cloud Gateway đổi 500 sang 502 hay 503 không làm test đỏ; điều test cần chứng minh là yêu cầu đã rời gateway (khác 404 của đường không có route).
+
+### Số đo (measured)
+
+- `bash /tmp/tp-4b2/bg.sh t8a -pl services/gateway test`: `exit=0`, `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0` (SecurityTest 3, ArchitectureTest 1, RoutesTest 1, BookingRouteSecurityTest 2); 4 trước task, 3 mới. `t8v` (`-pl services/gateway -am verify`, đúng lệnh của `gateway.yml`): `exit=0`, 7 test, `BUILD SUCCESS`, `Total time: 16.296 s`. Gateway không phụ thuộc `libs` nên `-am` không kéo thêm module.
+- Dòng log dài nhất (`awk`, đo từng tệp): `t8red`, `t8red2`, `t8meas`, `t8a`, `t8teeth`, `t8v` đều 340 ký tự (ngưỡng 100000). Log của booking trong 77 s đầu: 458 (mục dưới).
+- booking 545, libs/messaging 62, seat-inventory 110, payment 97, event-catalog 36: **không chạy lại** trong task này (Task 8 không đổi file nào của chúng); bốn số đầu lấy từ ghi chú của người điều phối (đo ở nhánh trước), event-catalog 36 là mốc của 4b-1 (Task 0 đo lại 293 test toàn reactor); không số nào là đo của task này.
+
+### Răng (measured)
+
+Đã `git add` route trước khi đột biến để `git diff` có nghĩa. Đổi `Path=/api/bookings/**` thành `Path=/api/booking/**` rồi chạy `RoutesTest,BookingRouteSecurityTest` (`t8teeth`): `Tests run: 3, Failures: 2`. `RoutesTest` đỏ: `Expecting actual: ["/api/booking/**"] to contain exactly (and in same order): ["/api/bookings/**"]`; `BookingRouteSecurityTest.bookingsWithValidJwtPassesSecurityAndIsForwardedToTheUpstream` đỏ với 404 (đoán trước của kế hoạch chỉ nêu `RoutesTest`; test thứ hai cũng đỏ, đúng lý do), còn `bookingsWithoutTokenIsUnauthorized` xanh. Khôi phục bằng `git checkout --`: `git diff --quiet` của tệp ra rỗng và `grep` thấy lại `Path=/api/bookings/**`. Đột biến làm đỏ đúng các test có tên.
+
+Răng `COPY services/booking/pom.xml` của Dockerfile gateway: **không chạy lại**; đã đo ở mục Task 1, răng (b) (`Child module /src/services/booking of /src/pom.xml does not exist`, exit 1).
+
+### Cấu hình Compose (measured; chạy trong shell mới, không in `config` vì có giá trị từ `.env`)
+
+- `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core config -q`: exit 0, cả khi không có và khi có `source /tmp/tp-4b2/env.sh` (`BOOKING_HOST_PORT=18084`, `PAYMENT_HOST_PORT=18083`).
+- Không đặt `BOOKING_HOST_PORT`: cổng của booking là `host_ip: 127.0.0.1, target: 8084, published: "8084"`; đặt: `published: "18084"` (đo cả hai). `mem_limit` = 536870912 (512m), `restart: on-failure`, `depends_on` = kafka, postgres, `profiles` = core, full. Gateway: `BOOKING_URI=http://booking:8084` và `depends_on` có `booking: service_started`. Mọi cổng host của cả chín service đều `127.0.0.1` (đọc từ `config --format json`).
+
+### Image (measured)
+
+- Compose build (`docker compose ... build booking`, rồi `build gateway`, từ cây làm việc): booking exit 0, 56 s; gateway exit 0, 31 s. Ổ C còn 8.2 GB trước, giữa và sau hai lần build (`df -h`).
+- Ba image còn lại từ `git archive HEAD` (`3b160ca`) vào `/tmp/tp-4b2/gate8`, `docker build --progress=plain -f services/<x>/Dockerfile -t tp-gate-<x>:probe .`, tuần tự, mỗi image `docker rmi` ngay sau build: seat-inventory exit 0, 56 s (bước `RUN mvn` `DONE 53.4s`); event-catalog exit 0, 43 s (`DONE 40.5s`); payment exit 0, 50 s (`DONE 48.4s`). Không bước `RUN mvn` nào `CACHED`. `docker images | grep -c tp-gate` ra 0 sau cùng. Không prune.
+- Ổ C trống (`df -k /c`, cột Available): 8561856 KB trước ba lần build (≈ 8.16 GiB, trên ngưỡng 6 GB của người điều phối); thấp nhất 8480736 KB sau image cuối; 8478444 KB sau `mvn verify` cuối. Ngưỡng dừng 3 GB không bị chạm.
+- Cổng kiểm năm image **không** chạy đủ như kế hoạch (hai image từ cây làm việc, ba từ `git archive`): người điều phối đã giảm bước này vì CI của PR #4 build đủ năm image từ cây sạch trên Linux và chạy trivy (theo ghi chú của người điều phối). Đọc lại bằng lệnh chỉ đọc `gh pr checks 4 --repo Luvannie/TicketPool` (measured): năm job `build` pass (1m58s đến 5m32s) và `gitleaks` pass; `gh pr view 4`: `MERGED`, merge commit `7919ca0e92ac54d1ce8578995aadeb8360f501cc`. Output của `gh` không ghi job nào của workflow nào và không ghi từng bước; việc năm job `build` là năm service và mỗi job có `docker build` và trivy là **inferred** từ các tệp workflow (`gateway.yml` đã đọc: `mvn verify`, `docker build`, trivy), không đọc log của CI. Ba image được build từ `HEAD` trước Task 8 chứ không phải từ commit của Task 8: Task 8 chỉ đổi `compose.yaml`, `gateway/application.yaml` và test của gateway, không có tệp nào nằm trong ngữ cảnh `COPY` của ba Dockerfile đó (mỗi Dockerfile chỉ chép pom của mọi module và mã nguồn của chính service; **inferred** từ Dockerfile, không kiểm bằng so sánh nội dung). Image booking và gateway build từ cây làm việc (có thay đổi chưa commit), không phải từ cây sạch; gateway có `application.yaml` mới.
+- Trivy chưa chạy cục bộ trên image mới; trivy của CI chạy ở PR B (chưa thấy).
+- Ảnh `ticketpool-gateway:latest` trước đó (479 MB) nay mất tag: ảnh mới là `4819903ab99b`. `docker images -f dangling=true -q` liệt kê 71 ảnh treo (measured), phần lớn có từ nhiều ngày trước task này; ảnh gateway cũ nằm trong số đó (**inferred**: ảnh 479 MB tạo 13 giờ trước). Không xóa ảnh nào (không prune); ảnh `ticketpool-booking:latest` mới là `e2509af4a90f`.
+
+### Tạo lại hai service của stack lõi (measured)
+
+- Lệnh thực tế: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps booking gateway` (sau `source /tmp/tp-4b2/env.sh`), image đã build ở bước trên. Compose in: booking Creating, Created; gateway Recreate, Recreated; booking Starting, Started; gateway Starting, Started (booking đứng trước gateway).
+- ID và `StartedAt` của mọi container `ticketpool-*` ghi trước và sau (`diff`): chỉ có `ticketpool-booking-1` mới, và `ticketpool-gateway-1` đổi ID; event-catalog, seat-inventory, payment, kafka, keycloak, postgres, redis không đổi. `ziptrip-*` không đụng. `RestartCount=0`, `OOMKilled=false` cho cả hai container sau 77 s và sau ≈ 6 phút.
+
+### Lần khởi động đầu của booking (measured; chụp một lần, không lặp lại được vì group `booking` đã commit offset)
+
+Trước `up` (measured): `seat-inventory.replies` end offset 2 + 12 + 6 = 20; `payment.replies` 2981 + 2933 + 3036 = 8950; earliest offset của cả hai là 0 ở mọi partition; group `booking` không có (chỉ `seat-inventory`, `payment`); topic `booking.events`, `seat-inventory.replies.DLT`, `payment.replies.DLT` chưa có; DB `booking` có 0 bảng.
+
+Container `StartedAt` 02:24:15.86Z; log lưu bằng `docker logs --timestamps` lúc 02:25:33.18Z (77 giây sau) vào `/tmp/tp-4b2/t8/booking-first75.log`:
+
+| chỉ tiêu | số đo |
+|---|---|
+| `Started BookingApplication in 6.204 seconds` | 02:24:23.11Z |
+| Flyway | schema history chưa có, `Successfully applied 2 migrations to schema "public", now at version v2`; `flyway_schema_history`: 1 booking, 2 messaging, `success=t` |
+| Dòng log | 9288 dòng; 9033 INFO, 1 WARN, 0 ERROR, 0 DEBUG, 254 dòng không có mức (banner, bảng cấu hình Kafka nhiều dòng) |
+| 9033 INFO | 8970 từ `booking.app.ReplyService`; 63 còn lại: 3 từ `BookingApplication`, 60 từ Spring, Kafka, Flyway, Hikari, Tomcat, jOOQ |
+| WARN duy nhất | jOOQ `Version mismatch: Database version is older than what dialect SQLDialect.POSTGRES supports: 17.12`; cùng dòng có trong log của payment (1) và seat-inventory (3) (measured) |
+| Dòng dài nhất | 458 ký tự (giới hạn 100000) |
+| Dòng của `ReplyService` | 8305 `PaymentSucceeded`, 565 `PaymentRefunded`, 74 `PaymentFailed`, 6 `RefundFailed` (cộng 8950 của `payment.replies`), 10 `SeatsHeld`, 5 `SeatsReleased`, 5 `SeatsHoldFailed` (cộng 20 của `seat-inventory.replies`) |
+| Thời gian | dòng `ReplyService` đầu 02:24:26.28Z, cuối 02:24:45.10Z: 8970 thông điệp trong 18.8 s |
+| `processed_messages` | `payment.replies` 8950, `seat-inventory.replies` 20 (khớp tổng end offset trước `up`: 8970); `outbox` 0, `booking` 0 |
+| Lag của group `booking` | 0 ở cả sáu partition (CURRENT-OFFSET bằng LOG-END-OFFSET: 2, 12, 6, 2981, 2933, 3036) |
+| DLT | `seat-inventory.replies.DLT` và `payment.replies.DLT` (1 partition, RF 1) end offset 0; `booking.events` 3 partition RF 1, end offset 0 |
+
+Cuối 77 s log vẫn 0 ERROR; tới ≈ 6 phút (`booking-now.log`): 9036 INFO, 1 WARN, 0 ERROR, dòng dài nhất 458.
+
+- **Khác kế hoạch về chữ:** kế hoạch (Task 8 bước 4) và ghi chú của người điều phối nói dòng INFO "no booking" (E3 chỉ nói ghi INFO và tiêu thụ); mã ghi `Reply <Type> for unknown booking <uuid> consumed` (`ReplyService`). Tôi đếm theo chữ thật (`unknown booking`), không theo chữ của kế hoạch; `grep -c -i "no booking"` ra 0.
+- Hệ quả E3 (đo): không ném, không DLT, nhưng mỗi trả lời cũ thành một dòng INFO riêng: 8970 dòng trong 19 s ở lần khởi động đầu. Mỗi dòng ngắn (dưới 460 ký tự), không phải nguy cơ kiểu dòng megabyte; ghi nhận là ồn, không sửa (đổi mức log của E3 là quyết định của kế hoạch).
+- `spring.kafka.consumer.auto-offset-reset: earliest` (application.yaml) là lý do group mới đọc từ offset 0: đo được (consumer nhận cả 8970 thông điệp).
+
+### Qua gateway (measured, `curl`, token `alice` từ Keycloak, id ngẫu nhiên `242d3f51-0650-4e72-8a53-a2054f472b37`)
+
+| yêu cầu | kết quả |
+|---|---|
+| `GET http://localhost:8080/api/bookings/<id>` không token | 401 |
+| cùng yêu cầu, token alice | 404, thân `{"detail":"No such booking","status":404,"title":"Not Found","code":"BOOKING_NOT_FOUND"}` |
+| `POST .../<id>/cancel`, token alice | 404, cùng thân `BOOKING_NOT_FOUND` |
+| `GET /api/events`, token alice (route cũ) | 200 |
+| `GET /api/booking/<id>` (thiếu chữ s), token alice | 404 (đường không có route; đối chứng) |
+| `GET http://localhost:18084/api/bookings/<id>` thẳng vào booking, không token | 401 |
+| `GET http://localhost:18084/actuator/health` | 200, `{"groups":["liveness","readiness"],"status":"UP"}` |
+
+Thân `BOOKING_NOT_FOUND` chứng minh yêu cầu tới được booking và đã qua JWT của chính booking, nên gateway chuyển tiếp header `Authorization` (đo cho GET và cancel; điều này trả lời mục 4 của "Chưa kiểm khi viết kế hoạch"; danh sách đó giữ nguyên).
+
+### Bộ nhớ (measured một mẫu, chưa phải phép đo của Task 9)
+
+`docker stats --no-stream`: booking 399.8 MiB / 512 MiB (78.08 %) lúc ≈ 130 s sau khi container khởi động (lệnh cuối của một script trả về lúc 02:26:29Z, container khởi động 02:24:15.86Z), 405.1 MiB (79.11 %) lúc 02:30:40Z (≈ 6.4 phút); gateway 362.2 MiB (70.75 %) rồi 377.5 MiB (73.73 %), trước khi tạo lại là 198.3 MiB (38.72 %); payment 348.5 MiB (68.07 %), seat-inventory 358.7 MiB (70.06 %). Booking đã sát quy tắc 80 phần trăm và đang tăng chậm giữa hai mẫu; đây là hai mẫu `docker stats`, không phải phép đo có phương pháp. **Task 9 phải đo và có đòn bẩy sẵn** (kế hoạch). Đòn bẩy chưa dùng.
+
+### Lệch so với kế hoạch (Task 8)
+
+1. **`up -d --no-deps`, build tách riêng, thay vì `up -d --build booking gateway`.** `up` mà không `--no-deps` kéo theo mọi `depends_on`; `--build` build lại cả service nào có mục `build`, mà event-catalog và seat-inventory có (qua gateway), và việc image đổi có thể làm Compose tạo lại hai container mà người điều phối cấm đụng (**inferred**; không chạy). Dry-run `up -d booking gateway` không `--build` (`--dry-run`, không đổi gì) in kafka, event-catalog, postgres, seat-inventory, keycloak `Running` và chỉ tạo lại booking và gateway; dry-run `up -d --no-deps booking gateway` in đúng hai service đó. Tôi chạy `build booking`, `build gateway`, rồi `up -d --no-deps`.
+2. **Test của gateway khác chút so với kế hoạch:** khẳng định 5xx (kế hoạch: "không phải 401 hay 403"; xem mục đỏ trước, vì 404 cũng thỏa câu đó); `WebTestClient` đặt `responseTimeout` 30 s (mặc định 5 s, kết nối từ chối tới `localhost` có thể chậm trên Windows; thực tế yêu cầu bị từ chối trả lời xong trong 0.409 s, dòng `Time elapsed` của test trong `t8meas.log`, nên giới hạn này là phòng ngừa, chưa chứng minh là cần); `RoutesTest` khẳng định cả `getFilters()` rỗng (E1: không StripPrefix) và cổng 8084 bằng `hasPort(8084)`; dùng đúng property `jwk-set-uri` của `SecurityTest`.
+3. **Kiểm `published` bằng `config --format json`** thay vì `config | grep -A1 'published:'` (đo thêm cả `grep` dạng kế hoạch ở `target: 8084`: ra `published: "18084"`); không in toàn bộ `config` vì có giá trị từ `.env`.
+4. **Mã khi upstream từ chối kết nối là 500**, không phải 502 hay 503, hai số kế hoạch cấm khẳng định trước khi đo (xem mục riêng).
+5. **Ba image cuối build từ `HEAD` của trước Task 8**, không phải sau; lý do và giới hạn ở mục Image.
+
+### Chưa kiểm (Task 8)
+
+- **Linux và CI.** `gateway.yml` (đổi `services/gateway/**`) sẽ chạy `mvn -B -pl services/gateway -am verify`, `docker build` và trivy trên image mới ở PR B; chưa thấy. `compose.yaml` không nằm trong `paths` của workflow nào.
+- **500 khi từ chối kết nối trên máy chủ Netty thật của container gateway:** chưa đo (chỉ có số của `bindToApplicationContext`).
+- **Booking trong container mới chỉ chạy đường "trả lời cũ, không có booking" và REST 404/401**: chưa tạo booking nào, chưa chạy saga, job hạn hay `booking.events` có dòng (end offset 0). Task 9.
+- **Bộ nhớ** chỉ hai mẫu (xem mục trên).
+- **Container booking không có healthcheck trong Compose** (như payment và seat-inventory); gateway chỉ chờ `service_started`. Đây là hiện trạng, không phải thay đổi của task này.
+- **Trivy cục bộ** chưa chạy trên `ticketpool-booking:latest` và `ticketpool-gateway:latest` mới.
+
 ## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại)
 
 1. Mọi mã Java của booking, mọi đoạn Java và SQL trong file này ngoài hai thứ đã chạy trong bản sao tạm (mẫu Pact ở spike A, schema V1 ở trên): **plan**, chưa biên dịch trong cây làm việc. Không có "measured" nào về hành vi của booking.
