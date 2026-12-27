@@ -15,6 +15,8 @@ interface Request {
   id: number;
   /** How many deltas had arrived when the request was issued. */
   at: number;
+  /** Asked for because a frame was lost: if it fails the loss is still there. */
+  repair: boolean;
 }
 
 /**
@@ -55,8 +57,9 @@ function without(state: SeatState, requests: readonly Request[]): SeatState {
 /** Call when a snapshot request is issued; `mark` identifies it in applySnapshot and abandonSnapshot. */
 export function beginSnapshot(state: SeatState): { state: SeatState; mark: number } {
   const mark = state.issued + 1;
+  const repair = state.stale || state.requests.some((r) => r.repair);
   return {
-    state: { ...state, issued: mark, requests: [...state.requests, { id: mark, at: state.received }], stale: false },
+    state: { ...state, issued: mark, requests: [...state.requests, { id: mark, at: state.received, repair }], stale: false },
     mark,
   };
 }
@@ -75,9 +78,15 @@ export function applySnapshot(state: SeatState, snapshot: SeatStatuses, mark: nu
   return { ...without(state, state.requests.slice(index + 1)), statuses };
 }
 
-/** The request failed: it no longer holds deltas back. */
+/**
+ * The request failed: it no longer holds deltas back. A repair that fails leaves the lost frame lost, so `stale` comes
+ * back unless another repair is still in flight (or a newer answer already replaced this one).
+ */
 export function abandonSnapshot(state: SeatState, mark: number): SeatState {
-  return without(state, state.requests.filter((r) => r.id !== mark));
+  const failed = state.requests.find((r) => r.id === mark);
+  const rest = state.requests.filter((r) => r.id !== mark);
+  const next = without(state, rest);
+  return failed?.repair && !rest.some((r) => r.repair) ? { ...next, stale: true } : next;
 }
 
 /** Applies a delta to the known map at once and keeps it for the requests in flight. */

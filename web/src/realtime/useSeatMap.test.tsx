@@ -263,6 +263,72 @@ describe('useSeatMap: deltas', () => {
   });
 });
 
+describe('useSeatMap: a repair that fails', () => {
+  const unreadable = 'event: seats\ndata: nope\n\n';
+
+  it('anUnreadableFrameWhoseRepairFailsKeepsTheErrorAndTheNextPingRepairsTheMap', async () => {
+    const { result } = await mountLive();
+    backend.snapshotStatus = 500;
+    backend.letters = 'AHA';
+
+    backend.streams[0].send(unreadable);
+    await flush();
+    backend.streams[0].send(pingFrame());
+    await flush();
+
+    expect(result.current.mode).toBe('live');
+    expect(result.current.error).toBeDefined();
+    expect(statusesOf(result.current.statuses)).toBe('available,available,available');
+    const callsWhileDown = backend.snapshotCalls.length;
+
+    backend.snapshotStatus = 200;
+    backend.holdSnapshots = true;
+    backend.streams[0].send(pingFrame());
+    await flush();
+    expect(result.current.error).toBeDefined();
+    await act(async () => backend.snapshotCalls.at(-1)?.answer('AHA'));
+
+    expect(backend.snapshotCalls.length).toBe(callsWhileDown + 1);
+    expect(statusesOf(result.current.statuses)).toBe('available,held,available');
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.mode).toBe('live');
+  });
+
+  it('aRepairThatFailedIsNotRetriedByATimerFasterThanTheCheckPoll', async () => {
+    await mountLive();
+    backend.snapshotStatus = 500;
+    backend.streams[0].send(unreadable);
+    await flush();
+    const callsAfterRepair = backend.snapshotCalls.length;
+
+    await flush(30_000);
+
+    expect(backend.snapshotCalls.length).toBe(callsAfterRepair);
+  });
+
+  it('aBufferOverflowWhoseRepairFailsIsRepairedByTheNextFrame', async () => {
+    backend.holdSnapshots = true;
+    const { result } = mount();
+    await flush();
+    await act(async () => backend.snapshotCalls[0].answer('AAA'));
+    backend.streams[0].send(readyFrame());
+    await flush();
+    const flood = Array.from({ length: 501 }, (_, i) => seatsFrame(i % 2 === 0 ? 'HELD' : 'AVAILABLE', ['A:1:1'])).join('');
+    backend.streams[0].send(flood);
+    await flush();
+    expect(backend.snapshotCalls).toHaveLength(3);
+    await act(async () => backend.snapshotCalls[2].answer('AAA', 500));
+    const afterTheFailure = backend.snapshotCalls.length;
+
+    backend.streams[0].send(pingFrame());
+    await flush();
+
+    expect(backend.snapshotCalls).toHaveLength(afterTheFailure + 1);
+    await act(async () => backend.snapshotCalls[afterTheFailure].answer('HAH'));
+    expect(statusesOf(result.current.statuses)).toBe('held,available,held');
+  });
+});
+
 describe('useSeatMap: the stream drops', () => {
   it('aStreamCutFallsBackToFiveSecondPollingAndReconnectsWithBackoff', async () => {
     const { result } = await mountLive();

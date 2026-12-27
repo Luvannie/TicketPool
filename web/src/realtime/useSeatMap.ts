@@ -135,6 +135,10 @@ export function useSeatMap(eventId: string): SeatMap {
         if (next.stale) refresh();
       },
       onAlive: () => {
+        if (state.current.stale) {
+          refresh();
+          return;
+        }
         if (phase === 'live' && !isUnauthorized(polled.error)) setAnswered(polled.error);
       },
       onUnreadable: () => {

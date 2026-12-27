@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-28)
 
 ## Corpus Check
-- 483 files · ~394,727 words
+- 483 files · ~395,108 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 12, .xml 3, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5792c26a`
+- Built from commit: `dc07510c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1042,16 +1042,16 @@ Nodes (4): Spike A – message Pact chạy được trên Boot 4 / Jackson 3 (me
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `useSessionGuard()` connect `EventDetailPage.tsx` to `useSeatMap.ts`, `Giai đoạn 4c: giao diện giữ ghế và thanh toán`, `types.ts`, `2. Verified facts`, `useCreateBooking.test.tsx`, `reconnect.ts`, `EventDetailPage.test.tsx`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
 - **Are the 48 inferred relationships involving `Seed` (e.g. with `Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu)` and `.twoTransactionsLockingOneBookingSerialize()`) actually correct?**
   _`Seed` has 48 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ADR-0012`, `ADR-0012`, `ADR-0012` to the rest of the system?**
   _62 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.09175377468060394 - nodes in this community are weakly interconnected._
-- **Why does `WireEdgeTest` connect `WireEdgeTest` to `AcceptNegotiationTest`, `org.springframework.context.annotation.Import`, `2. Verified facts`, `org.junit.jupiter.api.BeforeEach`, `BookingWebPactVerificationTest`, `Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy)`, `KafkaErrorHandlingTest.java`, `list`, `EventDetailPage.tsx`, `Tasks`, `assertthat`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
+- **Why does `Final gate (measured, 2026-12-27)` connect `useCreateBooking.test.tsx` to `Task 12`, `EventDetailPage.realtime.test.tsx`, `SeatFactsPactTest`, `SmallStreams`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
 - **Why does `Envelope` connect `.read` to `StreamAuthTest`, `SeatCommandHandlerTest`, `types.ts`, `2. Verified facts`, `uuid`, `Task 7a: Message Pact – booking đọc trả lời của seat-inventory và payment (L, PR B)`, `PaymentReplyPactVerificationTest`, `tools.jackson.databind.JsonNode`, `.payload`, `FactConsumerKafkaTest`, `EventDetailPage.tsx`, `Tasks`, `au.com.dius.pact.provider.MessageAndMetadata`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._

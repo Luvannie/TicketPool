@@ -2772,15 +2772,15 @@
     "semantic_hash": ""
   },
   "web/src/realtime/seatState.test.ts": {
-    "mtime": 1798378660.07011,
-    "seen": 1798379526.6164663,
-    "ast_hash": "2c15cb6dd5ac1ff70169758f8bb1a2f0",
+    "mtime": 1798399450.0628605,
+    "seen": 1798399475.9850056,
+    "ast_hash": "fbd68ffc7bb5d61a84d57e66e18f9314",
     "semantic_hash": ""
   },
   "web/src/realtime/seatState.ts": {
-    "mtime": 1798379702.822611,
-    "seen": 1798379762.9880686,
-    "ast_hash": "28b14b0bbea2cf3eb1799000afb4f2ec",
+    "mtime": 1798399435.60176,
+    "seen": 1798399475.9850106,
+    "ast_hash": "92cedadc0a6db6e3773fe84015319641",
     "semantic_hash": ""
   },
   "web/src/realtime/streamHarness.fixture.tsx": {
@@ -2796,15 +2796,15 @@
     "semantic_hash": ""
   },
   "web/src/realtime/useSeatMap.test.tsx": {
-    "mtime": 1798382200.6137931,
-    "seen": 1798382355.3514972,
-    "ast_hash": "74e5cf988dcb0887aab3113b9eaf43dc",
+    "mtime": 1798399420.5064049,
+    "seen": 1798399475.9858522,
+    "ast_hash": "686166284fa3944f69323f22497f3bcc",
     "semantic_hash": ""
   },
   "web/src/realtime/useSeatMap.ts": {
-    "mtime": 1798399273.935442,
-    "seen": 1798399340.9921315,
-    "ast_hash": "877647879ee599fc8a0541c80caa6f9f",
+    "mtime": 1798399443.5015135,
+    "seen": 1798399475.9858546,
+    "ast_hash": "f81d4cc1cc166b4679f114d8ca924345",
     "semantic_hash": ""
   },
   "web/src/realtime/useSeatStream.ts": {

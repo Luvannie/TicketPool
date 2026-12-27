@@ -166,6 +166,61 @@ describe('seatState: requests in flight', () => {
   });
 });
 
+describe('seatState: a repair that fails', () => {
+  const known = () => {
+    const first = request(emptySeatState);
+    return applySnapshot(first.state, seatsOf('AAA'), first.mark);
+  };
+  const stale = () => markStale(known());
+
+  it('aFailedRepairAsksForTheNextOneAgain', () => {
+    const repair = request(stale());
+    expect(repair.state.stale).toBe(false);
+
+    const state = abandonSnapshot(repair.state, repair.mark);
+
+    expect(state.stale).toBe(true);
+  });
+
+  it('aFailedRequestThatWasNotARepairDoesNotAskForOne', () => {
+    const plain = request(known());
+
+    const state = abandonSnapshot(plain.state, plain.mark);
+
+    expect(state.stale).toBe(false);
+  });
+
+  it('aRepairThatWasReplacedByANewerAnswerLeavesNothingToAskFor', () => {
+    const first = request(stale());
+    const second = request(first.state);
+    const answered = applySnapshot(second.state, seatsOf('AHA'), second.mark);
+
+    const state = abandonSnapshot(answered, first.mark);
+
+    expect(state.stale).toBe(false);
+    expect(state.statuses).toEqual(seatsOf('AHA'));
+  });
+
+  it('aRepairIsOnlyLostWhenNoOtherRepairIsStillInFlight', () => {
+    const first = request(stale());
+    const second = request(first.state);
+
+    const afterFirst = abandonSnapshot(second.state, first.mark);
+    expect(afterFirst.stale).toBe(false);
+    const afterSecond = abandonSnapshot(afterFirst, second.mark);
+
+    expect(afterSecond.stale).toBe(true);
+  });
+
+  it('aRepairThatSucceedsLeavesNoFlagAndTheFlagCanBeRaisedAgain', () => {
+    const repair = request(stale());
+    const repaired = applySnapshot(repair.state, seatsOf('AHA'), repair.mark);
+    expect(repaired.stale).toBe(false);
+
+    expect(markStale(repaired).stale).toBe(true);
+  });
+});
+
 describe('seatState: what a delta may change', () => {
   const ready = () => {
     const begun = request(emptySeatState);
