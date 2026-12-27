@@ -1470,9 +1470,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-4b1-payment.md": {
-    "mtime": 1798304124.608655,
-    "seen": 1798306058.6516786,
-    "ast_hash": "ca87dc4f185576b6ff8df7a3786c6ed2",
+    "mtime": 1798342647.217842,
+    "seen": 1798342652.3886743,
+    "ast_hash": "d77787e47d00a3d7da7ad1e52e5be39f",
     "semantic_hash": ""
   },
   "libs/messaging/src/main/java/dev/ticketpool/messaging/LenientTextDeserializer.java": {
