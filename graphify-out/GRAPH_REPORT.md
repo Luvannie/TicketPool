@@ -1,17 +1,17 @@
 # Graph Report - TicketPool  (2026-12-28)
 
 ## Corpus Check
-- 483 files · ~395,267 words
+- 483 files · ~395,489 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 12, .xml 3, .example 1)
 
 ## Summary
-- 5206 nodes · 15443 edges · 245 communities (192 shown, 53 thin omitted)
+- 5206 nodes · 15445 edges · 245 communities (192 shown, 53 thin omitted)
 - Extraction: 82% EXTRACTED · 18% INFERRED · 0% AMBIGUOUS · INFERRED: 2836 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `44b3ca4b`
+- Built from commit: `9a237dd8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -676,8 +676,8 @@ Cohesion: 0.24
 Nodes (4): Deviations from the plan, and decisions where it is silent, Stress test (`StreamHubStressTest`, 20 repetitions per run, each on a new hub), Resync, SubscriptionTest
 
 ### Community 115 - "vitest"
-Cohesion: 0.06
-Nodes (43): jsdom, oxlint, @pact-foundation/pact, react-dom, @testing-library/jest-dom, @testing-library/user-event, @types/node, @types/react (+35 more)
+Cohesion: 0.07
+Nodes (37): jsdom, oxlint, @pact-foundation/pact, @testing-library/jest-dom, @testing-library/user-event, @types/node, @types/react, @types/react-dom (+29 more)
 
 ### Community 116 - "Event"
 Cohesion: 0.12
@@ -692,8 +692,8 @@ Cohesion: 0.13
 Nodes (3): SeatRow, Section, Venue
 
 ### Community 121 - "EventDetailPage.tsx"
-Cohesion: 0.07
-Nodes (60): Decisions, Lệch so với kế hoạch (bảng tổng hợp; chi tiết ở mục từng Task), Lệch so với kế hoạch (Task 2), Teeth (measured), Xanh (measured), Decisions (ADR 0011 material), Task 5: Booking page, panel, cancel control, routes (L), UI contract: HTTP problems on create, load and cancel (`toBookingProblem(error, operation)`) (+52 more)
+Cohesion: 0.06
+Nodes (66): Decisions, Lệch so với kế hoạch (bảng tổng hợp; chi tiết ở mục từng Task), Lệch so với kế hoạch (Task 2), Teeth (measured), Xanh (measured), Decisions (ADR 0011 material), Task 5: Booking page, panel, cancel control, routes (L), UI contract: HTTP problems on create, load and cancel (`toBookingProblem(error, operation)`) (+58 more)
 
 ### Community 122 - "EventDetailPage.test.tsx"
 Cohesion: 0.15
@@ -1060,16 +1060,16 @@ Nodes (4): Bản đồ nhanh tới code, Cách tự khám phá bằng graphify, 
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `useSessionGuard()` connect `EventDetailPage.tsx` to `useSeatMap.ts`, `2. Verified facts`, `HoldRepository`, `Lệch so với kế hoạch (Task 4)`, `BookingPage.test.tsx`, `reconnect.ts`, `presentBooking.test.ts`, `Tasks`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 - **Are the 48 inferred relationships involving `Seed` (e.g. with `Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu)` and `.twoTransactionsLockingOneBookingSerialize()`) actually correct?**
   _`Seed` has 48 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
   _62 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.14492753623188406 - nodes in this community are weakly interconnected._
-- **Why does `Final gate (measured, 2026-12-27)` connect `BookingPage.test.tsx` to `Task 12`, `EventDetailPage.realtime.test.tsx`, `au.com.dius.pact.consumer.junit5.PactTestFor`, `StreamIT`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `Booking` connect `Booking` to `Saga.java`, `assertthat`, `uuid`, `.run`, `SagaInvariantsTest`, `KafkaErrorHandlingTest.java`, `BookingController.java`, `presentBooking.test.ts`, `BookingRepositoryTest`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `SeatFactsPactTest` connect `au.com.dius.pact.consumer.junit5.PactTestFor` to `org.junit.jupiter.api.extension.ExtendWith`, `2. Verified facts`, `SeatFactsPactVerificationTest`, `BookingPage.test.tsx`, `dev.ticketpool.messaging.EnvelopeCodec`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
+- **Why does `Envelope` connect `.read` to `StreamAuthTest`, `2. Verified facts`, `HoldRepository`, `uuid`, `Task 7a: Message Pact – booking đọc trả lời của seat-inventory và payment (L, PR B)`, `SagaInput`, `PaymentReplyPactVerificationTest`, `.write`, `FactConsumerKafkaTest`, `Tasks`, `au.com.dius.pact.provider.MessageAndMetadata`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._

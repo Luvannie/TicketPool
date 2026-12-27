@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense, type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +26,7 @@ vi.mock('../auth/userManager', () => ({
 
 import { AuthProvider } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
+import { bookingView } from '../booking/fixtures';
 import { panelText, selectionText } from '../booking/text';
 import { createBackend, pingFrame, readyFrame, resyncFrame, seatsFrame } from '../realtime/streamHarness.fixture';
 import { realtimeText } from '../realtime/text';
@@ -214,6 +215,49 @@ describe('EventDetailPage on the realtime stream', () => {
     });
     await waitFor(() => expect(screen.getByLabelText('Ghế A:1:1')).toHaveAttribute('aria-pressed', 'false'));
     expect(screen.getByText(selectionText.lost('A:1:1, A:1:2'), { exact: false })).toBeInTheDocument();
+  });
+
+  it('theUsersOwnSeatsStayInTheSelectionWithoutANoticeWhileTheBookingPageIsStillLoading', async () => {
+    let finishLoading: () => void = () => {};
+    const BookingPage = lazy(
+      () =>
+        new Promise<{ default: () => ReactElement }>((resolve) => {
+          finishLoading = () => resolve({ default: () => <p>trang đặt chỗ</p> });
+        }),
+    );
+    render(
+      <MemoryRouter initialEntries={['/events/e1']}>
+        <AuthProvider>
+          <Suspense fallback={<p>đang tải</p>}>
+            <Routes>
+              <Route path="/events/:id" element={<EventDetailPage />} />
+              <Route path="/bookings/:id" element={<BookingPage />} />
+            </Routes>
+          </Suspense>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    await waitFor(() => expect(backend.streams).toHaveLength(1));
+    backend.streams[0].send(readyFrame());
+    await waitFor(() => expect(screen.getByText(realtimeText.live)).toBeInTheDocument());
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:2'));
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+    backend.streams[0].send(seatsFrame('HELD', ['A:1:1', 'A:1:2']));
+    await waitFor(() => expect(status('A:1:1')).toBe('held'));
+
+    await act(async () => {
+      answerPost(json(bookingView({ id: 'b1', eventId: 'e1' }), 202));
+    });
+    await flush();
+
+    expect(screen.queryByText(/không còn trống/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Ghế A:1:1')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Ghế A:1:2')).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => finishLoading());
+    expect(await screen.findByText('trang đặt chỗ')).toBeInTheDocument();
   });
 
   it('aDeltaFromSomeoneElseHoldingASelectedSeatPrunesAndShowsTheNotice', async () => {

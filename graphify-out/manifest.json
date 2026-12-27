@@ -450,8 +450,8 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.tsx": {
-    "mtime": 1798382242.320341,
-    "seen": 1798382355.349425,
+    "mtime": 1798399679.1753645,
+    "seen": 1798399800.1774976,
     "ast_hash": "2f25606c624fcc8b1f3af28ba93eb727",
     "semantic_hash": ""
   },
@@ -2238,15 +2238,15 @@
     "semantic_hash": ""
   },
   "web/src/booking/useCreateBooking.test.tsx": {
-    "mtime": 1798361044.295803,
-    "seen": 1798362629.5636258,
-    "ast_hash": "24fbe133a0f3b8a825562c4ad1d48855",
+    "mtime": 1798399746.9563217,
+    "seen": 1798399800.1743438,
+    "ast_hash": "490195ccb84179fc74efbb0da803161a",
     "semantic_hash": ""
   },
   "web/src/booking/useCreateBooking.ts": {
-    "mtime": 1798361044.296815,
-    "seen": 1798362629.5636272,
-    "ast_hash": "df9117c45973f01ea8d5fc5a74923971",
+    "mtime": 1798399786.899377,
+    "seen": 1798399800.174349,
+    "ast_hash": "c575543e510eb92a56307033c0d86675",
     "semantic_hash": ""
   },
   "web/src/booking/BookingPanel.test.tsx": {
@@ -2766,9 +2766,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.realtime.test.tsx": {
-    "mtime": 1798399265.2334418,
-    "seen": 1798399340.990152,
-    "ast_hash": "21c00b542f17277cb188054bbb08e492",
+    "mtime": 1798399740.9221196,
+    "seen": 1798399800.177351,
+    "ast_hash": "54ad0e097ff7ead470cef1e53e869094",
     "semantic_hash": ""
   },
   "web/src/realtime/seatState.test.ts": {

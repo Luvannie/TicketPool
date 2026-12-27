@@ -391,10 +391,19 @@ describe('useCreateBooking pruningSuspended', () => {
     await submit(hook);
     expect(hook.result.current.state).toMatchObject({ status: 'failed' });
     expect(hook.result.current.pruningSuspended).toBe(false);
+  });
 
-    create.mockImplementationOnce(() => Promise.resolve(created()));
-    await submit(hook);
+  it('stays true once the answer was accepted: the page is on its way to the booking and the held seats are the own seats of the user', async () => {
+    answers(created());
+    const hook = mount();
     expect(hook.result.current.pruningSuspended).toBe(false);
+
+    await submit(hook);
+
+    expect(currentPath()).toBe('/bookings/' + BOOKING_ID);
+    expect(hook.result.current.state).toEqual({ status: 'idle' });
+    expect(hook.result.current.unresolved).toBeNull();
+    expect(hook.result.current.pruningSuspended).toBe(true);
   });
 });
 
