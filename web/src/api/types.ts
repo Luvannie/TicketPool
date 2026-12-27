@@ -40,3 +40,37 @@ export interface EventLayout {
   eventId: string;
   sections: SectionLayout[];
 }
+
+export type BookingState =
+  | 'PENDING'
+  | 'PAYMENT_PENDING'
+  | 'CONFIRMING'
+  | 'REFUNDING'
+  | 'CONFIRMED'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'CANCELLED';
+
+export type BookingOutcome = 'EXPIRED' | 'CANCELLED' | 'FAILED';
+
+export type PaymentTestToken = 'test_ok' | 'test_declined' | 'test_slow' | 'test_refund_fails' | 'test_random';
+
+export interface BookingView {
+  id: string;
+  eventId: string;
+  seats: string[];
+  state: BookingState;
+  outcome: BookingOutcome | null;
+  failureCode: string | null;
+  holdExpiresAt: string | null;
+  amountMinor: number;
+  currency: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateBookingBody {
+  eventId: string;
+  seats: string[];
+  paymentToken: PaymentTestToken;
+}

@@ -115,7 +115,44 @@ BUILD SUCCESS
 - **Cho Task 6 và 8:** trên Windows, `mvn verify` để lại `pacts/booking-payment.json` và `pacts/booking-seat-inventory.json` ở trạng thái modified (chỉ khác kết thúc dòng); khôi phục bằng `git checkout --` trước khi commit.
 
 
-## Task 2
+## Task 2 – Client API, kiểu dữ liệu wire, ánh xạ lỗi (2026-12-27, nhánh feat/phase4c-ui)
+
+Lệnh chạy trong `web/`; log nằm ngoài repo (thư mục scratchpad của phiên).
+
+### Đỏ trước (measured, `npx vitest run src/api src/booking`)
+
+`exit=1`, `Test Files 2 failed | 1 passed (3)`, `Tests 2 passed (2)`. Hai tệp đỏ vì **import không phân giải được** (`./bookingErrors`, `../booking/text`, `../booking/paymentModes`, `./booking` chưa có), không vì khẳng định sai; tệp xanh duy nhất là `errors.test.ts` có sẵn (2 test). Đúng như kế hoạch: module thiếu là một lỗi import đỏ.
+
+### Xanh (measured)
+
+- `npx vitest run src/api src/booking`: `exit=0`, 3 files, **39 tests** (`errors.test.ts` 2, `booking.test.ts` 16, `bookingErrors.test.ts` 21).
+- `npm run typecheck`, `npm run lint`: exit 0. `npm test`: exit 0, **10 files, 69 tests** (32 cũ + 37 mới; tám tệp test cũ không sửa). `npm run test:pact`: exit 0, 1 file, 4 tests; `git status --porcelain -- pacts` rỗng sau đó. `npm run build`: exit 0, 114 modules, JS 332.63 kB (gzip 101.10 kB), tăng 0.34 kB so với baseline 332.29 kB; số module không đổi vì chưa có component nào import module mới.
+- `git status`: không có thay đổi ở `web/package.json`, `web/package-lock.json`, `pacts/` (measured).
+
+### Teeth (measured)
+
+Các tệp xanh đã `git add` trước, nên `git diff` so với index có nghĩa.
+
+1. Bỏ header `Idempotency-Key` trong `booking.ts` (`create`): `booking.test.ts` ra `1 failed | 15 passed`; test đỏ là "sends POST /api/bookings with Authorization, Content-Type, the Idempotency-Key and exactly the body", `toEqual` thiếu khóa `Idempotency-Key`. Khôi phục bằng `git checkout --`; `git diff` của tệp rỗng.
+2. `keepKey: false` cho 5xx trong `bookingErrors.ts`: `bookingErrors.test.ts` ra `7 failed | 14 passed` (sáu dòng bảng 500, 502, 503 x3, 504 và "keeps the key for every outcome in which the server may have seen the request"). Khôi phục; `git diff` rỗng.
+
+Cả hai mutation làm đỏ đúng test mà kế hoạch nêu.
+
+### Lệch so với kế hoạch (Task 2)
+
+1. **`text.ts` có thêm nhãn chế độ thanh toán.** Kế hoạch ghi "problem texts only" cho Task 2, nhưng `paymentModes.ts` cần năm nhãn và D14 bắt mọi chuỗi đi qua `text.ts`. Năm nhãn (`paymentModeLabels`) nằm trong `text.ts` ngay từ Task 2; `paymentModes.ts` chỉ ghép token với nhãn. Chuỗi còn lại của bảng "Panel and control strings" thuộc các task sau.
+2. **Ánh xạ lỗi theo mã trạng thái, không xét `code`.** Bảng HTTP của kế hoạch ghi mã nghiệp vụ (`INVALID_BOOKING_REQUEST`, `BOOKING_NOT_FOUND`, `BOOKING_NOT_CANCELLABLE`, `IDEMPOTENCY_KEY_REUSED`); `toBookingProblem` chỉ nhìn `status` (400, 404, 409, 422, 401, 403, 5xx). Lý do: theo F10 mỗi mã trạng thái của booking đi với đúng một mã nghiệp vụ, và một 404 từ gateway (không có body) vẫn là "không tìm thấy" trên đường load. Test truyền cả `code` thật (inferred: chưa có test nào cho một mã lạ đi cùng status quen).
+3. **`keepKey` ở các dòng "n/a" (404, 409) là `true`**, vì kiểu `BookingProblem.keepKey` là boolean và không đổi khóa là lựa chọn không bao giờ tạo thêm một booking. 401 cũng `true` theo bảng.
+4. **Mâu thuẫn trong kế hoạch, đã theo bảng HTTP.** D2(c) chỉ xoay khóa khi 400 hoặc 422; bảng HTTP còn xoay khóa ở 415 và mọi 4xx khác. `toBookingProblem` theo bảng (400, 415, 422 và 4xx khác đều `keepKey: false`). Task 4 (`useCreateBooking`) nên đọc `keepKey` chứ không đoán lại từ D2.
+5. **Mọi lỗi không phải `ApiError` đều là `network` với `keepKey: true`**, không riêng `TypeError`: một 202 mà body không parse được (`SyntaxError`) vẫn là kết quả không rõ.
+6. **Fixture.** Các dòng wire F7, F8, F10 được chép nguyên, thêm khóa `holdExpiresAt` bằng tay theo ghi chú của người điều phối: `null` ở PENDING, một thời điểm ISO ở PAYMENT_PENDING và REFUNDING. Giá trị `2026-12-27T04:08:19.612345Z` do tôi đặt (khoảng `createdAt` + 10 phút), **inferred, không đo trên dây**; thứ tự khóa theo record Java. Body 400 do tôi ghép từ mô tả F10 (`detail`, `status`, `title`, `code`), không chép từ một lần đo.
+7. **Test thêm ngoài danh sách của kế hoạch** (cùng các tệp được phép): body gửi đi chỉ có ba trường dù đối số có thêm trường; `Date` thiếu hoặc không đọc được cho `serverTimeMs: null`; `receivedAtMs` bằng đồng hồ client lúc nhận; `baseUrl`; 5xx với body HTML cho `body: null`; `PAYMENT_TEST_MODES` đúng năm token theo thứ tự, `test_ok` mặc định (tên token đối chiếu với `PaymentDecision.java`, read-in-repo). Không có tệp test mới ngoài hai tệp kế hoạch nêu.
+8. `apiRequest` gửi `method: 'GET'` và `body: undefined` cho GET; header giữ nguyên `Authorization` và `Accept`. Pact consumer của event-catalog vẫn xanh và sinh lại tệp pact giống từng byte (measured, `git status` rỗng).
+
+### Chưa kiểm (Task 2)
+
+- Mọi thứ ở trên chạy với `fetch` giả. Việc `Date` đọc được qua proxy Vite là F3 của kế hoạch (measured ở đó), tôi không đo lại.
+- Nhãn tiếng Việt do tôi viết; chưa ai đọc lại.
 
 ## Task 3
 
