@@ -16,6 +16,10 @@ spring:
               uri: ${INVENTORY_URI:http://localhost:8082}
               predicates:
                 - Path=/api/inventory/**
+            - id: booking
+              uri: ${BOOKING_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/bookings/**
   security:
     oauth2:
       resourceserver:

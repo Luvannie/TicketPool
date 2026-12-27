@@ -1,6 +1,6 @@
 # Giai đoạn 4b-1: payment service
 
-Mục tiêu: service `payment` nhận lệnh `ChargePayment`, `RefundPayment` qua Kafka và trả lời **đúng một lần**, idempotent theo `bookingId`, kể cả khi lệnh bị giao lại, đến sai thứ tự (hoàn tiền trước tính tiền) hoặc hai lệnh cùng booking đến đồng thời. Kết quả do `paymentToken` quyết định, không có bộ xử lý thẻ thật. Booking (4b-2) chưa tồn tại: lệnh trong test và trong `scripts/verify-phase4b1.sh` do script gửi tay. Hợp đồng ở docs/adr/0006 và docs/adr/0008; lệch so với kế hoạch và số đo thật ở docs/adr/0009.
+Mục tiêu: service `payment` nhận lệnh `ChargePayment`, `RefundPayment` qua Kafka và trả lời **đúng một lần**, idempotent theo `bookingId`, kể cả khi lệnh bị giao lại, đến sai thứ tự (hoàn tiền trước tính tiền) hoặc hai lệnh cùng booking đến đồng thời. Kết quả do `paymentToken` quyết định, không có bộ xử lý thẻ thật. Lúc viết trang này booking (4b-2) chưa tồn tại (nay đã có, xem [phase-4b2-booking.md](phase-4b2-booking.md)): lệnh trong test và trong `scripts/verify-phase4b1.sh` do script gửi tay. Hợp đồng ở docs/adr/0006 và docs/adr/0008; lệch so với kế hoạch và số đo thật ở docs/adr/0009.
 
 Các sơ đồ vẽ tay từ mã và cấu hình đã đọc. Chúng **chưa được render thử** (không có mermaid-cli); nhãn đặt trong dấu nháy để tránh ký tự làm hỏng cú pháp.
 
@@ -8,7 +8,7 @@ Các sơ đồ vẽ tay từ mã và cấu hình đã đọc. Chúng **chưa đ�
 
 ```mermaid
 flowchart LR
-  booking["Booking: giai đoạn 4b-2"]:::later -- "payment.commands" --> k[("Kafka")]
+  booking["Booking: giai đoạn 4b-2 (đã xong)"]:::later -- "payment.commands" --> k[("Kafka")]
   k -- "commands" --> pay["payment :8083"]
   pay -- "replies" --> k
   k -. "replies" .-> booking

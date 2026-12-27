@@ -2,9 +2,9 @@ name: payment
 on:
   push:
     branches: [main, master]
-    paths: ['services/payment/**', 'libs/**', 'pom.xml', '.github/workflows/payment.yml']
+    paths: ['services/payment/**', 'libs/**', 'pacts/**', 'pom.xml', '.github/workflows/payment.yml']
   pull_request:
-    paths: ['services/payment/**', 'libs/**', 'pom.xml', '.github/workflows/payment.yml']
+    paths: ['services/payment/**', 'libs/**', 'pacts/**', 'pom.xml', '.github/workflows/payment.yml']
 permissions:
   contents: read
 jobs:
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: { distribution: temurin, java-version: '25', cache: maven }
       - run: mvn -B -pl services/payment -am verify
+      - run: git status --porcelain -- pacts | tee /dev/stderr | (! grep .)
       - run: docker build -f services/payment/Dockerfile -t ticketpool/payment:ci .
       - name: trivy image scan
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:0.77.0 image --severity CRITICAL,HIGH --exit-code 1 --ignore-unfixed ticketpool/payment:ci

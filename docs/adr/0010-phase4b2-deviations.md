@@ -1,6 +1,6 @@
 # ADR 0010 – Phase 4b-2 deviations and measured results
 
-Trạng thái: đang ghi dần (Task 0 ghi 2026-12-27); ghi theo từng task của kế hoạch `docs/superpowers/plans/2026-12-26-phase4b2-booking.md`. Mỗi mục: kết quả đo thật, lệch so với kế hoạch và ADR 0008, lý do. Nhãn: measured (đã chạy trong cây làm việc này và đọc kết quả), inferred (suy ra từ mã), guess (chưa kiểm), plan (not re-run here) (nội dung chép từ kế hoạch hoặc từ ba spike của người viết kế hoạch, chạy trong bản sao tạm `/tmp/tp-4b2/scratch`, chưa chạy lại trong cây này).
+Trạng thái: đã đóng 2026-12-27 (Task 10; kết luận ở mục "Kết luận phase 4b-2"); ghi theo từng task của kế hoạch `docs/superpowers/plans/2026-12-26-phase4b2-booking.md`. Mỗi mục: kết quả đo thật, lệch so với kế hoạch và ADR 0008, lý do. Nhãn: measured (đã chạy trong cây làm việc này và đọc kết quả), inferred (suy ra từ mã), guess (chưa kiểm), plan (not re-run here) (nội dung chép từ kế hoạch hoặc từ ba spike của người viết kế hoạch, chạy trong bản sao tạm `/tmp/tp-4b2/scratch`, chưa chạy lại trong cây này).
 
 ## Task 0 – Mốc test, môi trường (2026-12-27, JDK 25.0.5.1, HEAD 0e50a30, nhánh feat/phase4b2-booking)
 
@@ -586,6 +586,475 @@ Hai người xem xét độc lập đọc PR A (`c2bd458..cc362f2`, HEAD `cc362f
 ### Mở và đề xuất cho task sau
 
 A-F1 (đếm dòng đã lấy, kèm trần số lượt), A-F2 (`SKIP LOCKED` ở đường của job), hoàn tác `RefundFailed` sau kết thúc (chuyển đổi `attention` trong `Saga` và bảng), B-F5 (log INFO của Tomcat), giới hạn kích thước thân, hai mục "Not proven" của A (deadlock trong confirm, lược đồ), runner GitHub sạch, và ba image (gateway, event-catalog, seat-inventory) chưa build. Chưa xét (**inferred**, không thử): seat-inventory, mà `ProblemAdvice` của booking mô phỏng theo, có thể có cùng hai lỗi multipart/form và cùng bộ bắt mọi ngoại lệ ghi cả `Throwable`; payment và event-catalog cũng chưa được xét. Không mục nào trong số này chặn PR A theo cả hai người xem xét (A: "nothing blocks the merge"; B: chỉ F1 và F2, nay đã sửa); quyết định merge vẫn là của người điều phối.
+
+## Task 7a – Message Pact: booking đọc trả lời của seat-inventory và payment (2026-12-27)
+
+Hai commit, không phải một như kế hoạch (mục 2 bên dưới): `07620cb` (pom và hai test consumer của booking, hai file pact) và `test(contract): verify the reply pacts against the real seat-inventory and payment handlers` (pom provider của booking, seat-inventory và payment, hai lớp provider, `payment.yml`, mục này). Nhãn: **measured** = tôi thấy trong output của lệnh trên cây này; **inferred**, **guess** như ADR 0009; nội dung chép từ kế hoạch mà chưa chạy lại ghi **plan (not re-run here)**.
+
+### Test đỏ trước (measured)
+
+- **Consumer, đỏ biên dịch** (`bash /tmp/tp-4b2/bg.sh t7a-red1 -pl services/booking -am test -Dtest='*Pact*' -Dsurefire.failIfNoSpecifiedTests=false`, exit=1, BUILD FAILURE): `COMPILATION ERROR` với `package au.com.dius.pact.consumer.dsl does not exist` (và `au.com.dius.pact.core.model`, `au.com.dius.pact.consumer.junit5`, `au.com.dius.pact.core.model.annotations`). Lý do đỏ KHÁC kế hoạch: kế hoạch viết "đỏ vì thiếu `ReplyHandler.toInput`", nhưng `toInput` đã có từ Task 4 (`public static`, Task 4 mục 2). Thứ còn thiếu là phụ thuộc pact của booking.
+- **Provider, đỏ vì thiếu file pact** (viết hai lớp provider và hai pom, seat-inventory và payment, trước mọi file pact của booking): `t7a-red2` (seat-inventory) `Tests run: 1, Failures: 0, Errors: 1`, `au.com.dius.pact.provider.junitsupport.loader.NoPactsFoundException: No Pact files were found to verify  Source: Directory(..\..\pacts)`; `t7a-red3` (payment) cùng thông báo. Thư mục `pacts/` lúc đó đã có hai file của provider khác (`event-catalog`): thông báo tính theo tên provider, không theo thư mục trống. `t7a-red2` dừng ở seat-inventory (reactor) nên payment chạy riêng ở `t7a-red3`.
+
+### Số đo (measured)
+
+`bash /tmp/tp-4b2/bg.sh t7afull3 -pl services/booking,services/seat-inventory,services/payment -am verify`, chạy SAU mọi đột biến và sau khi `git diff` của các tệp nguồn, test và `pacts/` rỗng (`t7afull2`, trước khi mục 3 bên dưới thêm hai mục pom, ra đúng các con số này và cùng dòng dài nhất 639):
+
+```
+exit=0
+Tests run: 62,  Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 107, Failures: 0, Errors: 0, Skipped: 0   seat-inventory
+Tests run: 94,  Failures: 0, Errors: 0, Skipped: 0   payment
+Tests run: 539, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS   (messaging 01:22, seat-inventory 02:13, payment 02:30, booking 01:31)
+```
+
+- Cộng thêm so với mốc: seat-inventory 101 + 6 (`InventoryReplyPactVerificationTest`), payment 90 + 4 (`PaymentReplyPactVerificationTest`), booking 529 + 10 (`SeatInventoryReplyPactTest` 6, `PaymentReplyPactTest` 4); libs/messaging không đổi (62). Gateway và event-catalog không chạy trong lệnh này; riêng `PactVerificationTest` của event-catalog xem dưới.
+- **Dòng log dài nhất:** 639 ký tự (giới hạn 100000). Các lần chạy lẻ của Task này: 332 (provider), 306 (event-catalog), 326 (răng c).
+- **`PactVerificationTest` của event-catalog** (cùng thư mục `pacts/`, không nằm trong lệnh trên; `t7a-ec`, exit=0): `Tests run: 6, Failures: 0`; log nêu đúng hai file `seat-inventory-event-catalog.json` và `ticketpool-web-event-catalog.json`, không đọc file nào của booking.
+- **Hai file pact:** `pacts/booking-seat-inventory.json` (6 interaction, 11107 byte) và `pacts/booking-payment.json` (4 interaction, 7209 byte; đếm bằng `grep -c '"description"'`). Không có email, mật khẩu, token hay timestamp (`grep -n -i 'timestamp\|email\|password\|token' pacts/booking-*.json` không ra dòng nào); mọi UUID là hằng `b0000000-0000-4000-8000-000000000001` và `c0000000-0000-4000-8000-000000000001`.
+
+### Chạy pact nhiều lần (measured)
+
+- **Consumer từ đầu rồi chạy lại:** lần 1 (từ đầu, file chưa có) 10 test xanh, ghi hai file, bản sao `/tmp/tp-4b2/t7a-p1/`. Lần 2 chạy đè lên file có sẵn: `cmp` ra IDENTICAL cho cả hai. Xóa hai file, chạy lần 3 từ đầu: `cmp` với bản lần 1 lại IDENTICAL; sha256 `83032b80…` (payment) và `96c913a8…` (seat-inventory). Các ví dụ của matcher đều là hằng (`stringMatcher(tên, regex, ví dụ)`, `stringType(tên, ví dụ)`); một ví dụ sinh ngẫu nhiên sẽ làm file đổi mỗi lần chạy và bước CI đỏ.
+- **Cả ba module, hai lần liên tiếp** (`t7a-twice1`, `t7a-twice2`, `-Dtest='*Pact*'`; seat-inventory 8 test = 2 `CatalogClientPactTest` + 6, payment 4, booking 10; mỗi lần exit=0): sau lần hai `git status --porcelain -- pacts` in rỗng; `cmp` cả bốn file trong `pacts/` với bản chụp trước lần 1 IDENTICAL; sha256 trước và sau trùng; mtime của các file đã đổi (file thật sự được ghi lại, không phải không chạy).
+- **Dòng cuối của file khác nhau giữa Windows và Linux (measured một phía).** Trên máy này pact-jvm ghi MỌI dòng bằng LF trừ dòng cuối: `}\r\n` (mỗi file đúng một CR; `tr -cd '\r' | wc -c` ra 1 và 0 ở blob đã commit; `git ls-files --eol` ra `i/lf w/mixed attr/text eol=lf`). `.gitattributes` (`pacts/*.json text eol=lf`) chuẩn hóa ở `git add` (cảnh báo "CRLF will be replaced by LF"); `git hash-object` của file làm việc bằng đúng hash của blob. **Hệ quả lạ trên Windows, đo được hai lần:** sau `git checkout` hoặc `git add` của file LF thuần (7208 byte) rồi một lần chạy pact ghi lại thành 7209 byte (một lần ở `t7a-teeth-b4`, một lần ở `t7afull2`), `git status --porcelain -- pacts` in hai dòng ` M` dù `cmp` với bản chụp ra IDENTICAL, `git diff` rỗng và `git diff --cached` rỗng sau `git add pacts` (không có gì được xếp); `git update-index --refresh` in `needs update`. Ngược lại, khi index đã ghi file ở dạng pact-jvm viết ra (7209 byte, sau `git add` của file đó) thì `t7afull`, `t7a-twice1`, `t7a-twice2` và `t7afull3` đều cho status rỗng. Giải thích là **inferred**: index lưu kích thước file làm việc, kích thước khác thì git coi là đã sửa mà không so nội dung đã chuẩn hóa. Trên Linux pact-jvm ghi LF, không có CR (**inferred**: `seat-inventory-event-catalog.json` cũng ở trạng thái `w/mixed` trên máy này và `seat-inventory.yml` chạy cùng bước `git status --porcelain -- pacts` trên file đó, mà người điều phối báo workflow đó xanh trên Linux); Linux là **chưa kiểm** cho hai file mới (CI lần đầu). Ai chạy lại bước `git status --porcelain -- pacts` ở máy Windows sau một `git checkout` sẽ thấy dương tính giả: dùng `git add pacts && git diff --cached --stat -- pacts` (hoặc `git diff --exit-code`).
+- `comments.testname` của mỗi interaction chứa tên lớp và tên phương thức test (`dev.ticketpool.booking.pact.SeatInventoryReplyPactTest.seatsConfirmFailedCarriesItsCode(List)`): đổi tên một test consumer làm đổi file pact và bước CI đỏ cho tới khi commit lại file. Đúng ý "pact là sản phẩm của test", nhưng là thứ dễ làm CI đỏ khi đổi tên.
+
+### Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout`, `git diff` của tệp đó rỗng)
+
+| # | Đột biến (tạm thời) | Lớp test chạy | Kết quả | Như dự đoán |
+|---|---|---|---|---|
+| a | đổi `expiresAt` thành `expires` trong `SeatsHeldReply` của seat-inventory | `InventoryReplyPactVerificationTest` | 1 đỏ trên 6: ca thứ 3 `a SeatsHeld reply`: `body: $.payload Actual map is missing the following keys: expiresAt`. Đây là lần đo đầu tiên với dòng outbox thật (spike A chỉ đo với tin dựng tay) | có |
+| b (đúng chữ kế hoạch) | đổi tên trường `bookingId` trong `BookingMessages.SeatsHeldReply` của booking (thành `bookingRef`) | `*ReplyPactTest` | **0 đỏ trên 10** (`Tests run: 10, Failures: 0`): mã sản xuất chỉ đọc `expiresAt` từ `SeatsHeldReply`, còn `bookingId` đọc qua `BookingRef` trong `requireBookingId` (private) | **không** (kế hoạch dự đoán đỏ; nó đã sai về chỗ nào đọc `bookingId`) |
+| b' | tên dây của `BookingRef.bookingId` đổi thành `bookingRef` bằng `@JsonProperty` (đổi tên thành phần record làm `ReplyHandler` không biên dịch được, và lỗi biên dịch không phải răng) | `*ReplyPactTest` | 10 đỏ trên 10, mọi ca `but was: null` ở khẳng định `bookingId` bằng hằng | có (đây là răng thật của ý (b)) |
+| b'' | giữ b', sửa `ReplyPacts.reply` cho payload dùng khóa `bookingRef` | `*ReplyPactTest` | 10 xanh, và `git status --porcelain -- pacts` in hai dòng ` M`, `git diff --stat -- pacts` ra 20 dòng thêm, 20 dòng bớt: sửa interaction cho khớp mã làm file pact đổi, bước CI sẽ đỏ | có |
+| b''' | `@JsonProperty("expires")` trên `SeatsHeldReply.expiresAt` của booking (răng thêm) | `*ReplyPactTest` | 1 lỗi trên 10: `seatsHeldCarriesTheHoldExpiry`, `MalformedMessageException: SeatsHeld needs an expiresAt` | có (răng thêm) |
+| c | `PAYMENT_REFUNDED = "PaymentRefund"` trong payment | `PaymentReplyPactVerificationTest` | 1 đỏ trên 4: `a PaymentRefunded reply`: `body: $.type Expected 'PaymentRefund' (String) to be equal to 'PaymentRefunded' (String)` | có |
+| d | đổi mọi `topic` trong hai file pact thành `nonsense.topic` (tay, không qua test consumer) | cả hai lớp provider | **bản đầu (trả về String): 6 xanh trên 6** (`seat-inventory`; đo ở `t7a-topicmut`, `has matching metadata (OK)` cả sáu lần). Sau khi trả `MessageAndMetadata` kèm topic của dòng outbox: 6 đỏ trên 6 và 4 đỏ trên 4 (`t7a-topicmut2`): `metadata: Expected 'seat-inventory.replies' (String) to be equal to 'nonsense.topic' (String)` | bản đầu: **không**; bản cuối: có |
+
+### Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 7b và Task 10 tham chiếu)
+
+1. **Lý do đỏ của consumer** đổi như đã nêu ở trên (thiếu phụ thuộc pact, không phải thiếu `toInput`).
+2. **Hai commit thay vì một.** Pact phải nằm trong lịch sử TRƯỚC test provider (không thì `NoPactsFoundException`) và `git status --porcelain -- pacts` chỉ rỗng khi file đã được commit; commit thứ nhất mang consumer và pact, commit thứ hai mang provider, `payment.yml` và ADR.
+3. **Pom đúng danh sách của kế hoạch (bản đầu của tôi bỏ hai thứ, sửa theo review).** Booking: `pact.version`, `au.com.dius.pact.consumer:junit5`, `au.com.dius.pact.provider:junit5`, surefire `pact.rootDir=../../pacts`. Payment: `pact.version`, `au.com.dius.pact.provider:junit5`, surefire `pact.rootDir=../../pacts`. Seat-inventory: chỉ thêm provider junit5 (consumer và `pact.rootDir` đã có). Hai thứ chưa có test nào dùng ở 7a: provider junit5 của booking và `pact.rootDir` của payment (chỉ test CONSUMER ghi pact mới đọc thuộc tính này). Giữ vì kế hoạch ghi và vì thiếu `pact.rootDir` ở payment thì lớp consumer của Task 7b ghi pact vào `target/pacts` thay vì `pacts/` (**inferred** từ mặc định của pact-jvm, chưa đo) và bước `git status --porcelain -- pacts` xanh mà không có gì để so.
+4. **Câu truy vấn của provider không lọc theo type** (kế hoạch: `where type = ? order by id desc limit 1`): seat-inventory còn ghi một dòng `SeatsHeld` vào `seat-inventory.facts` nên lọc theo type có thể lấy nhầm sự kiện thay vì trả lời. Cả hai lớp dùng `where message_key = ? order by id desc limit 1` với khóa là `bookingId` (trả lời khóa theo `bookingId`, sự kiện khóa theo `eventId`; **inferred** từ `SeatCommandHandlerTest` và đọc mã, không có đột biến riêng). Việc lọc theo type đã bỏ cũng khiến răng (c) thất bại ở `$.type` của pact thay vì ở "không có dòng nào".
+5. **Provider trả `MessageAndMetadata` (thân + topic của dòng outbox), không trả String như kế hoạch và spike A.** Lý do là đột biến d: với String, pact-jvm vẫn in `has matching metadata (OK)` khi topic trong pact bị đổi thành rác (measured, 6 xanh trên 6), tức là topic mà booking dựa vào để chọn bảng ánh xạ (`ReplyHandler.toInput(topic, ...)` nhận thông điệp của topic kia là hỏng) KHÔNG được provider kiểm. Với `MessageAndMetadata` thì topic được so thật (đột biến d bản cuối). Topic lấy từ cột `topic` của dòng outbox, không phải hằng trong test.
+6. **`completeDue()` không cần.** Cả bốn ca của payment (`test_ok`, `test_declined`, `RefundPayment` cho booking chưa tính tiền, `test_refund_fails` rồi `RefundPayment`) có dòng trả lời ngay sau `handle` (latency mặc định 0, `decideNow`): bốn ca xanh mà không gọi `PaymentCompleter.completeDue()` (measured: không có lệnh gọi nào trong lớp). Với `test_refund_fails`, ca `a RefundFailed reply` khẳng định `type` bằng `RefundFailed`, nên một lần charge còn PENDING làm ca đỏ (**inferred** từ `PaymentService.refund`: nhánh PENDING trả `PaymentRefunded`, không phải `RefundFailed`).
+7. **Consumer đọc `bookingId` qua `BookingMessages.BookingRef` ngoài `toInput`.** `toInput` không đọc `bookingId` (`requireBookingId` là private, chạy trong `handle` cần transaction); `ReplyPacts.consume` giải mã bằng `EnvelopeCodec` thật, đọc `BookingRef` và khẳng định `bookingId` bằng hằng và bằng `key` của envelope (đúng điều `requireBookingId` kiểm), rồi gọi `ReplyHandler.toInput`. Không đổi mã sản xuất. Giới hạn đã biết (**guess**: chưa có gì chặn): nếu `requireBookingId` đổi sang đọc bằng record khác thì test consumer không theo.
+8. **Thêm `ReplyPacts` (lớp phụ trợ của test, `src/test/.../pact/`)**: bao thư, ví dụ cố định, hàm `consume`. Kế hoạch chỉ liệt kê hai lớp test; hai lớp dùng chung nên chép lại sẽ lệch nhau. `INSTANT_RE` cho `expiresAt` nhận phần thập phân tùy chọn (`(\.\d{1,9})?Z`) vì `Instant.toString` bỏ phần thập phân khi bằng không.
+9. **Helper của hai test handler đều private** (`command` và `holdCommand` trong `SeatCommandHandlerTest`, `command` và `charge` trong `PaymentCommandHandlerTest`): kế hoạch bảo đọc và chép; mỗi lớp provider có một `send(type, booking, payload)` nhỏ dựng `Envelope` với `messageId` mới và `key = bookingId`.
+10. **Nhật ký pact-jvm.** Mỗi lần gọi `verify` in `WARN DefaultTestResultAccumulator -- Not all of the N interactions were verified ... missing: ...` cho tới interaction cuối (bộ cộng dồn theo từng lần gọi, không phải lỗi) và một dòng WARN nói pact-jvm gửi thống kê dùng ẩn danh trừ khi đặt `pact_do_not_track` (measured là dòng log; việc có gửi ra mạng là **inferred**). Dòng thống kê có trong log của booking (`t7a-c1`), seat-inventory và payment (`t7a-p2v`) và event-catalog (`t7a-ec`).
+
+### Chưa kiểm (Task 7a)
+
+- **Linux và CI.** Cả byte cuối của file pact do pact-jvm ghi trên Linux, bước `git status --porcelain -- pacts` mới thêm vào `payment.yml` (và đã có ở `seat-inventory.yml` và `booking.yml`), lẫn việc ba workflow cùng đỏ khi một file pact đổi: chỉ thấy ở lần chạy CI đầu của PR B. `actionlint` cho `payment.yml`: `MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest .github/workflows/payment.yml` exit=0, không in gì (measured). `payment.yml` sau sửa khác `seat-inventory.yml` chỉ ở tên service: `diff` sau khi thay tên ra exit=0 (measured).
+- **`PaymentRefunded` có `paymentRef`.** Pact không liệt kê `paymentRef` và provider chỉ được thử ở nhánh bia mộ (`paymentRef` null); nhánh sau một lần tính tiền thật (có `paymentRef`) thuộc test của payment, không nằm trong pact.
+- **Đường Kafka.** Pact kiểm nội dung dòng outbox và topic; việc relay chuyển dòng đó lên Kafka và `ReplyListener` nhận nó vẫn do `ReplyKafkaTest` (booking) và `SeatCommandKafkaTest` và `PaymentCommandKafkaTest` phủ, không phải pact.
+- **`EnvelopeCodec` của test consumer là một thể riêng** (như `ReplyHandler.CODEC`, Task 4 mục 2): nếu bean của booking được tùy biến thì cả hai lệch mà test này không biết.
+
+## Task 7b – Message Pact: seat-inventory và payment đọc lệnh của booking (2026-12-27)
+
+Hai commit, như 7a: `4243842` (pom của payment, hai test consumer, hai file pact) và `test(contract): verify the command pacts against the real booking outbox` (lớp provider của booking và mục này). Nhãn: **measured** = tôi thấy trong output của lệnh trên cây này; **inferred**, **guess** như ADR 0009; nội dung chép từ kế hoạch mà chưa chạy lại ghi **plan (not re-run here)**.
+
+### Test đỏ trước (measured)
+
+- **Provider, đỏ vì thiếu file pact** (`t7b-red-prov`, `-pl services/booking -am test -Dtest=BookingCommandPactVerificationTest`, exit=1, `Tests run: 1, Failures: 0, Errors: 1`): `au.com.dius.pact.provider.junitsupport.loader.NoPactsFoundException: No Pact files were found to verify`. Reactor chỉ có booking: nếu có seat-inventory hay payment thì test consumer của chúng ghi pact trước và mất bằng chứng này. Lúc đó `pacts/` đã có hai file `booking-*.json` (provider khác), thông báo vẫn như trên vì pact-jvm lọc theo tên provider.
+- **Consumer của payment, đỏ biên dịch** (`t7b-red-pay`, exit=1): `COMPILATION ERROR ... package au.com.dius.pact.consumer does not exist` (và `.dsl`, `.junit5`). Lý do KHÁC kế hoạch ("đỏ vì thiếu lớp"): mọi lớp sản xuất (`PaymentMessages`, `EnvelopeCodec`) đã có; thứ thiếu là phụ thuộc `au.com.dius.pact.consumer:junit5` của payment (pact.version và provider junit5 đã được 7a thêm).
+- **Consumer của seat-inventory: không có lý do đỏ tự nhiên.** Phụ thuộc consumer đã có từ `CatalogClientPactTest` và `SeatMessages` đủ, nên test mới biên dịch và xanh ngay. Đỏ nhân tạo: `@JsonProperty("ownerX")` tạm trên `SeatMessages.HoldSeats.owner` (`t7b-red-seat`, exit=1, `Tests run: 3, Failures: 1`): `holdSeatsCarriesEverythingTheHandlerReads` `expected: "alice" but was: null` (`BookingCommandsPactTest.java:99`), hai ca còn lại xanh. Khôi phục bằng `git checkout`, `git diff` của `SeatMessages.java` rỗng. Đo thêm: pact-jvm ghi `pacts/seat-inventory-booking.json` ngay cả khi một test consumer đỏ (file hiện ra là untracked sau lần chạy đỏ). Nội dung file đó không được kiểm: hai test còn lại xanh nên chúng một mình cũng đủ sinh ra nó, nên đừng suy ra rằng interaction của một test đỏ được ghi vào. Tôi xóa file rồi sinh lại từ đầu.
+
+### Số đo (measured)
+
+`bash /tmp/tp-4b2/bg.sh t7bfull -pl services/booking,services/seat-inventory,services/payment -am verify`, chạy SAU mọi đột biến, khi `git diff` của mọi tệp nguồn, test và `pacts/` rỗng:
+
+```
+exit=0
+Tests run: 62,  Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 110, Failures: 0, Errors: 0, Skipped: 0   seat-inventory
+Tests run: 97,  Failures: 0, Errors: 0, Skipped: 0   payment
+Tests run: 545, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS   (messaging 01:20, seat-inventory 02:12, payment 02:30, booking 01:33, tổng 07:37)
+```
+
+- Cộng thêm so với 7a: seat-inventory 107 + 3 (`BookingCommandsPactTest`), payment 94 + 3 (`BookingCommandsPactTest`), booking 539 + 6 (`BookingCommandPactVerificationTest`); libs/messaging không đổi (62). Gateway và event-catalog không chạy trong lệnh này.
+- **Dòng log dài nhất:** 639 ký tự trong `t7bfull` (giới hạn 100000). Các lần chạy lẻ của Task này: 185 đến 332 (`t7b-twice1/2` 332, các lần có đột biến 185 đến 330).
+- **Hai file pact:** `pacts/seat-inventory-booking.json` (3 interaction, 6157 byte) và `pacts/payment-booking.json` (3 interaction, 6588 byte; đếm bằng `grep -c '"description"'`; kích thước là bản pact-jvm ghi trên Windows, có một CR ở dòng cuối, blob đã commit nhỏ hơn một byte). Mọi UUID là hằng `b0000000-0000-4000-8000-000000000001`, `e0000000-0000-4000-8000-000000000001` và `c0000000-0000-4000-8000-000000000001`; không timestamp. `grep -i 'timestamp\|email\|password\|token'` chỉ ra tên trường `paymentToken` và giá trị `test_ok` (token thử, không phải bí mật).
+
+### Chạy pact nhiều lần (measured)
+
+- **Consumer từ đầu rồi chạy lại** (`t7b-c1`, `t7b-c2`, `t7b-c3`; mỗi lần 3 + 3 test xanh): lần 2 chạy đè lên file có sẵn, `cmp` với bản chụp lần 1 ra IDENTICAL cho cả hai; xóa hai file, chạy lần 3 từ đầu, `cmp` lại IDENTICAL; sha256 `e87b4f89…` (seat-inventory-booking) và `d5e5dec6…` (payment-booking). Mọi ví dụ của matcher là hằng; một ví dụ sinh ngẫu nhiên làm file đổi mỗi lần chạy.
+- **Cả ba module, hai lần liên tiếp** (`t7b-twice1`, `t7b-twice2`, `-Dtest='*Pact*'`, exit=0 cả hai): seat-inventory 11 (`CatalogClientPactTest` 2 + `InventoryReplyPactVerificationTest` 6 + `BookingCommandsPactTest` 3), payment 7 (`PaymentReplyPactVerificationTest` 4 + `BookingCommandsPactTest` 3), booking 16 (`SeatInventoryReplyPactTest` 6 + `PaymentReplyPactTest` 4 + `BookingCommandPactVerificationTest` 6). Sau MỖI lần: `git diff --exit-code -- pacts` thoát 0, và `tr -d '\r' < pacts/<file> | cmp - <blob của HEAD>` ra giống cho cả sáu file trong `pacts/`. mtime của năm file đã đổi sau mỗi lần (file thật sự được ghi lại); `ticketpool-web-event-catalog.json` giữ nguyên mtime 09:21:19 ở cả hai lần vì không module nào trong ba module này ghi nó. Bằng chứng tôi dùng là `git diff --exit-code` cộng `cmp` đã bỏ CR, không phải `git status --porcelain` (lý do ngay dưới).
+- **Cảnh báo dương tính giả của `git status --porcelain -- pacts` trên Windows lặp lại (measured):** sau hai lần `git checkout -- pacts/...` của tôi (cuối đột biến e và h), cả hai lần chạy `*Pact*` đều cho ` M pacts/payment-booking.json` và ` M pacts/seat-inventory-booking.json` dù `git diff --exit-code` thoát 0 và nội dung (bỏ CR) bằng blob. `git add pacts` rồi `git diff --cached --stat -- pacts` in rỗng và `git status --porcelain -- pacts` về rỗng; `t7bfull` chạy tiếp sau đó cũng cho status rỗng. Khớp giải thích của 7a (index lưu kích thước của file làm việc; **inferred**). Bước CI vẫn là lệnh porcelain và chưa kiểm trên Linux.
+
+### Hai file cùng provider `booking` trong một `@PactFolder` (measured; chỗ kế hoạch ghi "chưa đo")
+
+pact-jvm nạp cả hai: `t7b-prov1` ra `Tests run: 6, Failures: 0` và log có ba khối "Verifying a pact between payment and booking [Using File ..\..\pacts\payment-booking.json]" cộng ba khối "Verifying a pact between seat-inventory and booking [Using File ..\..\pacts\seat-inventory-booking.json]", mỗi khối `has a matching body (OK)` và `has matching metadata (OK)`. **Không cần phương án `@Consumer` của kế hoạch.** Tên interaction của hai file khác nhau, nên một `@PactVerifyProvider` ứng với đúng một interaction. Nếu chỉ một file được nạp thì số test là 3, không phải 6.
+
+### Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout`, `git diff` của tệp đó rỗng)
+
+Mỗi đột biến đổi một trường mà BÊN ĐỌC của pact thật sự đọc (lưu ý 4 của người điều phối), và cột cuối nói vì sao.
+
+| # | Đột biến (tạm thời) | Lớp test chạy | Kết quả | Như dự đoán | Bên đọc có đọc trường này |
+|---|---|---|---|---|---|
+| a | `owner` thành `ownerId` trong `BookingMessages.HoldSeats` (booking) | `BookingCommandPactVerificationTest` | 1 đỏ trên 6: `a HoldSeats command`, `body: $.payload Actual map is missing the following keys: owner` | có | có: `SeatCommandHandler.hold` ném `MalformedMessageException` khi `owner` null (đọc mã) |
+| b | `long amountMinor` thành `double amountMinor` trong `BookingMessages.ChargePayment` | như trên | 2 đỏ trên 6: cả hai ca `a ChargePayment command ...`, `body: $.payload.amountMinor Expected 2500.0 (Decimal) to be an integer` | có | có: `EnvelopeCodec` từ chối số thực ở trường số nguyên (`EnvelopeCodecTest` và `PaymentCommandKafkaTest` có ca `10.0`; **inferred** từ việc hai test đó xanh trong `t7bfull`, chưa chạy riêng) |
+| c | `reason` thành `why` trong `BookingMessages.RefundPayment` | như trên | 1 đỏ trên 6: `a RefundPayment command`, `body: $.payload Actual map is missing the following keys: reason` | có | payment đọc `reason` nhưng chỉ ghi log (`PaymentMessages`: "reason chỉ để log", `LenientTextDeserializer`): payment không hỏng khi trường này mất, chỉ pact đỏ. Đúng là đỏ ở mức hợp đồng (**inferred**) |
+| d (thêm) | `CHARGE_PAYMENT = "ChargePaymentX"` | như trên | 2 đỏ trên 6: `body: $.type Expected 'ChargePaymentX' (String) to be equal to 'ChargePayment' (String)` | có | có: cả hai handler rẽ nhánh theo `envelope.type()` |
+| e (thêm) | đổi mọi `topic` trong hai file pact thành `nonsense.topic` (tay, không qua test consumer) | như trên | 6 đỏ trên 6: `metadata: Expected 'seat-inventory.commands' (String) to be equal to 'nonsense.topic'` (và `payment.commands`) | có (carry-over 1 của 7a: nhờ `MessageAndMetadata`, không phải String) | topic là thứ listener của hai bên nghe |
+| f (consumer) | `@JsonProperty("amount")` tạm trên `PaymentMessages.ChargePayment.amountMinor` (payment) | `BookingCommandsPactTest` của payment | 2 đỏ trên 3 (hai ca `ChargePayment`; `refundCarriesItsReason` xanh): khẳng định `amountMinor` ở `BookingCommandsPactTest.java:101` và `:114`; `git diff --exit-code -- pacts` rỗng | có | test consumer giải mã bằng record thật nên bắt được sự trôi ở phía đọc |
+| g (consumer) | `@JsonProperty("why")` tạm trên `PaymentMessages.RefundPayment.reason` | như trên | 1 đỏ trên 3: `refundCarriesItsReason` `expected: "EXPIRED_HOLD" but was: null` (`:127`); `git diff --exit-code -- pacts` rỗng | có | như hàng c |
+| h (CI) | đổi `MESSAGE_ID` ví dụ trong test consumer của payment từ `...0001` sang `...0002` (test vẫn xanh: 3 trên 3) | consumer của payment | `git diff --stat -- pacts` ra một file, 3 dòng thêm và 3 dòng bớt (`pacts/payment-booking.json`), `git status --porcelain` in ` M`, `git diff --exit-code` thoát khác 0 | có | bằng chứng cho bước CI: ví dụ đổi mà không commit lại pact làm CI đỏ |
+
+Hàng của seat-inventory ở mục "Test đỏ trước" (`@JsonProperty("ownerX")`) là đột biến phía consumer thứ ba.
+
+### Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 10 tham chiếu)
+
+1. **Đường dẫn test consumer của seat-inventory.** Kế hoạch ghi `src/test/java/dev/ticketpool/inventory/messaging/BookingCommandsPactTest.java` và "cùng thư mục với `CatalogClientPactTest`", nhưng `CatalogClientPactTest` nằm ở `.../inventory/client/`, còn thư mục `messaging` chưa có ở phía test. Tôi dùng `messaging` (package của `SeatCommandHandler` và `SeatMessages`, thứ test này giải mã) và tạo thư mục.
+2. **Package của lớp provider.** Kế hoạch: `src/test/.../pact/BookingCommandPactVerificationTest.java`. `BookingIntegrationTest` là package-private nên lớp provider phải ở `dev.ticketpool.booking` (như `InventoryReplyPactVerificationTest` ở 7a); đường dẫn là `services/booking/src/test/java/dev/ticketpool/booking/BookingCommandPactVerificationTest.java`.
+3. **Hai commit** (như 7a): pact phải nằm trong lịch sử trước lớp provider, và `git status --porcelain -- pacts` chỉ rỗng khi file đã commit.
+4. **Lý do đỏ của hai consumer** khác kế hoạch (mục "Test đỏ trước").
+5. **Pom:** chỉ `services/payment/pom.xml` đổi (thêm consumer junit5). `pact.version` và provider junit5 của payment, cả pom của booking và seat-inventory đã đủ từ 7a.
+6. **Provider trả `MessageAndMetadata` kèm topic thật của dòng outbox và chọn dòng theo `message_key = bookingId order by id desc limit 1`** (carry-over 1 và 2 của 7a), không phải String hay lọc theo type.
+7. **Provider dựng booking bằng `repo.insert` trong `TransactionTemplate` rồi gọi `BookingOutbox` với `LockedBooking` là tham số của lambda** (kế hoạch; `LockedBooking` không bao giờ là trường). Hai ghế cho `HoldSeats`, một ghế cho các lệnh khác; ca "không token" dùng `paymentToken` null (`BookingOutboxTest` đã khẳng định đó là JSON null chứ không vắng trường). Relay của booking chạy trong context test và đánh dấu `sent_at` chứ không xóa dòng, nên truy vấn đọc lại vẫn thấy dòng (đọc `OutboxRelay`: **inferred**; 6 trên 6 xanh ở `t7b-prov1`, `t7b-twice1`, `t7b-twice2`, `t7bfull`: **measured**, bốn lần).
+8. **Test consumer giải mã bằng đường của handler:** `EnvelopeCodec.read`, khẳng định topic metadata bằng hằng của chính consumer (`SeatMessages.COMMANDS`, `PaymentMessages.COMMANDS`), `type` và `key` của bao thư bằng `bookingId` (đúng điều `requireBookingId` kiểm, private nên không gọi được), rồi `codec.payload(envelope, <record thật>)` và khẳng định MỌI trường được liệt kê. Payment giải mã `BookingRef` trước `ChargePayment` như `PaymentCommandHandler.charge`. Không gọi handler thật (cần DB và Kafka); giới hạn (**guess**): nếu handler đổi cách giải mã thì test consumer không theo.
+9. **Ca không có token:** pact không liệt kê `paymentToken` và test consumer khẳng định nó giải mã thành null. Vì pact-jvm cho phép provider thêm trường, pact này chấp nhận cả "vắng trường" lẫn "JSON null" từ booking; việc booking luôn gửi null do `BookingOutboxTest` giữ, không do pact.
+10. **`seats` bằng `eachLike(..., stringType)`** sinh matcher `type` cho mảng và phần tử, không đặt tối thiểu; ví dụ của consumer có một ghế và provider gửi hai ghế (xanh). Pact không chặn provider gửi mảng rỗng, nhưng mọi lệnh đi ra từ một dòng booking đã lưu và `V1__booking.sql` có `check (cardinality(seats) between 1 and 8)` nên booking không thể gửi mảng rỗng hay quá 8 ghế (đọc mã: **inferred**, không có đột biến riêng).
+11. **`comments.testname`** của mỗi interaction chứa tên lớp và tên phương thức test consumer (như 7a mục "Chạy pact"): đổi tên một test consumer làm file pact đổi.
+12. **Nhật ký pact-jvm** như 7a mục 10: mỗi lần `verify` in WARN `Not all of the N interactions were verified ...` cho tới interaction cuối, và dòng WARN về thống kê dùng ẩn danh (`pact_do_not_track`).
+
+### Chưa kiểm (Task 7b)
+
+- **Linux và CI.** Byte cuối của hai file mới do pact-jvm ghi trên Linux và việc `booking.yml`, `seat-inventory.yml`, `payment.yml` cùng đỏ khi một file pact đổi: chỉ thấy ở lần chạy CI đầu của PR B.
+- **`traceId` của bao thư.** Outbox sao chép `traceId` của booking vào mọi lệnh và hai handler sao chép nó sang trả lời (`command.traceId()`), nhưng bảng của kế hoạch không liệt kê nó nên pact không ghim nó. Trôi `traceId` sẽ không làm pact đỏ.
+- **Pact không chứng minh saga GỬI các lệnh này đúng lúc.** Provider gọi `BookingOutbox` trực tiếp; thời điểm và điều kiện gửi do test saga (Task 2 và 6) giữ. Đường Kafka (relay, topic, listener) do `SeatCommandKafkaTest` và `PaymentCommandKafkaTest` phủ, không phải pact.
+- **Mới thử một lý do hoàn tiền** (`EXPIRED_HOLD`); `CANCELLED`, `PAYMENT_TIMEOUT` và `LATE_PAYMENT` cùng kiểu chuỗi và pact dùng `stringType`, nên không phân biệt chúng.
+- **`EnvelopeCodec` của test consumer là một thể riêng** (như 7a): nếu bean của service được tùy biến thì cả hai lệch mà test này không biết.
+
+## Task 8 – Compose, gateway và cổng kiểm image (2026-12-27)
+
+Nhánh `feat/phase4b2-wiring`, HEAD lúc bắt đầu `3b160ca`. Mọi số dưới đây lấy từ output lệnh trong cây này trừ khi ghi khác.
+
+### Test đỏ trước (measured, `bash /tmp/tp-4b2/bg.sh t8red2 -pl services/gateway test -Dtest=RoutesTest,BookingRouteSecurityTest`)
+
+- `RoutesTest.routesIncludeBookingBehindTheApiPrefix` đỏ đúng lý do (route chưa có): `Expecting ArrayList: ["event-catalog", "seat-inventory"] to contain: ["event-catalog", "seat-inventory", "booking"] but could not find the following element(s): ["booking"]`.
+- `BookingRouteSecurityTest.bookingsWithValidJwtPassesSecurityAndIsForwardedToTheUpstream` đỏ: `Range for response status value 404 NOT_FOUND expected:<SERVER_ERROR> but was:<CLIENT_ERROR>`. Khi chưa có route, đường `/api/bookings/<uuid>` có token hợp lệ trả **404** (không phải 401 hay 403). Vì vậy câu "không phải 401 hay 403" của kế hoạch **đã đúng khi chưa có route** và không chứng minh được gì về việc chuyển tiếp; test khẳng định 5xx (xem mục dưới).
+- `bookingsWithoutTokenIsUnauthorized` (kế hoạch: "không token là 401") xanh ngay cả khi chưa có route: gateway đặt `anyExchange().authenticated()`, nên nó là chốt chặn chống lùi, không phải test đỏ-rồi-xanh.
+- Lần chạy đỏ đầu tiên (`t8red`) dùng `expectStatus().isEqualTo(0)` làm chỗ giữ chỗ và ra `IllegalArgument Status code '0' should be a three-digit positive integer`: lỗi của chính test nháp, không tính; sửa sang `is5xxServerError()` rồi chạy lại (`t8red2`, số liệu ở trên).
+
+### Mã trạng thái khi upstream từ chối kết nối (measured)
+
+Đã có route (`BOOKING_URI=http://localhost:1`), thay tạm `is5xxServerError()` bằng `value(s -> assertThat(s).isEqualTo(-1))`: `expected: -1 but was: 500`. Log của lần chạy (`t8meas`) có `AbstractErrorWebExceptionHandler: 500 Server Error for HTTP GET "/api/bookings/..."` với `io.netty.channel.AbstractChannel$AnnotatedConnectException: Connection refused: getsockopt: localhost/127.0.0.1:1`. Tức là gateway trả **500** khi cổng đích từ chối kết nối, không phải 502 hay 503 (measured). Giới hạn: đo bằng `WebTestClient.bindToApplicationContext` (cùng chuỗi `WebHandler` và bộ xử lý lỗi, không qua máy chủ Netty thật); trên container gateway thật chưa đo trường hợp từ chối kết nối (**inferred** là cùng 500, vì `DefaultErrorWebExceptionHandler` đứng sau cùng). Test chốt ở `is5xxServerError()`, không ghim đúng 500, để một lần nâng Spring Cloud Gateway đổi 500 sang 502 hay 503 không làm test đỏ; điều test cần chứng minh là yêu cầu đã rời gateway (khác 404 của đường không có route).
+
+### Số đo (measured)
+
+- `bash /tmp/tp-4b2/bg.sh t8a -pl services/gateway test`: `exit=0`, `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0` (SecurityTest 3, ArchitectureTest 1, RoutesTest 1, BookingRouteSecurityTest 2); 4 trước task, 3 mới. `t8v` (`-pl services/gateway -am verify`, đúng lệnh của `gateway.yml`): `exit=0`, 7 test, `BUILD SUCCESS`, `Total time: 16.296 s`. Gateway không phụ thuộc `libs` nên `-am` không kéo thêm module.
+- Dòng log dài nhất (`awk`, đo từng tệp): `t8red`, `t8red2`, `t8meas`, `t8a`, `t8teeth`, `t8v` đều 340 ký tự (ngưỡng 100000). Log của booking trong 77 s đầu: 458 (mục dưới).
+- booking 545, libs/messaging 62, seat-inventory 110, payment 97, event-catalog 36: **không chạy lại** trong task này (Task 8 không đổi file nào của chúng); bốn số đầu lấy từ ghi chú của người điều phối (đo ở nhánh trước), event-catalog 36 là mốc của 4b-1 (Task 0 đo lại 293 test toàn reactor); không số nào là đo của task này.
+
+### Răng (measured)
+
+Đã `git add` route trước khi đột biến để `git diff` có nghĩa. Đổi `Path=/api/bookings/**` thành `Path=/api/booking/**` rồi chạy `RoutesTest,BookingRouteSecurityTest` (`t8teeth`): `Tests run: 3, Failures: 2`. `RoutesTest` đỏ: `Expecting actual: ["/api/booking/**"] to contain exactly (and in same order): ["/api/bookings/**"]`; `BookingRouteSecurityTest.bookingsWithValidJwtPassesSecurityAndIsForwardedToTheUpstream` đỏ với 404 (đoán trước của kế hoạch chỉ nêu `RoutesTest`; test thứ hai cũng đỏ, đúng lý do), còn `bookingsWithoutTokenIsUnauthorized` xanh. Khôi phục bằng `git checkout --`: `git diff --quiet` của tệp ra rỗng và `grep` thấy lại `Path=/api/bookings/**`. Đột biến làm đỏ đúng các test có tên.
+
+Răng `COPY services/booking/pom.xml` của Dockerfile gateway: **không chạy lại**; đã đo ở mục Task 1, răng (b) (`Child module /src/services/booking of /src/pom.xml does not exist`, exit 1).
+
+### Cấu hình Compose (measured; chạy trong shell mới, không in `config` vì có giá trị từ `.env`)
+
+- `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core config -q`: exit 0, cả khi không có và khi có `source /tmp/tp-4b2/env.sh` (`BOOKING_HOST_PORT=18084`, `PAYMENT_HOST_PORT=18083`).
+- Không đặt `BOOKING_HOST_PORT`: cổng của booking là `host_ip: 127.0.0.1, target: 8084, published: "8084"`; đặt: `published: "18084"` (đo cả hai). `mem_limit` = 536870912 (512m), `restart: on-failure`, `depends_on` = kafka, postgres, `profiles` = core, full. Gateway: `BOOKING_URI=http://booking:8084` và `depends_on` có `booking: service_started`. Mọi cổng host của cả chín service đều `127.0.0.1` (đọc từ `config --format json`).
+
+### Image (measured)
+
+- Compose build (`docker compose ... build booking`, rồi `build gateway`, từ cây làm việc): booking exit 0, 56 s; gateway exit 0, 31 s. Ổ C còn 8.2 GB trước, giữa và sau hai lần build (`df -h`).
+- Ba image còn lại từ `git archive HEAD` (`3b160ca`) vào `/tmp/tp-4b2/gate8`, `docker build --progress=plain -f services/<x>/Dockerfile -t tp-gate-<x>:probe .`, tuần tự, mỗi image `docker rmi` ngay sau build: seat-inventory exit 0, 56 s (bước `RUN mvn` `DONE 53.4s`); event-catalog exit 0, 43 s (`DONE 40.5s`); payment exit 0, 50 s (`DONE 48.4s`). Không bước `RUN mvn` nào `CACHED`. `docker images | grep -c tp-gate` ra 0 sau cùng. Không prune.
+- Ổ C trống (`df -k /c`, cột Available): 8561856 KB trước ba lần build (≈ 8.16 GiB, trên ngưỡng 6 GB của người điều phối); thấp nhất 8480736 KB sau image cuối; 8478444 KB sau `mvn verify` cuối. Ngưỡng dừng 3 GB không bị chạm.
+- Cổng kiểm năm image **không** chạy đủ như kế hoạch (hai image từ cây làm việc, ba từ `git archive`): người điều phối đã giảm bước này vì CI của PR #4 build đủ năm image từ cây sạch trên Linux và chạy trivy (theo ghi chú của người điều phối). Đọc lại bằng lệnh chỉ đọc `gh pr checks 4 --repo Luvannie/TicketPool` (measured): năm job `build` pass (1m58s đến 5m32s) và `gitleaks` pass; `gh pr view 4`: `MERGED`, merge commit `7919ca0e92ac54d1ce8578995aadeb8360f501cc`. Output của `gh` không ghi job nào của workflow nào và không ghi từng bước; việc năm job `build` là năm service và mỗi job có `docker build` và trivy là **inferred** từ các tệp workflow (`gateway.yml` đã đọc: `mvn verify`, `docker build`, trivy), không đọc log của CI. Ba image được build từ `HEAD` trước Task 8 chứ không phải từ commit của Task 8: Task 8 chỉ đổi `compose.yaml`, `gateway/application.yaml` và test của gateway, không có tệp nào nằm trong ngữ cảnh `COPY` của ba Dockerfile đó (mỗi Dockerfile chỉ chép pom của mọi module và mã nguồn của chính service; **inferred** từ Dockerfile, không kiểm bằng so sánh nội dung). Image booking và gateway build từ cây làm việc (có thay đổi chưa commit), không phải từ cây sạch; gateway có `application.yaml` mới.
+- Trivy chưa chạy cục bộ trên image mới; trivy của CI chạy ở PR B (chưa thấy).
+- Ảnh `ticketpool-gateway:latest` trước đó (479 MB) nay mất tag: ảnh mới là `4819903ab99b`. `docker images -f dangling=true -q` liệt kê 71 ảnh treo (measured), phần lớn có từ nhiều ngày trước task này; ảnh gateway cũ nằm trong số đó (**inferred**: ảnh 479 MB tạo 13 giờ trước). Không xóa ảnh nào (không prune); ảnh `ticketpool-booking:latest` mới là `e2509af4a90f`.
+
+### Tạo lại hai service của stack lõi (measured)
+
+- Lệnh thực tế: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps booking gateway` (sau `source /tmp/tp-4b2/env.sh`), image đã build ở bước trên. Compose in: booking Creating, Created; gateway Recreate, Recreated; booking Starting, Started; gateway Starting, Started (booking đứng trước gateway).
+- ID và `StartedAt` của mọi container `ticketpool-*` ghi trước và sau (`diff`): chỉ có `ticketpool-booking-1` mới, và `ticketpool-gateway-1` đổi ID; event-catalog, seat-inventory, payment, kafka, keycloak, postgres, redis không đổi. `ziptrip-*` không đụng. `RestartCount=0`, `OOMKilled=false` cho cả hai container sau 77 s và sau ≈ 6 phút.
+
+### Lần khởi động đầu của booking (measured; chụp một lần, không lặp lại được vì group `booking` đã commit offset)
+
+Trước `up` (measured): `seat-inventory.replies` end offset 2 + 12 + 6 = 20; `payment.replies` 2981 + 2933 + 3036 = 8950; earliest offset của cả hai là 0 ở mọi partition; group `booking` không có (chỉ `seat-inventory`, `payment`); topic `booking.events`, `seat-inventory.replies.DLT`, `payment.replies.DLT` chưa có; DB `booking` có 0 bảng.
+
+Container `StartedAt` 02:24:15.86Z; log lưu bằng `docker logs --timestamps` lúc 02:25:33.18Z (77 giây sau) vào `/tmp/tp-4b2/t8/booking-first75.log`:
+
+| chỉ tiêu | số đo |
+|---|---|
+| `Started BookingApplication in 6.204 seconds` | 02:24:23.11Z |
+| Flyway | schema history chưa có, `Successfully applied 2 migrations to schema "public", now at version v2`; `flyway_schema_history`: 1 booking, 2 messaging, `success=t` |
+| Dòng log | 9288 dòng; 9033 INFO, 1 WARN, 0 ERROR, 0 DEBUG, 254 dòng không có mức (banner, bảng cấu hình Kafka nhiều dòng) |
+| 9033 INFO | 8970 từ `booking.app.ReplyService`; 63 còn lại: 3 từ `BookingApplication`, 60 từ Spring, Kafka, Flyway, Hikari, Tomcat, jOOQ |
+| WARN duy nhất | jOOQ `Version mismatch: Database version is older than what dialect SQLDialect.POSTGRES supports: 17.12`; cùng dòng có trong log của payment (1) và seat-inventory (3) (measured) |
+| Dòng dài nhất | 458 ký tự (giới hạn 100000) |
+| Dòng của `ReplyService` | 8305 `PaymentSucceeded`, 565 `PaymentRefunded`, 74 `PaymentFailed`, 6 `RefundFailed` (cộng 8950 của `payment.replies`), 10 `SeatsHeld`, 5 `SeatsReleased`, 5 `SeatsHoldFailed` (cộng 20 của `seat-inventory.replies`) |
+| Thời gian | dòng `ReplyService` đầu 02:24:26.28Z, cuối 02:24:45.10Z: 8970 thông điệp trong 18.8 s |
+| `processed_messages` | `payment.replies` 8950, `seat-inventory.replies` 20 (khớp tổng end offset trước `up`: 8970); `outbox` 0, `booking` 0 |
+| Lag của group `booking` | 0 ở cả sáu partition (CURRENT-OFFSET bằng LOG-END-OFFSET: 2, 12, 6, 2981, 2933, 3036) |
+| DLT | `seat-inventory.replies.DLT` và `payment.replies.DLT` (1 partition, RF 1) end offset 0; `booking.events` 3 partition RF 1, end offset 0 |
+
+Cuối 77 s log vẫn 0 ERROR; tới ≈ 6 phút (`booking-now.log`): 9036 INFO, 1 WARN, 0 ERROR, dòng dài nhất 458.
+
+- **Khác kế hoạch về chữ:** kế hoạch (Task 8 bước 4) và ghi chú của người điều phối nói dòng INFO "no booking" (E3 chỉ nói ghi INFO và tiêu thụ); mã ghi `Reply <Type> for unknown booking <uuid> consumed` (`ReplyService`). Tôi đếm theo chữ thật (`unknown booking`), không theo chữ của kế hoạch; `grep -c -i "no booking"` ra 0.
+- Hệ quả E3 (đo): không ném, không DLT, nhưng mỗi trả lời cũ thành một dòng INFO riêng: 8970 dòng trong 19 s ở lần khởi động đầu. Mỗi dòng ngắn (dưới 460 ký tự), không phải nguy cơ kiểu dòng megabyte; ghi nhận là ồn, không sửa (đổi mức log của E3 là quyết định của kế hoạch).
+- `spring.kafka.consumer.auto-offset-reset: earliest` (application.yaml) là lý do group mới đọc từ offset 0: đo được (consumer nhận cả 8970 thông điệp).
+
+### Qua gateway (measured, `curl`, token `alice` từ Keycloak, id ngẫu nhiên `242d3f51-0650-4e72-8a53-a2054f472b37`)
+
+| yêu cầu | kết quả |
+|---|---|
+| `GET http://localhost:8080/api/bookings/<id>` không token | 401 |
+| cùng yêu cầu, token alice | 404, thân `{"detail":"No such booking","status":404,"title":"Not Found","code":"BOOKING_NOT_FOUND"}` |
+| `POST .../<id>/cancel`, token alice | 404, cùng thân `BOOKING_NOT_FOUND` |
+| `GET /api/events`, token alice (route cũ) | 200 |
+| `GET /api/booking/<id>` (thiếu chữ s), token alice | 404 (đường không có route; đối chứng) |
+| `GET http://localhost:18084/api/bookings/<id>` thẳng vào booking, không token | 401 |
+| `GET http://localhost:18084/actuator/health` | 200, `{"groups":["liveness","readiness"],"status":"UP"}` |
+
+Thân `BOOKING_NOT_FOUND` chứng minh yêu cầu tới được booking và đã qua JWT của chính booking, nên gateway chuyển tiếp header `Authorization` (đo cho GET và cancel; điều này trả lời mục 4 của "Chưa kiểm khi viết kế hoạch"; danh sách đó giữ nguyên).
+
+### Bộ nhớ (measured một mẫu, chưa phải phép đo của Task 9)
+
+`docker stats --no-stream`: booking 399.8 MiB / 512 MiB (78.08 %) lúc ≈ 130 s sau khi container khởi động (lệnh cuối của một script trả về lúc 02:26:29Z, container khởi động 02:24:15.86Z), 405.1 MiB (79.11 %) lúc 02:30:40Z (≈ 6.4 phút); gateway 362.2 MiB (70.75 %) rồi 377.5 MiB (73.73 %), trước khi tạo lại là 198.3 MiB (38.72 %); payment 348.5 MiB (68.07 %), seat-inventory 358.7 MiB (70.06 %). Booking đã sát quy tắc 80 phần trăm và đang tăng chậm giữa hai mẫu; đây là hai mẫu `docker stats`, không phải phép đo có phương pháp. **Task 9 phải đo và có đòn bẩy sẵn** (kế hoạch). Đòn bẩy chưa dùng.
+
+### Lệch so với kế hoạch (Task 8)
+
+1. **`up -d --no-deps`, build tách riêng, thay vì `up -d --build booking gateway`.** `up` mà không `--no-deps` kéo theo mọi `depends_on`; `--build` build lại cả service nào có mục `build`, mà event-catalog và seat-inventory có (qua gateway), và việc image đổi có thể làm Compose tạo lại hai container mà người điều phối cấm đụng (**inferred**; không chạy). Dry-run `up -d booking gateway` không `--build` (`--dry-run`, không đổi gì) in kafka, event-catalog, postgres, seat-inventory, keycloak `Running` và chỉ tạo lại booking và gateway; dry-run `up -d --no-deps booking gateway` in đúng hai service đó. Tôi chạy `build booking`, `build gateway`, rồi `up -d --no-deps`.
+2. **Test của gateway khác chút so với kế hoạch:** khẳng định 5xx (kế hoạch: "không phải 401 hay 403"; xem mục đỏ trước, vì 404 cũng thỏa câu đó); `WebTestClient` đặt `responseTimeout` 30 s (mặc định 5 s, kết nối từ chối tới `localhost` có thể chậm trên Windows; thực tế yêu cầu bị từ chối trả lời xong trong 0.409 s, dòng `Time elapsed` của test trong `t8meas.log`, nên giới hạn này là phòng ngừa, chưa chứng minh là cần); `RoutesTest` khẳng định cả `getFilters()` rỗng (E1: không StripPrefix) và cổng 8084 bằng `hasPort(8084)`; dùng đúng property `jwk-set-uri` của `SecurityTest`.
+3. **Kiểm `published` bằng `config --format json`** thay vì `config | grep -A1 'published:'` (đo thêm cả `grep` dạng kế hoạch ở `target: 8084`: ra `published: "18084"`); không in toàn bộ `config` vì có giá trị từ `.env`.
+4. **Mã khi upstream từ chối kết nối là 500**, không phải 502 hay 503, hai số kế hoạch cấm khẳng định trước khi đo (xem mục riêng).
+5. **Ba image cuối build từ `HEAD` của trước Task 8**, không phải sau; lý do và giới hạn ở mục Image.
+
+### Chưa kiểm (Task 8)
+
+- **Linux và CI.** `gateway.yml` (đổi `services/gateway/**`) sẽ chạy `mvn -B -pl services/gateway -am verify`, `docker build` và trivy trên image mới ở PR B; chưa thấy. `compose.yaml` không nằm trong `paths` của workflow nào.
+- **500 khi từ chối kết nối trên máy chủ Netty thật của container gateway:** chưa đo (chỉ có số của `bindToApplicationContext`).
+- **Booking trong container mới chỉ chạy đường "trả lời cũ, không có booking" và REST 404/401**: chưa tạo booking nào, chưa chạy saga, job hạn hay `booking.events` có dòng (end offset 0). Task 9.
+- **Bộ nhớ** chỉ hai mẫu (xem mục trên).
+- **Container booking không có healthcheck trong Compose** (như payment và seat-inventory); gateway chỉ chờ `service_started`. Đây là hiện trạng, không phải thay đổi của task này.
+- **Trivy cục bộ** chưa chạy trên `ticketpool-booking:latest` và `ticketpool-gateway:latest` mới.
+
+## Task 9 – verify-phase4b.sh trên stack thật và đo bộ nhớ (2026-12-27)
+
+Nhánh `feat/phase4b2-wiring`, HEAD lúc bắt đầu `af3f8c2`. Mọi số dưới đây lấy từ output lệnh trong cây này và trên stack đang chạy, trừ khi ghi khác. Task này không đổi mã Java nên **không chạy Maven**: không có số test mới; các mốc test của mục Task 8 và của người điều phối giữ nguyên và không được đo lại ở đây.
+
+### Test đỏ trước (measured)
+
+Script chưa tồn tại trước task này nên "đỏ trước" là chạy bản hoàn chỉnh khi booking **không tới được** mà không dừng stack: biến `GATEWAY` của chính script trỏ vào chỗ sai. Ba lần chạy trên bản đầu của tệp (md5 `afc03f45...`; bước 0 không đổi ở bản cuối, xem mục Răng), không lần nào bán ghế (dừng ở bước 0, trần `READY_WAIT_SECONDS` = 20 s):
+
+| `GATEWAY` | dòng FAIL (cắt) | exit | thời gian |
+|---|---|---|---|
+| `http://localhost:1` | `booking is not reachable through http://localhost:1 within 20s: anonymous GET /api/bookings/<id> answered 000 [no answer from the server (connection refused or timed out)], expected 401` | 1 | 21 s |
+| `http://localhost:8080/nope` | `... alice GET /api/bookings/<id> answered 404 [{"timestamp":...,"path":"/nope/api/bookings/...","status":404,"error":"Not Found",...}], expected 404 with code BOOKING_NOT_FOUND` | 1 | 22 s |
+| `http://localhost:8180` (Keycloak) | `... anonymous GET /api/bookings/<id> answered 404 [{"error":"Unable to find matching target resource method"}], expected 401` | 1 | 21 s |
+
+Dòng thứ hai là lý do của bước 0: Task 8 đo rằng đường `/api/bookings/<uuid>` khi chưa có route trả **404** (không phải 401 hay 403), nên mã 404 một mình không chứng minh booking đã tới. Script đòi 401 cho người ẩn danh **và** 404 có `code = BOOKING_NOT_FOUND` cho alice (thân do ProblemAdvice của booking sinh ra; 404 của gateway không có trường `code`).
+
+### Hai lần chạy liên tiếp của bản cuối (measured)
+
+Bản cuối của tệp (md5 `7d9c924854ee19b39ab3601297c005fb`, 280 dòng) chạy hai lần liền nhau, không tải (`bash scripts/verify-phase4b.sh`), exit 0 cả hai, 23 s mỗi lần, dòng output dài nhất 167 ký tự. Không lần chạy nào khác nằm giữa hai lần.
+
+- Lần 1 (ghế C:4:11, C:4:10, C:4:9, C:4:8, C:4:7): PASS case 1 đến 5 (booking d3668cb2-... CONFIRMED, ghế C:4:11 bán, payment CHARGED 2500; 93bfa495-... FAILED CARD_DECLINED; replay edc492c7-... 422 IDEMPOTENCY_KEY_REUSED; 404/200/401/403 và "the 422 and 403 requests created no booking for seat C:4:8"; 58761ef9-... CANCELLED, payment VOIDED), rồi `PASS phase 4b booking`.
+- Lần 2 (**ghế mới** C:4:10, C:4:9, C:4:8, C:4:7, C:4:6, vì C:4:11 đã bán): PASS case 1 đến 5 (booking 87278a7b-... CONFIRMED, ghế C:4:10 bán; 466a0104-...; c285e9dc-...; 65ae90f6-... CANCELLED), rồi `PASS phase 4b booking`.
+
+Bản trước của tệp (md5 `afc03f45cce7e096afb9b157bd675a9d`, 275 dòng) cũng chạy hai lần liền nhau và PASS cả hai: lần 1 (`bash scripts/verify-phase4b.sh`, 22 s, ghế C:4:16 đến C:4:12) và lần 2 (`LOAD_BOOKINGS=100`, 195 s, ghế mới C:4:15 đến C:4:11, kết thúc bằng `INFO outbox sent/total 434/434` và `PASS load: 100 declined bookings, seats AVAILABLE again, outbox fully sent, booking restarts/oom [0 false]`). Tải và phép đo bộ nhớ ở dưới dùng bản này. Hai bản khác nhau đúng ở kiểm ghế G4 của ca 3 và ca 4 (mục Răng); hàm `load` và bước 0 không đổi. Bản cuối **chưa** chạy với `LOAD_BOOKINGS` và bộ nhớ không đo lại với nó.
+
+- Đối chiếu độc lập bằng psql sau lần 1 của bản trước (không dùng hàm của script; measured): bốn booking của lần chạy ở các trạng thái CONFIRMED, FAILED/CARD_DECLINED (hai), CANCELLED; outbox có đủ chuỗi lệnh (`HoldSeats`, `ChargePayment`, `ConfirmSeats`, `BookingConfirmed` cho booking vui; `HoldSeats`, `ChargePayment`, `ReleaseSeats`, `BookingFailed` cho booking bị từ chối; thêm `RefundPayment`, `BookingCancelled` cho booking bị hủy), mọi dòng `sent_at` khác null; payment `CHARGED`, `DECLINED`, `DECLINED`, `VOIDED`, cả bốn 2500 USD. Booking vui có `payment_token` NULL (`select payment_token is null` ra `t`) và payment ghi `test_ok`: token mặc định.
+- Tổng ghế bán trong task này: **9** (hai lần chạy chính của bản trước, ba lần chạy bản đột biến của bản trước, hai lần chạy của bản cuối, hai bản đột biến của kiểm G4; mỗi lần đều qua ca 1). Snapshot cuối (measured): A 199, H 0, S 9, version 2546; booking của task (từ 02:40Z): 9 CONFIRMED, 4 CANCELLED, 114 FAILED/CARD_DECLINED (100 của tải, 14 của các ca 2 và 3); 0 dòng `attention`; outbox chưa gửi 0/512; `RestartCount` 0 và `OOMKilled` false cho booking; booking 374.7 MiB (73.18%) lúc đọc cuối (một lần đọc, ngoài phương pháp). Task 10 reset tồn kho.
+
+### Răng (measured)
+
+Bản sao ở `/tmp/tp-4b2/t9/teeth{1..5}.sh` sinh bằng node từ tệp thật: dòng `cd "$(dirname "$0")/.."` phải đổi sang đường dẫn tuyệt đối (nếu không bản sao `cd` vào `/tmp` và hỏng vì thiếu `compose.yaml`, một răng giả), cộng đúng một đột biến; `diff` với tệp gốc chỉ có hai hunk đó. Răng 1 đến 3 chạy trên bản trước (md5 `afc03f45...`), răng 4 và 5 trên bản cuối (md5 `7d9c924854ee19b39ab3601297c005fb`); md5 của tệp thật trước và sau mỗi nhóm giống hệt.
+
+1. Ca 1 mong đợi `FAILED` thay vì `CONFIRMED`: `FAIL booking a60e3c6c-... ended as [CONFIRMED], expected FAILED`, exit 1, 6 s. Đúng dự đoán của kế hoạch.
+2. Ca 4: `expect 404` thành `expect 403` (olivia GET booking của alice): ca 1 đến 3 PASS rồi `FAIL olivia GET of alice's booking answered 404, expected 403: {"detail":"No such booking","status":404,"title":"Not Found","code":"BOOKING_NOT_FOUND"}`, exit 1, 17 s. Đúng dự đoán.
+3. (Thêm, kế hoạch không đòi.) Ca 1: `= CHARGED:2500` thành `= CHARGED:2600` để chứng minh kiểm psql của payment không rỗng: `FAIL payment of fb5333aa-... should be CHARGED:2500, got [CHARGED:2500]`, exit 1, 8 s. Thông báo vẫn in "should be CHARGED:2500" vì đột biến chỉ đổi phép so sánh, không đổi chữ; `got` cho thấy dữ liệu thật là 2500.
+4. (Thêm.) Kiểm "yêu cầu 422 của ca 3 không tạo booking cho G4": so sánh với `$((G4_ROWS + 1))`: ca 1 và 2 PASS rồi `FAIL the 422 request created a booking for seat C:4:6 (rows 1 -> 1)`, exit 1, 15 s. Ghế này đã có 1 dòng booking từ lần chạy trước (một booking `test_slow`), đúng lý do kiểm so trước-sau chứ không so với 0.
+5. (Thêm.) Cùng đột biến cho kiểm "yêu cầu 403 của ca 4": ca 1 đến 3 PASS rồi `FAIL the 403 request created a booking for seat C:4:5 (rows 0 -> 0)`, exit 1, 19 s.
+
+Răng 3, 4, 5 chỉ đổi phép so sánh, không đổi chữ của thông báo, nên thông báo in số dòng bằng nhau; chúng chứng minh đường FAIL tồn tại và đọc được, không chứng minh kiểm bắt được một lỗi thật (không có cách gây lỗi thật trong service mà không sửa nó). Mỗi lần chạy đột biến qua ca 1 nên **bán một ghế** (đã tính trong 9 ở trên).
+
+**Kiểm ghế G4 đã bị thay sau một lần xem xét.** Bản trước kiểm `poll seats_are A "$G4"` sau yêu cầu 403, và câu trong script, header và dòng PASS nói "rejected requests held no seat". Kiểm đó **không thể đỏ**: cả hai yêu cầu bị từ chối dùng `test_declined`, một ghế bị giữ nhầm sẽ thành H rồi về A sau khoảng một giây, mà poll chờ tới 15 s đúng chuyện đó; snapshot đầu tiên còn có thể được đọc trước khi `HoldSeats` bất đồng bộ được xử lý (**inferred** từ Saga và độ trễ đã đo của ca 2, không đo cuộc đua). Bản cuối so số dòng `booking` có ghế G4 (psql, mọi lần chạy) **trước** yêu cầu 422 với **sau** yêu cầu 422 và sau yêu cầu 403: dòng booking được ghi trước khi POST trả lời nên không đua. Bản cuối PASS hai lần liên tiếp (mục trên); hai đột biến 4 và 5 đỏ như dự đoán.
+
+Chưa có răng cho các kiểm của ca 2, 3 và 5 ngoài kiểm G4 (outbox, bia mộ VOIDED, ghế nhả, `count = 1` của khóa idempotency): chúng chạy trong mọi lần PASS và khớp đối chiếu psql ở trên, nhưng tôi chưa đột biến từng kiểm, nên chưa chứng minh từng kiểm đỏ khi sai (**guess**: chúng cùng mẫu với kiểm đã có răng).
+
+### Bộ nhớ (measured; bảng đầy đủ ở `docs/runbooks/resource-baseline.md`, mục `## booking (phase 4b-2)`)
+
+- Quy tắc 80 phần trăm (409.6 MiB) xét trên mẫu lớn hơn của hai mẫu phương pháp: **booking 377.2 MiB (73.68%)** sau hai lần chạy, tải 100 booking test_declined và 20 s; mẫu trước tải 368.4 MiB (71.96%). Đạt, **không kéo đòn bẩy nào** và không tạo lại booking (kế hoạch và người điều phối đã dự đoán có thể vượt; đã không).
+- Mẫu (i) **không phải** mẫu 75 s sau `up`: container chạy từ 02:24:15Z và mẫu lấy lúc 02:43:44Z (19.5 phút). Tạo lại booking chỉ để lấy mẫu 75 s không nằm trong quyền của task. Hai lần đọc cũ của Task 8 (130 s: 399.8 MiB, 78.08%; 6.4 phút: 405.1 MiB, 79.11%; người điều phối ghi 79.13%) là các số cao nhất của booking, cách ngưỡng 9.8 và 4.5 MiB; cùng container đọc 368.4 MiB sau đó 13 phút không có tải booking (guess: ZGC). Một mẫu có thể lệch hàng chục MiB, nên bảng là một lần rút, không phải cận.
+- Năm lần đọc phụ sau tải (02:48:40Z đến 02:50:52Z, cách 30 s): 377.2, 377.2, 377.2, 375.2, 375.2 MiB. Không đọc nào vượt 409.6.
+- Confound: container này đã tiêu thụ 8970 trả lời cũ ở lần khởi động đầu (mục Task 8) và không khởi động lại, nên không phải "mới khởi động cộng 100 booking"; số cũng không thể quy cho một đòn bẩy nào vì không có đòn bẩy. Phép đo dùng bản script md5 `afc03f45...` (bản trước); không đo lại với bản cuối (xem mục hai lần chạy).
+- Cùng lần gọi `docker stats` cho các service khác (sau tải; trước tải trong ngoặc): gateway 309.6 (321.6), seat-inventory 363.7 (362.6), payment 348.3 (340.7), event-catalog 314.5 (314.4) MiB; kafka 426.5, keycloak 451.5, postgres 133, redis 9.031. Cùng cờ JVM với booking (`-Xmx128m`, gateway 256m), nên booking cao hơn payment 29 MiB và hơn seat-inventory 13.5 MiB ở mẫu sau tải (booking có JWT, Kafka, jOOQ và web như seat-inventory; **inferred** giống kế hoạch).
+- Tổng chín container `ticketpool-*`: 2698.8 MiB trước tải, **2733.3 MiB (2.67 GiB)** sau tải (tính). ADR 0008 mục 2 ước tính khoảng 2753 MiB (2013 MiB của bảy container cộng khoảng 740 MiB cho payment và booking, suy ra): đo thấp hơn 20 MiB; một mẫu.
+- `RestartCount` 0 và `OOMKilled` false cho booking và gateway sau tải (đọc cả bằng script, `[0 false]`, và bằng `docker inspect` sau 20 s). Outbox của booking: sent/total 434/434 cuối tải (script), 0 chưa gửi trên 454 dòng sau ba lần chạy đột biến.
+- Log booking sau tải (`docker logs`, 9526 dòng từ lúc khởi động): 0 ERROR, 1 WARN (dòng jOOQ `Version mismatch` đã có ở lần khởi động), 0 `OutOfMemory`, dòng dài nhất **458** ký tự (ngưỡng 100000). Output các lần chạy script: dòng dài nhất 168 (lần 2) và 87 đến 151 (bản đột biến). Không có `ReplyService` INFO nào của lần chạy này: handler chỉ ghi INFO cho trả lời của booking không tồn tại (8970 dòng ở lần khởi động đầu), không cho trả lời khớp.
+
+### Lệch so với kế hoạch (Task 9)
+
+1. **Thêm bước 0** (`booking_ready`, trần 20 s): 401 ẩn danh và 404 `BOOKING_NOT_FOUND` cho alice, rồi `select 1` qua `compose exec`; kế hoạch chỉ nói "FAIL ở ca 1 với lý do đọc được". Lý do: xem mục đỏ trước.
+2. **Tải nằm trong script** (`LOAD_BOOKINGS=N`, mặc định 0) thay vì vòng lặp dùng một lần (như phase 3 và 4b-1 ghi "not kept in the repo"): phép đo chạy lại được bằng một lệnh. Phép đo (`docker stats`) vẫn làm tay, không nằm trong script.
+3. **Tải dùng N ghế KHÁC NHAU** (100 ghế AVAILABLE đầu danh sách, trừ A:1:1) thay vì dùng lại một ghế. Kế hoạch chỉ nói "mỗi cái hold rồi nhả". Dùng lại một ghế sẽ đua với việc nhả bất đồng bộ (booking vào FAILED trước khi ghế về A), nên booking kế tiếp có thể nhận `SEAT_ALREADY_HELD` và bỏ qua bước thanh toán (**inferred** từ Saga: `PaymentFailed` trong `PAYMENT_PENDING` chuyển FAILED và gửi ReleaseSeats ngay; không đo cuộc đua). Cuối tải script kiểm cả 100 ghế về A và 100 dòng `FAILED CARD_DECLINED` theo tiền tố khóa `verify4b-load-<run>-`.
+4. **Mỗi ca kiểm chặt hơn kế hoạch**: ca 1 kiểm danh sách loại sự kiện của booking trong outbox là đúng `BookingConfirmed` **và** mọi dòng đã gửi (`sent_at`), không chỉ "đúng một BookingConfirmed"; ca 2 và 5 tương tự (`BookingFailed`, `BookingCancelled`) cộng payment `DECLINED`; ca 3 chờ booking của khóa K về FAILED và ghế G3 về A trước khi qua ca 4; ca 4 kiểm hai yêu cầu bị từ chối (422 ở ca 3, 403 ở ca 4) không tạo dòng booking nào cho ghế G4 (so số dòng trước và sau bằng psql; bản đầu kiểm "ghế về A" bằng snapshot nhưng kiểm đó không thể đỏ, xem mục Răng). Ca 5 chỉ khẳng định `POST cancel` trả 200, không khẳng định thân của nó (kế hoạch E13 nói REFUNDING(CANCELLED); không kiểm trong script).
+5. **Phương pháp đo: mẫu (i) không là mẫu 75 s** (xem mục Bộ nhớ); không có đòn bẩy nên không có chu kỳ "đòn bẩy, tạo lại, đo lại".
+6. **Script chỉ qua gateway và `docker compose exec`** (không cổng host 18083 hay 18084); thêm biến `GATEWAY` và `KEYCLOAK_TOKEN_URL`, các trần `*_WAIT_SECONDS`. `fail` in ra stdout như script cũ nhưng không bao giờ được gọi trong `$(...)` (nếu không dòng FAIL bị nuốt vào biến); một `trap ... ERR` in `FAIL unexpected error at line N` cho lỗi không lường trước.
+7. **Chế độ tệp git**: `100644` như `verify-phase4a.sh` và `verify-phase4b1.sh` (chỉ `verify-phase3.sh` là `100755`); chạy bằng `bash scripts/verify-phase4b.sh`.
+
+### Chưa kiểm (Task 9)
+
+- **Chạy trên Linux hay CI.** Script chạy bằng Git Bash trên Windows (curl, node 24, docker compose của máy này); chưa chạy trên shell khác. Không workflow nào gọi script (như các script verify cũ). `.gitattributes` chỉ ép LF cho `pacts/*.json`: một máy có `core.autocrlf=true` có thể checkout script với CRLF và làm hỏng nó (không đo; ở đây `core.autocrlf` là false). Thêm `*.sh text eol=lf` nằm ngoài danh sách tệp của task, để người điều phối quyết.
+- **Răng của các kiểm ca 2, 3, 5 ngoài kiểm G4** (xem mục Răng) và của bước 0 với trường hợp `docker` không chạy được. **Bản cuối chưa chạy với `LOAD_BOOKINGS`**; chỉ bản trước đã chạy tải (hàm `load` không đổi giữa hai bản).
+- **Bia mộ sau 15 s:** ca 5 chỉ kiểm payment `VOIDED` ngay khi booking CANCELLED, không chờ quá 15 s để thấy PaymentCompleter không tính tiền sau đó (đã có trong script 4b-1, booking I, ở phía payment).
+- **Bộ nhớ:** mẫu 75 s sau `up`; hành vi của booking mới khởi động (không tiêu thụ 8970 trả lời cũ) chưa đo; chỉ một lần rút mỗi hàng.
+- **Trivy cục bộ** trên image booking và gateway: vẫn chưa chạy (Task 8); trivy của CI chạy ở PR B.
+- **Đường EXPIRED, hoàn tiền khi hold hết hạn, timeout thanh toán, `attention` và đường đọc của admin:** không có trong script (ngoài phạm vi theo kế hoạch).
+
+## Lần chạy CI đầu tiên của PR A (2026-12-27)
+
+Đọc lại bằng `gh` trong lượt này (chỉ đọc), không phải lời kể: nhãn measured. Kết quả CI của PR B ở mục "Lần chạy CI đầu tiên của PR B" bên dưới.
+
+- **PR và workflow (measured, `gh pr view 4`, `gh run list --branch feat/phase4b2-booking`, `gh run view <id> --json jobs`).** PR #4 (https://github.com/Luvannie/TicketPool/pull/4, "feat(booking): booking service with the saga, REST API and deadline job (phase 4b-2, part A)") ở trạng thái `MERGED` lúc 2026-12-27T01:00:08Z, merge commit `7919ca0e92ac54d1ce8578995aadeb8360f501cc`, head của nhánh `6faed92`. Sáu workflow ở head đó cùng `conclusion: success`: secrets (job gitleaks, 7 s), event-catalog (2 phút 47 s), booking (4 phút 18 s), payment (5 phút 19 s), seat-inventory (5 phút 32 s), gateway (lần chạy thứ 2, 1 phút 58 s). Thời gian là `startedAt` đến `completedAt` của job.
+- **booking.yml chạy lần đầu trên Linux (measured, danh sách bước của từng job):** cả mười bước của job `build` (kể cả Set up job và Complete job) `success`, trong đó `mvn -B -pl services/booking -am verify`, `git status --porcelain -- pacts | tee /dev/stderr | (! grep .)`, `docker build -f services/booking/Dockerfile` và `trivy image scan`. payment (9 bước), event-catalog (9) và seat-inventory (10) cũng không có bước nào ngoài `success`, kể cả `docker build` và `trivy image scan` của từng image; bước `git status --porcelain -- pacts` có ở seat-inventory và booking, không có ở payment và event-catalog. Gateway lần 2: 9 bước `success`.
+- **Bước pacts xanh KHÔNG chứng minh bốn file pact của booking trên Linux.** Ở head `6faed92` thư mục `pacts/` chỉ có hai file của event-catalog (measured, `git ls-tree 6faed92 pacts/`: `seat-inventory-event-catalog.json`, `ticketpool-web-event-catalog.json`); bốn file `booking-*` và `*-booking` chưa tồn tại trong PR A. `payment.yml` ở head đó cũng chưa có bước này (measured: danh sách bước của job payment không có `git status`); `git diff 7919ca0..HEAD -- .github/workflows/payment.yml` thêm bước đó và `pacts/**` vào hai bộ lọc `paths` ở PR B. Cả hai nằm trong "Chưa kiểm" bên dưới cho tới khi CI của PR B chạy.
+- **gateway lần 1 đỏ vì tải phụ thuộc, không phải mã (measured, `gh run view 52034014774 --attempt 1 --json jobs` và `--log-failed`).** Job chạy từ 00:50:53Z đến 00:52:04Z; bước `mvn -B -pl services/gateway -am verify` đỏ, `docker build` và `trivy` `skipped`. Lỗi: `Non-resolvable import POM: ... org.springframework.boot:spring-boot-dependencies:pom:4.2.1 (absent): Could not transfer artifact ... from/to central (https://repo.maven.apache.org/maven2): status code: 429, reason phrase: Too Many Requests (429)`, và cùng lỗi cho `spring-cloud-dependencies:pom:2026.0.1`. Lần chạy 2 (attempt 2 của cùng run, 00:57:24Z đến 00:59:22Z) xanh cả chín bước.
+- **Dòng log dài nhất của log CI** (measured, `gh run view <id> --log | awk`, gồm tiền tố job, bước và giờ của `gh`): secrets 413, event-catalog 9960, booking 6560, payment 7060, seat-inventory 8160, gateway lần 2 8060 ký tự; mọi giá trị dưới 100000. Log booking trên CI có 4028 dòng.
+- Bài học (inferred): lỗi tải phụ thuộc thoáng qua nên chạy lại trước khi tìm lỗi mã; không có kiểm tra tự động nào phân biệt hai loại đỏ này.
+
+## Task 10 – Tài liệu, bộ test cuối, chạy lại verify, Errata 4b-2 (2026-12-27)
+
+Nhánh `feat/phase4b2-wiring`, HEAD lúc bắt đầu `fe0cf86`. Task này chỉ đổi tài liệu (và một dòng `.gitattributes`); không đổi mã Java, nên không có răng theo nghĩa đột biến: thay vào đó là kiểm chéo từng con số (mục cuối). Mọi số dưới đây lấy từ output lệnh chạy trong cây này trừ khi ghi khác.
+
+### Commit riêng: `.gitattributes` ép LF cho `*.sh` (measured)
+
+- Trước: `git ls-files --eol "*.sh"` ra bảy script, mỗi cái `i/lf w/lf attr/` (không thuộc tính). Một máy có `core.autocrlf=true` có thể checkout script với CRLF và làm hỏng nó (phát hiện ở Task 9, mục Chưa kiểm).
+- Thêm một dòng `*.sh text eol=lf` vào `.gitattributes`, rồi `git add .gitattributes && git add --renormalize .`: `git diff --cached --name-only` chỉ ra `.gitattributes`; `git status --short` chỉ ra `M  .gitattributes`; `git diff --name-only` rỗng (không tệp nào khác đổi). Sau: bảy script cùng `i/lf w/lf attr/text eol=lf`. `graphify update .` không đổi gì trong `graphify-out`. Commit `f2c9224` `build: check shell scripts out with LF line endings`, tách khỏi commit tài liệu.
+
+### Bộ test cuối (measured, `bash /tmp/tp-4b2/bg.sh t10all test`, toàn reactor, chạy nền, sau commit `.gitattributes`)
+
+```
+exit=0
+Tests run: 62,  Failures: 0, Errors: 0, Skipped: 0   libs/messaging
+Tests run: 7,   Failures: 0, Errors: 0, Skipped: 0   gateway
+Tests run: 36,  Failures: 0, Errors: 0, Skipped: 0   event-catalog
+Tests run: 110, Failures: 0, Errors: 0, Skipped: 0   seat-inventory
+Tests run: 97,  Failures: 0, Errors: 0, Skipped: 0   payment
+Tests run: 545, Failures: 0, Errors: 0, Skipped: 0   booking
+BUILD SUCCESS   Total time: 08:21 min
+```
+
+- Tổng **857** (62 + 7 + 36 + 110 + 97 + 545; tính). Mốc Task 0 là 293: cộng thêm 564 = gateway 3 (Task 8: 4 trước task, 7 sau) + seat-inventory 9 (101 thành 110) + payment 7 (90 thành 97) + booking 545 (mới hoàn toàn); 293 = 62 + 4 + 36 + 101 + 90 (tính). Các lớp mới ở hai service kia (measured, surefire của lần chạy này): seat-inventory `BookingCommandsPactTest` 3 và `InventoryReplyPactVerificationTest` 6; payment `BookingCommandsPactTest` 3 và `PaymentReplyPactVerificationTest` 4.
+- Thời gian từng module (measured, Reactor Summary): messaging 01:23 min; gateway 14.540 s; event-catalog 24.692 s; seat-inventory 02:13 min; payment 02:31 min; booking 01:33 min.
+- **Dòng log dài nhất của `t10all.log`: 639 ký tự** (`awk`; log dài 390680 byte); giới hạn 100000.
+- Sau lần chạy: `git status --short` rỗng và `git diff --exit-code -- pacts` thoát 0. Lần này không có dương tính giả ở `pacts/` trên Windows (xem Task 7a, mục Chạy pact nhiều lần).
+
+### Chạy lại các script verify trên stack thật (measured)
+
+Stack lõi đang chạy (chín container `ticketpool-*`; `ziptrip-*` không đụng). `source /tmp/tp-4b2/env.sh` cho `PAYMENT_HOST_PORT=18083` và `BOOKING_HOST_PORT=18084`. Mỗi lần reset đi theo `docs/runbooks/reset-inventory.md` với `--profile core`: `DROP DATABASE inventory WITH (FORCE)`, `CREATE DATABASE inventory OWNER inventory`, rồi `restart seat-inventory` (chỉ container đó), chờ 30 s. Script `/tmp/tp-4b2/t10-reset.sh` ngoài repo. Trạng thái trước: tồn kho AVAILABLE 199, SOLD 9 (còn lại từ Task 9); booking 9 CONFIRMED, 4 CANCELLED, 114 FAILED, 0 `attention`.
+
+| Thứ tự | Script | Dòng cuối script in | exit | Giây | Dòng output dài nhất |
+|---|---|---|---|---|---|
+| 1 | `verify-phase1.sh` | `PASS phase 1` | 0 | 2 | 12 |
+| (reset 1) | | | | | |
+| 2 | `verify-phase3.sh` | `PASS phase 3 api` | 0 | 5 | 16 |
+| (reset 2) | | | | | |
+| 3 | `verify-phase4a.sh` | `PASS phase 4a messaging` | 0 | 163 | 23 |
+| 4 | `verify-phase4b1.sh` | `PASS phase 4b-1 payment` | 0 | 71 | 23 |
+| (reset 3) | | | | | |
+| 5 | `verify-phase4b.sh` | `PASS phase 4b booking` | 0 | 26 | 168 |
+| (reset 4, cuối) | | | | | |
+
+- `verify-phase4b.sh` in năm dòng `PASS case 1` đến `PASS case 5` trước dòng cuối: ca 1 CONFIRMED, ghế C:4:16 bán, payment CHARGED 2500; ca 2 FAILED CARD_DECLINED, ghế C:4:15 về AVAILABLE; ca 3 replay trả cùng id, thân khác 422 `IDEMPOTENCY_KEY_REUSED`, một dòng; ca 4 truy cập 404, 200, 401 và 403 như script khẳng định, và không có booking nào cho ghế C:4:13; ca 5 CANCELLED khi PAYMENT_PENDING, ghế C:4:12 về AVAILABLE, payment VOIDED. Mỗi lần chạy bán đúng một ghế (E21).
+- **Thứ tự đúng, không script nào lỗi vì trạng thái script khác để lại** (nên không sửa runbook hay script). Cả ba script dùng tồn kho (`verify-phase3.sh`, `verify-phase4a.sh`, `verify-phase4b.sh`) tự gọi `POST /api/inventory/events/<id>/open` nên chạy được ngay sau reset (đọc ở mã, và đúng ở lần chạy); `verify-phase1.sh` và `verify-phase4b1.sh` không đụng tồn kho. Thứ tự và vị trí reset theo lời giao việc; tôi không thử bỏ reset nên "cần reset" không được đo (inferred: `verify-phase4b.sh` tự chọn ghế AVAILABLE từ snapshot, nên chắc không đòi).
+- **Bốn lần reset (measured):** `Started SeatInventoryApplication in` 5.867, 5.576, 5.098 và 5.816 s; dòng đó hiện 7, 7, 6 và 7 s sau khi lệnh `restart` trả về; `select count(*) from seat` ra 0 sau cả bốn. Runbook ghi "khoảng 15 s" và đúng với số đo này (một dòng log `Started`, không phải consumer đã nhận partition); tôi chờ 30 s trước các script dùng Kafka và không đổi runbook.
+- **`--profile core` không cần cho `exec` và `restart` container đã chạy** (measured: `docker compose ... exec -T postgres psql ... -c "select 1"` không có `--profile` ra 1; `restart seat-inventory --dry-run` không có `--profile` in Restarting rồi Started; `config --services` không có `--profile` in rỗng, có `--profile core` in chín service). Tôi giữ `--profile core` (không hại).
+- **Trạng thái cuối (measured, sau reset 4, không chạy gì bán hay giữ ghế sau đó):** `select count(*) from seat` ra 0 (chưa mở bán); `verify-phase4a.sh` tự mở bán rồi cần A:1:1 AVAILABLE, nên sẽ qua (**inferred** từ mã script; không chạy lại sau reset cuối theo chủ ý, vì nó giữ và nhả ghế). Booking: 5 CANCELLED, 10 CONFIRMED, 116 FAILED, 0 `attention`, outbox 0 chưa gửi trên 529 dòng; `RestartCount` 0 và `OOMKilled` false cho booking, gateway, seat-inventory và payment.
+- **Bộ nhớ, một lần `docker stats --no-stream` ngay sau reset cuối (ngoài phương pháp của runbook; 03:20:21Z):** booking 377.3 MiB (73.70%); gateway 284.3 MiB (55.52%); seat-inventory 351.8 MiB (68.71%); payment 333.6 MiB (65.15%); event-catalog 309.4 MiB (60.42%). Không đọc nào của booking vượt 79.11% (405.1 MiB, Task 8), con số cao nhất đã ghi cho container này; câu "đọc cao nhất" ở README và trang kiến trúc vì vậy giữ 79.11%.
+
+### Đối chiếu Errata E1 đến E21 với mã (đọc mã chỉ-đọc, cộng đọc lại)
+
+Một tác tử con chỉ-đọc (không chạy mvn, docker hay git ghi) đối chiếu từng mục của sổ với mã đã merge và trả bảng kèm `file:dòng` (**reported**); tôi đọc lại trực tiếp các điểm quyết định: `RequestHash.of`, `SagaRunner.logIgnored` và `isAnomaly`, `Caller.of`, `BookingService.cancel`, `BookingController` (`consumes`, `produces`), `application.yaml` (multipart và thân form), tên các test của `AcceptNegotiationTest`, `OutboxBookingOutbox` (khóa là id booking), `deploy/compose/compose.yaml` và `application.yaml` của gateway (measured). Kết quả: **14 mục khớp, 7 mục khác kế hoạch** (E8, E9, E10, E11, E13, E14, E19); lời trong khối `## Errata 4b-2` của ADR 0008 là lời theo mã. Thêm E22 và E23 (không có trong kế hoạch).
+
+| Mục | Kế hoạch ghi | Mã làm |
+|---|---|---|
+| E8 | cặp bị bỏ qua ghi INFO, WARN cho ba cặp | thêm ERROR cho `RefundFailed` bị bỏ qua khi FAILED, EXPIRED, CANCELLED (sau review PR A); không thử lại, không `attention` |
+| E9 | 1 đến 8 ghế, khóa 1 đến 100, token tối đa 50 | chặt hơn: không toàn khoảng trắng, không surrogate lẻ, không U+2028 và U+2029; số ghế tối đa lấy từ `booking.max-seats`; lý do từ chối là văn bản cố định |
+| E10 | ghế nối bằng `","` | nối bằng xuống dòng (`["a,b"]` khác `["a","b"]`) |
+| E11 | thiếu email: vẫn tạo, NULL | thêm: email không dùng được cũng NULL; `sub` không dùng được là 401 `INVALID_TOKEN` |
+| E13 | 404 cho không phải chủ | 404 cho không phải chủ và không phải `admin`; `admin` hủy được |
+| E14 | cô lập dòng lỗi như F3 | `deadline_at = now() + 60 s` chỉ khi dòng còn đến hạn; hai dòng ERROR khi lùi hạn cũng hỏng; `runOnce` trừ dòng kẹt |
+| E19 | bốn file, chỉ trường consumer đọc | provider trả `MessageAndMetadata`: topic cũng được kiểm |
+
+Ba mục khớp nhưng có vế chưa đo: E6 (trần 5 "trong vài giây" với `test_refund_fails`: chỉ đo với peer giả, `SimulatedAttentionTest`, 28,6 s cho hai ca), E20 (cả đường hold sắp hết qua job: **inferred**; `SimulatedPaymentTimeoutTest` dùng hold năm 2099), E21 ("đúng một ghế mỗi lần chạy" đọc từ script; lần chạy ở trên in ghế C:4:16 bán).
+
+**Một chỗ ghi chú của người điều phối không khớp mã.** Ghi chú giao việc nói "thứ tự 404 trước handler cho `Accept` không đáp ứng được". Mã và test nói **406 trước handler** (`produces` ở cấp lớp `BookingController`; `AcceptNegotiationTest.anAcceptTheResponseCannotSatisfyIsRefusedBeforeAnythingIsWritten` và `anUnsatisfiableAcceptDoesNotCancelAndTheBookingCanStillBeCancelled`): mục "Sau review đối kháng PR A", mục 7, đo rằng với `Accept` không đáp ứng được, mọi đường của controller trả 406 trước handler, kể cả nơi trước đó là 404 (GET booking không có với `Accept: application/xml`: 404 thành 406). Tôi không tìm được chữ "404 trước handler" ở đâu trong `docs/`, `README.md` hay `services/` (`grep -rn -i` trên `*.md` và `*.java`: 0 kết quả), nên coi đó là ghi chú nhầm chứ không phải một quyết định của tài liệu. E23 của ADR 0008 ghi 406. Test chỉ chạy trên MockMvc; `WireEdgeTest` không có ca `Accept`.
+
+Một chỗ nữa chỉ có ở lời giao việc: "JSON-only consumes/produces" là hai điều khác nhau trong mã: `consumes = application/json` chỉ ở `POST` tạo, còn `produces = application/json, application/problem+json` ở cả lớp. E22 ghi đúng như vậy.
+
+### Kiểm chéo tài liệu (measured)
+
+- **Ba câu cũ mà bước (5) của Task 10 trong kế hoạch bảo `grep` tìm** (lệnh và câu nằm ở dòng 490 và 492 của kế hoạch; ADR này không chép lại để chính nó không khớp lệnh đó). Trước khi sửa (`git grep` trên `f2c9224`, loại `docs/superpowers`): đúng lệnh của kế hoạch khớp **hai** chỗ, `README.md` dòng 104 (mục giới hạn) và `docs/architecture/README.md` dòng 28 (nhãn nét đứt của sơ đồ). **Lệnh của kế hoạch mù với ba dòng khác nói cùng một điều**: dòng "Chưa có" tiếng Việt của `README.md` (dòng 115; hai dấu sao đậm nằm giữa dấu hai chấm và chữ nên mẫu không khớp), đoạn nét đứt của `docs/architecture/README.md` (dòng 36) và nhãn viết hoa chữ B của `docs/architecture/phase-4b1-payment.md` (dòng 11). Vì vậy "0 kết quả" của lệnh đó không chứng minh các dòng ấy đã được sửa: ba dòng đầu tôi sửa bằng cách đọc `README.md` và `docs/architecture/README.md` (measured: `git grep` trên `f2c9224`), dòng 11 của trang 4b-1 còn lại. Đây là lỗi của kế hoạch. Sau khi sửa, chạy đúng lệnh của kế hoạch trên `README.md` và `docs/`: còn bốn kết quả, cả bốn trong `docs/superpowers/plans/` (hai trong kế hoạch 4b-1, hai trong chính kế hoạch 4b-2); loại `docs/superpowers` bằng `--exclude-dir=superpowers`: **0 kết quả**. Lệnh gốc không loại thư mục đó nên luôn dương tính; lệch nhỏ so với kế hoạch.
+- **Tìm rộng hơn** các câu cùng nghĩa (không phân biệt hoa thường, trên `README.md` và `docs/` không kể `docs/superpowers`): còn đúng một trang nói booking như thứ chưa có: `docs/architecture/phase-4b1-payment.md` (dòng 3 và dòng 11). Đúng cho thời điểm 4b-1; không sửa vì nằm ngoài danh sách file của Task 10. Regex rộng còn khớp giả một dòng của ADR 0009 (dòng 100: nhắc "booking ở 4b-2 sẽ dùng lại" một bộ xử lý lỗi; lời về tương lai của 4b-1, ADR lịch sử không sửa). Các file mới của task không khớp.
+- **Con số trong tài liệu mới** (script `/tmp/tp-4b2/t10-numcheck.js <adr> <tệp>...`, ngoài repo: lấy mọi số từ ba chữ số trở lên, mọi số có dấu chấm, dấu phẩy hoặc phần trăm, và kiểm `includes` trong ADR này): mỗi số trong trang kiến trúc `docs/architecture/phase-4b2-booking.md` thuộc loại đó (35 số) có trong ADR này (0 số thiếu; lần đầu thiếu "0006" của ADR 0006, nay có ở mục Kết luận). Các số một và hai chữ số đọc tay đối chiếu: số giây và số lần của hạn (30, 120, 30, 5, 50, 60) với `application.yaml` của booking; số partition (3, 3, 3, 1) với `PaymentTopicsConfig` (3 và 3), ADR Task 4 và Task 8 (booking.events 3, hai DLT 1); 6, 4, 3, 3 và 16 với các mục Task 7a, 7b; 7 và 36 với bảng bộ test ở trên. Phép kiểm này chỉ chứng minh con số có mặt trong ADR, không chứng minh nó đứng đúng chỗ.
+- **`docs/runbooks/resource-baseline.md`, mục `## booking (phase 4b-2)`** (đã có từ Task 9; Task 10 chỉ kiểm lại): đọc lại từng số của mục này (script `t10-numcheck.js` cho 70 số; 48 có mặt trong ADR này, gồm mọi số của hàng booking và của các lần đọc phụ, đoạn Task 8, 9526 dòng log, 434 và 454 dòng outbox, 2753 MiB của ADR 0008). 22 số còn lại là cột của tám container khác (phần trăm, MiB trước tải của kafka, keycloak, postgres, redis, giới hạn 768) và 32.4: kiểm bằng tính (measured trên chính bảng): phần trăm bằng MiB chia giới hạn, lệch nhỏ hơn 0.012 điểm phần trăm ở cả 18 ô (do làm tròn MiB); cột tổng 2698.816 và 2733.331 MiB, làm tròn đúng 2698.8 và 2733.3 của ADR; cột `peak / limit` bằng ô lớn hơn của hai ô ở cả chín hàng; 32.4 = 409.6 − 377.2. **Không có số nào lệch ADR.** Một chỉnh lời duy nhất, không đổi số: "32.4 MiB under the limit" thành "under that 409.6 MiB line" (con số là khoảng cách tới ngưỡng 80 phần trăm, không tới giới hạn 512 MiB). Mẫu đọc sau reset cuối ở mục Task 10 là ngoài phương pháp nên không vào bảng.
+
+### Lệch so với kế hoạch ở Task 10
+
+- **Bước (5), `grep`:** loại `docs/superpowers` (xem trên). **Reset:** theo runbook, thêm `--profile core` và `source /tmp/tp-4b2/env.sh` và chờ 30 s; `--profile core` hóa ra không cần cho `exec` và `restart` (measured, trên); runbook không đổi (nằm ngoài danh sách file).
+- **Danh sách file:** thêm ngoài kế hoạch, vì chúng còn nói điều đã sai: badge và sơ đồ của `README.md`, hàng 4c thành `next`, bullet Pact, câu "Only seat-inventory and payment use Kafka", dòng tiếng Việt "Hiện có" và "Giới hạn thật"; trong `docs/architecture/README.md` còn tiêu đề, đoạn nét đứt, bản đồ code và danh sách ADR. Không đụng `docs/runbooks/reset-inventory.md`, `phase-4b1-payment.md` hay script.
+- **Errata:** thêm E22 (chỉ JSON, multipart và thân form tắt) và E23 (`Accept` không đáp ứng được là 406) ngoài sổ E1 đến E21; bảy mục E sửa lời theo mã (bảng trên). Mỗi mục là một đến ba câu thay vì "một đoạn ngắn"; E13 và E14 dài hơn vì mang quyết định.
+- **Sơ đồ:** kế hoạch ghi "sequence: vui, declined, hủy"; trang vẽ hai sơ đồ tuần tự: một cho đường vui và thẻ bị từ chối (khối `alt`), một cho hủy khi PAYMENT_PENDING. Chưa render thử (không có `mmdc`; không cài gói nào vì ổ C đầy 99%).
+- **Ghi chú giao việc và mã không khớp ở một chỗ:** 406, không phải 404, trước handler (xem trên).
+- **Không đo:** thời lượng task (kế hoạch ước M, khoảng 30 phút).
+
+## Lần chạy CI đầu tiên của PR B (2026-12-27)
+
+Đọc lại bằng `gh` (chỉ đọc), nhãn measured. PR #5 (https://github.com/Luvannie/TicketPool/pull/5), head `2f55b43`, mở 2026-12-27T03:38Z.
+
+- **Bảy job đều `success`, không bước nào khác `success` (measured, `gh pr checks 5`, `gh run view <id> --json jobs`):** gateway (2 phút 0 s), web (13 s), event-catalog (2 phút 27 s), booking (5 phút 7 s), seat-inventory (5 phút 48 s), payment (5 phút 40 s), secrets (gitleaks, 8 s). Thời gian là `startedAt` đến `completedAt` của job. Lần này gateway xanh ngay lần chạy đầu (không có lỗi tải Maven Central như ở PR A).
+- **Số test trên Linux bằng số test cục bộ (measured, `grep "Tests run:"` trong log của từng run):** gateway 7, event-catalog 36, seat-inventory 62 (messaging) + 110, payment 62 + 97, booking 62 + 545; mọi dòng `Failures: 0, Errors: 0, Skipped: 0`.
+- **Bốn file pact mới chạy lần đầu trên Linux và bước `git status --porcelain -- pacts | tee /dev/stderr | (! grep .)` xanh ở booking, seat-inventory và payment (measured, danh sách bước của từng job):** ba module cùng chạy test consumer ghi lại `pacts/` rồi bước đó thấy không file nào đổi. Vì vậy trên Linux pact-jvm ghi ra đúng các byte đã commit (kể cả dòng cuối, nơi Windows ghi thêm một CR): dương tính giả của máy Windows ở Task 7a và 7b không xảy ra ở CI. `payment.yml` chạy bước mới này lần đầu và xanh; bộ lọc `pacts/**` của nó làm workflow chạy cho PR này (measured: run payment có mặt trong danh sách).
+- **Provider verify chạy trên Linux:** `InventoryReplyPactVerificationTest`, `PaymentReplyPactVerificationTest` và `BookingCommandPactVerificationTest` nằm trong 110, 97 và 545 test xanh ở trên (không đọc tên từng test trong log; **inferred** từ việc `mvn verify` chạy mọi lớp test và không có lớp nào bị bỏ qua: `Skipped: 0`).
+- **`docker build` và `trivy image scan` xanh cho gateway (image có route mới), booking, payment, seat-inventory và event-catalog (measured, danh sách bước).** Trivy chạy với `--severity CRITICAL,HIGH --ignore-unfixed` như các workflow cũ.
+- **Workflow `web` (13 s) chạy vì `pacts/**` đổi và xanh, kể cả bước "Pact files unchanged and tracked" (measured).**
+- **Dòng log dài nhất trong log CI của từng run (đã kèm tiền tố của `gh`, khoảng 60 ký tự): 404 (web), 7964 (event-catalog, seat-inventory, payment), 8364 (booking), 10064 (gateway); mọi giá trị dưới 100000 (measured, `awk` trên `gh run view --log`). Các dòng dài nhất (đọc 170 ký tự đầu ở payment, gateway và booking, measured) là thanh tiến trình tải cơ sở dữ liệu lỗ hổng của `trivy image scan` (ký tự CR cập nhật thanh, `gh` nối thành một dòng), không phải dòng của test (log test booking cục bộ dài nhất 639).
+
+## Kết luận phase 4b-2 (2026-12-27)
+
+Nhãn như đầu file. Hai PR: PR A (Task 0 đến 6, `7919ca0` trên main, CI xanh sau một lần chạy lại vì lỗi 429 của Maven Central) và PR B (Task 7a đến 10, nhánh `feat/phase4b2-wiring`; CI của nó do người điều phối ghi thêm).
+
+### Bộ test và verify
+
+- Bộ test toàn reactor 857 (62, 7, 36, 110, 97, 545), 0 lỗi, `Total time: 08:21 min` (measured, mục trên). Năm script verify PASS liên tiếp với reset tồn kho giữa chúng (measured, mục trên). Dòng log dài nhất của lần chạy đủ 639 ký tự.
+- booking có 545 test; trong đó `SagaTableTest` 137 (112 cặp + 24 ca ranh giới + 1 test phủ), `WireEdgeTest` 13 (Tomcat thật), `AcceptNegotiationTest` 12, `JwtRoleWiringTest` 12, ba lớp `Simulated*` 4 test.
+- Message Pact: bốn file, **16 interaction** (6 `booking-seat-inventory`, 4 `booking-payment`, 3 `seat-inventory-booking`, 3 `payment-booking`; measured ở Task 7a và 7b, đếm bằng `grep -c '"description"'`). Provider verify bằng handler thật và dòng outbox thật và so cả topic.
+- Bộ nhớ booking: 377.2 MiB (73.68%) sau hai lần chạy và tải 100 booking `test_declined` (Task 9); các lần đọc sớm hơn của cùng container 399.8 MiB (78.08%) và 405.1 MiB (79.11%) là hai số cao nhất, cách ngưỡng 80% (409.6 MiB) 9.8 và 4.5 MiB. Nói cả hai: bảng là một mẫu, không phải cận.
+
+### Lệch so với ADR 0008 (đã ghi ở từng Task, tóm tắt; khối `## Errata 4b-2` của ADR 0008 là bản đầy đủ)
+
+Không đổi bảng saga, thiết kế mục 5 đến 9 hay hợp đồng thông điệp của ADR 0006 (bao thư, outbox, inbox, DLT): `git diff c2bd458..HEAD -- libs` rỗng, và hai service kia chỉ đổi Dockerfile (một dòng `COPY`), pom và test (measured: 8 tệp, 470 dòng thêm). Giữ nguyên:  8 trạng thái, 112 cặp, `LockedBooking` là đường duy nhất tới outbox, hạn cho mọi trạng thái chờ, trần 5 rồi `attention`. Phần bổ sung và lệch: (1) `/api/bookings` thay cho `/bookings` (E1); (2) ba topic booking phải khai báo (E2); (3) trả lời cho booking không có dòng (E3); (4) cột `trace_id` (E4); (5) nghĩa của `attempts` và mép của trần (E5 đến E7); (6) mức log, kể cả ERROR cho `RefundFailed` sau khi kết thúc (E8); (7) giới hạn đầu vào, hash ghế nối bằng xuống dòng, danh tính từ token và 401 `INVALID_TOKEN` (E9 đến E11); (8) bảo mật và hủy, `admin` hủy được (E12, E13); (9) cô lập dòng lỗi của job (E14); (10) một listener cho hai topic, giải mã trước transaction (E15); (11) cổng Compose (E16); (12) Pact: bốn file và topic được kiểm (E19); (13) chỉ JSON, multipart và thân form tắt (E22); (14) `Accept` không đáp ứng được là 406 trước handler (E23); (15) `Transition` có `DeadlineRule.UNCHANGED` và `holdExpiresAt` (Task 2) để `PAYMENT_WINDOW` không mất biên khi cột còn NULL (E20).
+
+### Cập nhật cho mục "Chưa kiểm khi viết kế hoạch" (mục đó giữ nguyên văn bản)
+
+1. Mã Java chưa biên dịch: đã biên dịch và chạy, 857 test, 0 lỗi (measured). 2. Pact: hai consumer cùng provider `booking` trong một `@PactFolder` và răng của provider dùng handler thật đã đo ở Task 7a và 7b (mục "Hai file cùng provider"; measured); Linux CI và bước `git status -- pacts` cho bốn file mới: đã chạy ở PR B, xanh (xem "Lần chạy CI đầu tiên của PR B"; measured). 3. Spike B qua Boot: Task 4 đo "topic đến muộn" qua `BookingApplication` thật, 406 đến 558 ms; broker khởi động lại giữa chừng và rebalance nhiều consumer **chưa**. 4. Gateway chuyển `Authorization`: đo ở Task 8 (thân `BOOKING_NOT_FOUND` qua gateway, cho GET và cancel). 5. Bộ nhớ: đo ở Task 9, 73.68% (một mẫu); lần đọc cao nhất cho container này là 79.11%; tổng chín container 2733.3 MiB sau tải. 6. Hình dạng snapshot: `verify-phase4b.sh` chọn ghế từ snapshot và PASS ở Task 9 và Task 10 (measured). 7. Thời lượng task: không đo. 8. `RefundFailed` gửi lại tức thì: đo chỉ với peer giả (`SimulatedAttentionTest`, 28,6 s cho hai ca); thông lượng của job hạn và relay không đo. 9. `admin` đọc và hủy: có test MockMvc với token giả (`AccessTest`: đọc, hủy, và bị từ chối khi tạo), chưa với Keycloak thật vì realm không có user admin; `contactEmail` thiếu: có test ở `CreateBookingTest` (MockMvc, bob không có claim email), chưa có ca nào qua Tomcat. 10. Mốc 293 đo ở Task 0; mốc sau là 857. 11. Kích thước thân: vẫn không có giới hạn (reported, xem dưới). 12. Mã khi upstream từ chối kết nối: đo ở Task 8, 500, nhưng qua `bindToApplicationContext`, **chưa** trên máy chủ Netty thật của container gateway.
+
+Hai mục của người xem xét PR A ("chưa chạy trên một runner GitHub sạch" và "gateway, event-catalog, seat-inventory chưa build image") nay đã trả lời cho các module của PR A bằng CI xanh ở mục "Lần chạy CI đầu tiên của PR A" (measured; gateway sau một lần chạy lại). Image gateway của PR B (route mới) và `docker build` của booking sau Task 8 chưa qua CI; trivy chỉ chạy ở CI, không chạy cục bộ trong task này.
+
+### Chưa kiểm hoặc đã biết nhưng không sửa
+
+- **CI của PR B:** đã chạy, bảy job xanh (bốn file pact mới trên Linux, bước `git status --porcelain -- pacts` của `payment.yml`, `docker build` và trivy của gateway): xem "Lần chạy CI đầu tiên của PR B".
+- **Dương tính giả của `git status --porcelain -- pacts` trên Windows** sau `git checkout` file pact (Task 7a, 7b): CI vẫn chạy lệnh porcelain; trên Linux đã chạy ở PR B và xanh (không có dương tính giả ở đó).
+- **Mở sau review đối kháng PR A** (mục "Sau review đối kháng PR A" của ADR này): A-F1 (50 dòng kẹt cũ nhất bỏ đói dòng khỏe; đề xuất: đếm dòng đã lấy kèm trần số lượt mỗi tick); A-F2 (khóa dòng do phiên ngoài giữ làm job và listener đứng chờ; không `lock_timeout`); B-F5 (Tomcat ghi dòng `Authorization` bị từ chối ở INFO, một lần mỗi JVM); `RefundFailed` đến sau khi booking đã kết thúc chỉ ghi ERROR, không thử lại, không `attention`; hai mục "chưa chứng minh" của người xem xét A: deadlock trong `confirm` của seat-inventory ánh xạ thành `HOLD_EXPIRED` (có thể kết thúc EXPIRED sau khi đã hoàn tiền cho ghế đã bán) và lược đồ không ép "dòng không ở trạng thái cuối thì có hạn hoặc `attention`"; cạn pool Hikari với từ tám giao dịch đồng thời và thứ tự relay khi broker lỗi không được thăm dò; tám luồng của test tạo trùng đi qua MockMvc, không qua Tomcat.
+- **Không có giới hạn kích thước thân yêu cầu** (reported: một thân 3 MB và một trường JSON lạ 25 triệu ký tự đều nhận 202, không OOM hay 500).
+- **Hai lỗi multipart và thân form chỉ được sửa ở booking.** seat-inventory, mà `ProblemAdvice` của booking mô phỏng theo, có thể có cùng hai lỗi 500 và cùng bộ bắt mọi ngoại lệ ghi cả `Throwable`; payment và event-catalog chưa được xét (**inferred**, không thử).
+- **Ba lớp SIMULATED là peer giả**: EXPIRED, hoàn tiền khi hold hết hạn, timeout thanh toán và `attention` không có trong `verify-phase4b.sh`; chưa có kịch bản nào với seat-inventory và payment thật.
+- **500 khi upstream từ chối kết nối** chỉ đo qua `bindToApplicationContext` (Task 8); trên máy chủ Netty thật của container gateway chưa đo.
+- **Bộ giải mã JWT của test là bản giả** (`WireEdgeTest`, `BookingRestTest`): thông báo lỗi thật của bộ giải mã không được kiểm là không chứa token. Đường đọc và hủy của `admin` chỉ có test MockMvc với token giả (`AccessTest`); chưa có với Keycloak thật vì realm không có user admin.
+- **Bộ nhớ** là một mẫu mỗi hàng; hai lần đọc sớm hơn cho booking là 78.08% và 79.11%.
+- **Các sơ đồ Mermaid chưa render thử** (không có `mmdc`; ổ C còn 7.9 GB và đầy 99%; không cài gói nào). Trang `docs/architecture/phase-4b2-booking.md` nói rõ điều đó.
+- `docs/architecture/phase-4b1-payment.md` vẫn mô tả booking như thứ chưa có và vẽ nó nét đứt: đúng cho thời điểm 4b-1, nhưng nằm ngoài danh sách file của Task 10 nên không sửa.
+- Thời lượng task và thông lượng của job hạn và relay của booking không đo.
 
 ## Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại)
 

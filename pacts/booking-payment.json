@@ -1,0 +1,260 @@
+{
+  "consumer": {
+    "name": "booking"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.PaymentReplyPactTest.paymentFailedCarriesItsCode(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "code": "CARD_DECLINED"
+          },
+          "type": "PaymentFailed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a PaymentFailed reply",
+      "key": "616720f5",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.code": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "payment.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.PaymentReplyPactTest.paymentRefundedNeedsNoMoreThanTheBookingId(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001"
+          },
+          "type": "PaymentRefunded"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a PaymentRefunded reply",
+      "key": "558f998f",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "payment.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.PaymentReplyPactTest.paymentSucceededNeedsNoMoreThanTheBookingId(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001"
+          },
+          "type": "PaymentSucceeded"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a PaymentSucceeded reply",
+      "key": "8bdd4d2b",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "payment.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.booking.pact.PaymentReplyPactTest.refundFailedCarriesItsCode(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "code": "REFUND_REJECTED"
+          },
+          "type": "RefundFailed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a RefundFailed reply",
+      "key": "944ec805",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.code": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "payment.replies"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "payment"
+  }
+}
