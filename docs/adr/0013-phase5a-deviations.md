@@ -464,9 +464,77 @@ The script that produced this was run three times: the first two stopped on Wind
 
 ## Task 7
 
-(not started)
-
 Requirement carried from Tasks 5 and 6 (written by Task 6): the reconnect after `resync TOKEN_EXPIRED` must never reuse a token whose `exp` has passed. Realtime accepts a token up to 60 s past its `exp` (the decoder skew, measured in Task 5) and then ends the stream at once with `TOKEN_EXPIRED`; the gateway very likely accepts it too (inferred, not measured), so a client that reconnects with the same token loops with no pause. Reconnect only with a token whose `exp` is still in the future (wait for the renewed one), and test it (Task 7 `reconnect`/`seatStream`, Task 8 `aTokenExpiredResyncReconnectsAtOnce...`).
+
+Web SSE reader, 2026-12-27, branch `feat/phase5a-realtime` on top of the Task 6 commit. Web only: `web/src/realtime/{sseParser,seatStream,reconnect}.ts`, their tests, `frames.fixture.ts`, `streamLayer.test.ts`, and the `paths` of `.github/workflows/web.yml`. No component, `usePolling`, auth, `package.json` or lock file touched (`git diff --stat` on both is empty, measured).
+
+**Counts (measured, `npx vitest run` in `web/`):** before any edit **22 files, 496 tests** (the baseline Task 0 did not record for the web); after **26 files, 546 tests, 0 failed** (4 new files, 50 new tests: `sseParser.test.ts` 9, `seatStream.test.ts` 29, `reconnect.test.ts` 10, `streamLayer.test.ts` 2). `npm run typecheck`, `npm run lint` and `npm run build` exit 0 (measured; oxlint prints nothing when clean). `npm run test:pact` was not run (nothing it covers changed). No Maven or Docker run in this task. Longest line of the full `vitest` log: **131 characters** (awk, measured; limit 100000).
+
+### Red run (measured)
+
+Order: stub modules with the plan's signatures first (a parser that ignores input, a reader that answers `{ kind: 'error' }`, a backoff that returns 0), then the tests, then the code. So the reds are for behaviour, not for a missing import. Against the stubs: 4 files, 50 tests, **48 failed, 2 passed**; the two that passed are the `streamLayer` tests (they only read import lines, which the stubs already satisfy). With the code: 50 of 50 green on the first run (measured); the teeth below are what shows the tests can fail.
+
+### Teeth (measured; the new files were `git add`ed first, because `git diff` of an untracked file is always empty; after every mutation the file was written back from the text read before and `git diff --stat` on it was empty)
+
+| Mutation | Red tests |
+|---|---|
+| **Plan:** drop the `Authorization` header | `sendsBearerAndTheD12AcceptHeaderAndNoTokenInTheUrl` (1) |
+| **Plan:** remove the CR handling | `handlesCrLf`, `yieldsExactlyTheGoldenFramesWhenTheBytesAreCutAtEveryPossibleOffset` (2) |
+| `TextDecoder` without `{ stream: true }` | `decodesALetterThatTheNetworkCutInTheMiddleOfItsBytes` (1; the golden file is ASCII and stays green: only a non-ASCII frame cut inside a letter shows it) |
+| the watchdog is not re-armed by a chunk | `aByteBeforeTheDeadlineExtendsIt` (1) |
+| no cancel of the reader or body on any end | 12: the four resync reasons, `neverRejects`, stale, the five 401/503/406/500 cases that have a body, abort (the bare 401 and 403 have no body to release and stay green) |
+| no abort of the internal controller | `aConnectThatNeverAnswersIsStaleAndIsAbortedOnTheWire`, `abortingTheSignalEndsItWithoutAnError` (2) |
+| the watchdog is armed after the fetch, not before | `aConnectThatNeverAnswersIsStaleAndIsAbortedOnTheWire` (1) |
+| frames after the end are still delivered | `deliversNothingThatSitsBehindTheResyncInTheSameChunk`, `deliversNothingAfterTheCallerAbortedInsideOnFrame` (2) |
+| abort ends as `error` | 3 (`abortingTheSignal...`, `aResponseThatArrivesAfterTheAbortIsLetGo`, `deliversNothingAfterTheCallerAborted...`) |
+| a response that arrives after the end is not cancelled | `aResponseThatArrivesAfterTheAbortIsLetGo` (1) |
+| a mid-stream read error ends as `closed` | `endsWithErrorWhenTheStreamErrorsMidway`, `neverRejects` (2) |
+| stale ends as `closed` | 3 stale tests |
+| the token in the URL | `sendsBearerAndTheD12AcceptHeaderAndNoTokenInTheUrl` (1) |
+| a block without data counts as a frame | `aBlockWithoutDataIsNotAFrameAndItsEventNameDoesNotLeakIntoTheNextOne` (1) |
+| the unterminated tail of a chunk is dropped | 6 (golden at every offset, the multi-byte test, character split, CRLF, comments, multi-line data) |
+| `afterStream` treats every stream as stable (reset on every `ready`) | 3, among them `aStreamThatKeepsDroppingNeverHoldsMoreServerSlotsThanThePerUserCap` |
+| `mayOpenStream` ignores the spent token | `doesNotOpenAgainWithTheTokenTheServerJustEnded...`, `neverSendsTheTokenTheServerJustEndedAStreamWith` (2) |
+| `mayOpenStream` mixes seconds and milliseconds | 30: 27 of the 29 reader tests (every token is refused as expired; `aSignalThatIsAlreadyAbortedOpensNothing` and `neverSendsATokenThatIsPastItsExpiry` stay green) and 3 of the 4 `mayOpenStream` tests (`doesNotOpenWithoutAnExpiryOrAToken` stays green) |
+| the reader skips the token check | `neverSendsATokenThatIsPastItsExpiry`, `neverSendsTheTokenTheServerJustEndedAStreamWith` (2) |
+| jitter not clamped | `isNeverBelowOneSecondNorAboveTheCapPlusJitterWhateverTheInput` (1) |
+| `seatStream.ts` imports `useSessionGuard` | both `streamLayer` tests (2) |
+
+Every mutation turned at least one named test red; none was green (21 mutations, measured).
+
+### Requirements carried from Tasks 5 and 6, and where they are enforced
+
+- **(a) never reconnect with a token past its `exp`.** `openSeatStream` refuses at the door: `mayOpenStream` (in `reconnect.ts`) needs `expires_at` more than `TOKEN_MIN_LIFE_MS` (5 s) ahead, treats a missing or NaN `expires_at` as "do not connect", reads `expires_at` in **seconds** (the oidc-client-ts unit) against `Date.now()` in ms, and does not accept `spentToken`, the token the last `resync TOKEN_EXPIRED` ended. The second condition is there because a client clock that runs behind the server's still calls the old token valid (Task 5 item 6: a token that had expired 30 s earlier opened a stream, measured; the 60 s tolerance is the decoder default); tests: `opensOnlyWithATokenThatIsStillAheadOfItsExpiry`, `readsExpiresAtAsSecondsNotMilliseconds`, `doesNotOpenWithoutAnExpiryOrAToken`, `doesNotOpenAgainWithTheTokenTheServerJustEnded...`, and the two `neverSends...` tests on the reader. The refused call sends nothing and resolves `{ kind: 'expired' }`.
+- **(b) the reconnect backoff must not churn slots.** `afterStream(attempt, livedMs, random)` returns the delay and the next attempt count; the count starts over only after a stream that stayed up `STABLE_STREAM_MS` (30 s). `aStreamThatKeepsDroppingNeverHoldsMoreServerSlotsThanThePerUserCap` simulates one hour of streams that live 0.2, 2, 10 and 29 s, each slot held 30 s after the drop (**a model**: the 21.5 s of Task 6 is one sample, 30 s is two heartbeats, inferred), with jitter 0 and 1: at most 9 slots at any moment (the test bounds it below the cap of 10); the same model with "reset on every `ready`" (D8 as written) reaches 10 or more (asserted in the same test). I did not print the exact maxima.
+- **(c) 401, 403, 503, 406 are "not live" and never sign out.** `seatStream.ts` reads the status and nothing else (it does not read the body, so a bare and a problem+json answer are the same) and returns `{ kind: 'http', status }`; `endsWithHttpStatusFor` runs 401 and 403 bare, 401, 503 NOT_READY, 503 STREAM_CAPACITY, 406 and 500 as problem+json (the five with a body also show the body was cancelled). `streamLayer.test.ts` fails if `sseParser.ts`, `seatStream.ts` or `reconnect.ts` import anything but each other, or if any of them or `useSeatStream.ts` (when it exists) mentions `useSessionGuard`, `signOutLocally`, `api/client` or `ApiError`. Task 8 may need to relax the second list for `useSeatStream.ts` only if it truly needs one of those names, which it should not.
+- **(d) the golden file is the contract.** `frames.fixture.ts` reads `services/realtime/src/test/resources/contract/stream-frames.txt` with `node:fs` through `path.resolve(import.meta.dirname, '../../../services/...')` (works under vitest, measured; the `new URL(..., import.meta.url)` form was avoided on advice, not tried). The five expected frames are written out by hand in the fixture (`goldenFrames`), so no test compares the parser with itself. The parser yields them for the whole text, one character at a time, **every two-way split** (empty first and empty last chunk included), and for the CRLF form of the file at the same splits; `openSeatStream` yields them with the **bytes** cut at every offset and one byte at a time, and for the CRLF form one byte at a time (the every-offset CRLF proof is at parser level only). The byte-level proof belongs to the reader, because the parser takes strings and the cut inside a UTF-8 letter happens in the decoder.
+
+### Deviations from the plan, and decisions where it is silent
+
+1. **`openSeatStream` has three more options and `StreamEnd` a sixth kind** (`{ kind: 'expired' }`): `expiresAtSeconds`, `spentToken?` and `now?`; plus exports `STREAM_ACCEPT`, `STALE_AFTER_MS` (40 000, D3) and `ResyncReason` (`OVERFLOW | RESTART | TOKEN_EXPIRED | SHUTDOWN | UNKNOWN`; a resync with a body that is not JSON, has no `reason` or an unknown one gives `UNKNOWN` and still ends the stream). Reason: requirement (a) as a structure, not as a hook rule.
+2. **`reconnect.ts` exports more than `reconnectDelayMs`:** `afterStream`, `STABLE_STREAM_MS`, `mayOpenStream`, `StreamToken`, `TOKEN_MIN_LIFE_MS`. The jitter formula is not in the plan: `round(base * (1 + 0.2 * clamp(random(), 0, 1)))`, so a NaN or out-of-range `random` cannot make the delay shorter than 1 s or longer than 36 s; NaN and negative attempts count as 0.
+3. **The plan's `onFrame` is given every frame, the `resync` frame included**, and the stream then ends with `{ kind: 'resync' }`; nothing after it in the same chunk is delivered. A caller that wants only the deltas ignores `resync` in `onFrame`.
+4. **Abort ends as `{ kind: 'closed' }`** (the plan's type has no `aborted`); the promise never rejects. A caller that aborted must look at its own signal before it reconnects, because `closed` is also what a server close looks like. An already aborted signal opens nothing.
+5. **The parser splits on LF and removes one trailing CR.** A CR alone is not a line end (the SSE standard allows it; the Spring writer and Tomcat never send it, and the golden file has none). So a CR and an LF in two chunks need no special case.
+6. **The watchdog is armed before the `fetch`** (a connect that never answers also ends as `stale`) and re-armed by every chunk, pings included (a heartbeat resets it; a frame is not needed).
+7. **Test names:** the plan names are used as written; `endsWithResyncOnAResyncFrame` runs once per reason (4 tests), `endsWithHttpStatusFor401And503And406` is `endsWithHttpStatusFor %i (%s)` for 7 cases, and `acceptsAFrameSplitAtEveryCharacterBoundary` also loops over every two-way split. Extra tests the plan does not list: `aResyncWithoutAReadableReasonStillEndsTheStream`, `deliversNothingThatSitsBehindTheResyncInTheSameChunk`, `neverRejects`, `aByteBeforeTheDeadlineExtendsIt`, `aConnectThatNeverAnswersIsStaleAndIsAbortedOnTheWire`, `aSignalThatIsAlreadyAbortedOpensNothing`, `aResponseThatArrivesAfterTheAbortIsLetGo`, `deliversNothingAfterTheCallerAbortedInsideOnFrame`, `decodesALetterThatTheNetworkCutInTheMiddleOfItsBytes`, the parser's `aFrameIsDeliveredAtItsBlankLine...`, `aBlockWithoutData...` and `anUnterminatedFrame...`, the whole `afterStream` and `mayOpenStream` groups, and `streamLayer.test.ts`.
+8. **The four new test files run in the `node` environment** (`// @vitest-environment node`): they need no DOM, and the fake responses are real `Response` and `ReadableStream` objects of Node.
+9. **`web.yml`:** `services/realtime/src/test/resources/contract/**` added to the `paths` of both `push` and `pull_request` (the plan asked for it). The workflow has not run.
+
+### Handoff to Task 8 (requirements the hook must meet; nothing here is built yet)
+
+1. **Do not reset the backoff on `ready`** (D8 says "reset on a good `ready`"). Call `afterStream(attempt, livedMs, Math.random)` when a stream ends and wait the delay it returns; `livedMs` is the time since the `ready` frame arrived, and 0 when no `ready` came: the watchdog starts before the `fetch` and fires at 40 s, longer than the 30 s of `STABLE_STREAM_MS`, so a connect that hangs and never reaches `ready` would otherwise count as stable and reset the backoff every time. Reason: see (b). A `resync TOKEN_EXPIRED` after a long stream is the case D8 wants "at once": that stream lived minutes, so `afterStream` gives attempt 0 and 1 s plus jitter; the hook may skip the delay for that one reason, but only when it has a token that `mayOpenStream` accepts.
+2. **Pass the user's current `access_token` and `expires_at`** and remember `spentToken`: set it from a `resync` with reason `TOKEN_EXPIRED`. On `{ kind: 'expired' }` do not retry on a timer: wait until the token changes. Keep the current token and `expires_at` in a ref: a token change only wakes a loop that is waiting after `expired` or `TOKEN_EXPIRED`, and never restarts a live stream (an effect that depends on the token would close and reopen a healthy stream at every silent renewal, spend a server slot each time and fail `tokenRenewalDoesNotOpenASecondStream`). `AuthProvider` sets the user to null on `addAccessTokenExpired` (read in `AuthContext.tsx`, not run), so if the silent renewal fails the page is signed out anyway.
+3. `openSeatStream` does not read `Retry-After` (the 503 answers carry 5 s); the first backoff steps are 1 and 2 s.
+4. A stream that the client ends (abort, stale, error) keeps its server slot for up to about two heartbeats (Task 5 and 6). Unmounting or switching events inside that window costs a slot of the 10; the hook should abort once, not per render.
+5. The fixture and golden file say nothing about `reason` for unknown values: a server that adds a fifth `resync` reason arrives as `UNKNOWN`; the hook should treat `UNKNOWN` like `RESTART` (reconnect with backoff, new snapshot).
+
+### Not verified in Task 7
+
+- A real browser: `fetch` with a `ReadableStream` body, `TextDecoder` and `AbortController` were exercised only through Node's `Response` and `ReadableStream` under vitest, never against the live stream, the Vite proxy or Chromium. That a cancelled reader really closes the socket in Chromium is not shown (Task 10).
+- That the bytes the Java writer sends are the golden file: the Java tests (Tasks 2 and 5) assert that; this task reads the file only.
+- `npm run test:pact` and the `web.yml` workflow (not run). `streamLayer.test.ts` is a text check on import lines; a dynamic `import()` or a re-export would pass it.
+- The slot-hold model of the simulation (30 s after the drop) is not a measurement.
 
 ## Task 8
 

@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/web.yml": {
-    "mtime": 1797610990.2170842,
-    "seen": 1797731660.838409,
-    "ast_hash": "c4e8c938fdd7ed2d4c34a75d9b5293d1",
+    "mtime": 1798377821.5832644,
+    "seen": 1798377866.6276164,
+    "ast_hash": "c3ad1ce8bf3cbaa625c81aebcb8bfad5",
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798377033.7862506,
-    "seen": 1798377039.5708537,
-    "ast_hash": "fe5867fb82bc73b0ecc25de99c99dd87",
+    "mtime": 1798378026.2461162,
+    "seen": 1798378033.6398478,
+    "ast_hash": "162771cfeb94f144f2df6cc0107e9e54",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2715,6 +2715,54 @@
     "mtime": 1798376199.5052803,
     "seen": 1798376938.7304225,
     "ast_hash": "8defe80563985f8760697d8f7f7b2464",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/frames.fixture.ts": {
+    "mtime": 1798377506.7082126,
+    "seen": 1798377866.676212,
+    "ast_hash": "cbdffc8a4bd2f46875d4450397c469bd",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/reconnect.test.ts": {
+    "mtime": 1798377564.2883255,
+    "seen": 1798377866.6762142,
+    "ast_hash": "86e8ec3b15798c23e8bddcbb60e0a911",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/reconnect.ts": {
+    "mtime": 1798377794.4736457,
+    "seen": 1798377866.676216,
+    "ast_hash": "abaed45e0a339ef219291a390e51728d",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/seatStream.test.ts": {
+    "mtime": 1798377623.925014,
+    "seen": 1798377866.6762173,
+    "ast_hash": "beb6756d701d8e36e97cbb0a4690aef1",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/seatStream.ts": {
+    "mtime": 1798377812.640632,
+    "seen": 1798377866.6762195,
+    "ast_hash": "b58d5446c66152e456a9d67ee0c41a4d",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/sseParser.test.ts": {
+    "mtime": 1798377532.7115266,
+    "seen": 1798377866.6762211,
+    "ast_hash": "ad72e1e0b9250df78e926ecdd22e61b9",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/sseParser.ts": {
+    "mtime": 1798377789.7178397,
+    "seen": 1798377866.676223,
+    "ast_hash": "9860ca9cf2ad98f0fe923854f3150232",
+    "semantic_hash": ""
+  },
+  "web/src/realtime/streamLayer.test.ts": {
+    "mtime": 1798377624.2113924,
+    "seen": 1798377866.6762247,
+    "ast_hash": "e409dc431b9b9c30911188dd7a6db26a",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

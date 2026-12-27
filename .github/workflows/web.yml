@@ -2,9 +2,9 @@ name: web
 on:
   push:
     branches: [main, master]
-    paths: ['web/**', 'pacts/**', '.github/workflows/web.yml']
+    paths: ['web/**', 'pacts/**', 'services/realtime/src/test/resources/contract/**', '.github/workflows/web.yml']
   pull_request:
-    paths: ['web/**', 'pacts/**', '.github/workflows/web.yml']
+    paths: ['web/**', 'pacts/**', 'services/realtime/src/test/resources/contract/**', '.github/workflows/web.yml']
 permissions:
   contents: read
 jobs:
