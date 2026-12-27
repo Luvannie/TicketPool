@@ -95,3 +95,134 @@ describe('usePolling', () => {
     expect(result.current.data).toBe('seats-of-b');
   });
 });
+
+describe('usePolling with stopWhen and refresh', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const done = (r: { data: string | undefined }) => r.data === 'done';
+
+  it('stopWhen stops the timer and keeps the data', async () => {
+    const load = vi.fn().mockResolvedValueOnce('one').mockResolvedValueOnce('done').mockResolvedValue('after');
+    const { result } = renderHook(() => usePolling(load, 1000, '', { stopWhen: done }));
+    await act(async () => {});
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+
+    expect(result.current.data).toBe('done');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('stopWhen also sees the latest error next to the kept data', async () => {
+    const load = vi.fn().mockResolvedValueOnce('one').mockRejectedValueOnce(new Error('gone')).mockResolvedValue('after');
+    const { result } = renderHook(() =>
+      usePolling(load, 1000, '', { stopWhen: (r) => r.error instanceof Error && r.data === 'one' }),
+    );
+    await act(async () => {});
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+
+    expect(result.current.data).toBe('one');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('refresh() loads once more after a stop, and polling stays stopped while the result still says stop', async () => {
+    const load = vi.fn().mockResolvedValueOnce('done').mockResolvedValueOnce('done').mockResolvedValue('more');
+    const { result } = renderHook(() => usePolling(load, 1000, '', { stopWhen: done }));
+    await act(async () => {});
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await act(async () => { result.current.refresh(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current.data).toBe('done');
+  });
+
+  it('resumes polling when a refresh brings a result that no longer says stop', async () => {
+    const load = vi.fn().mockResolvedValueOnce('done').mockResolvedValue('running');
+    const { result } = renderHook(() => usePolling(load, 1000, '', { stopWhen: done }));
+    await act(async () => {});
+
+    await act(async () => { result.current.refresh(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+
+    expect(result.current.data).toBe('running');
+    expect(load.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('refresh() works before any stop and keeps one identity', async () => {
+    const load = vi.fn().mockResolvedValue('x');
+    const { result, rerender } = renderHook(() => usePolling(load, 60_000));
+    await act(async () => {});
+    const first = result.current.refresh;
+
+    await act(async () => { result.current.refresh(); });
+    rerender();
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current.refresh).toBe(first);
+  });
+
+  it('a refresh response never overwrites a newer one', async () => {
+    const pending: Array<(v: string) => void> = [];
+    const load = vi.fn(() => new Promise<string>((resolve) => pending.push(resolve)));
+    const { result } = renderHook(() => usePolling(load, 60_000));
+    await act(async () => {});
+    await act(async () => { result.current.refresh(); });
+    expect(pending).toHaveLength(2);
+
+    await act(async () => { pending[1]('NEWER'); });
+    await act(async () => { pending[0]('OLDER'); });
+
+    expect(result.current.data).toBe('NEWER');
+  });
+
+  it('a changed interval reschedules without reloading at once', async () => {
+    const load = vi.fn().mockResolvedValue('x');
+    const { rerender } = renderHook(({ interval }) => usePolling(load, interval), { initialProps: { interval: 1000 } });
+    await act(async () => {});
+    expect(load).toHaveBeenCalledTimes(1);
+
+    rerender({ interval: 3000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2999); });
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('a changed interval after a stop causes no fetch and no new timer', async () => {
+    const load = vi.fn().mockResolvedValue('done');
+    const { rerender } = renderHook(({ interval }) => usePolling(load, interval, '', { stopWhen: done }), {
+      initialProps: { interval: 1000 },
+    });
+    await act(async () => {});
+    expect(load).toHaveBeenCalledTimes(1);
+
+    rerender({ interval: 3000 });
+    rerender({ interval: 10_000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new key resumes polling after a stop', async () => {
+    const load = vi.fn((_signal: AbortSignal) => Promise.resolve('done'));
+    load.mockResolvedValueOnce('done').mockResolvedValueOnce('first-of-b').mockResolvedValue('later-of-b');
+    const { result, rerender } = renderHook(({ key }) => usePolling(load, 1000, key, { stopWhen: done }), {
+      initialProps: { key: 'a' },
+    });
+    await act(async () => {});
+    expect(result.current.data).toBe('done');
+
+    rerender({ key: 'b' });
+    await act(async () => {});
+    expect(result.current.data).toBe('first-of-b');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+
+    expect(result.current.data).toBe('later-of-b');
+  });
+});

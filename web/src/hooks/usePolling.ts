@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface Polled<T> {
   data: T | undefined;
   error: unknown;
+}
+
+export interface PollingOptions<T> {
+  /** Once this is true for the current result the timer stops; the data stays and `refresh` still works. */
+  stopWhen?: (result: Polled<T>) => boolean;
 }
 
 interface Stored<T> extends Polled<T> {
@@ -14,17 +19,28 @@ interface Stored<T> extends Polled<T> {
  *
  * `key` identifies what is being loaded (for example an event id). When it changes the data is reset
  * and a load is issued at once; responses issued under an older key are never applied. Changing only
- * the `load` function (for example a refreshed token) does not restart polling.
+ * the `load` function (for example a refreshed token) does not restart polling, and changing only the
+ * interval reschedules the timer without loading.
  *
  * A response is dropped when a newer request has already been applied, so a slow old request cannot
- * overwrite newer data.
+ * overwrite newer data. `refresh` issues one extra load under the same rule.
  */
-export function usePolling<T>(load: (signal: AbortSignal) => Promise<T>, intervalMs: number, key = ''): Polled<T> {
+export function usePolling<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  intervalMs: number,
+  key = '',
+  options?: PollingOptions<T>,
+): Polled<T> & { refresh: () => void } {
   const [stored, setStored] = useState<Stored<T>>({ key, data: undefined, error: undefined });
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
   });
+  const runRef = useRef<() => void>(() => {});
+
+  const result: Polled<T> =
+    stored.key === key ? { data: stored.data, error: stored.error } : { data: undefined, error: undefined };
+  const stopped = options?.stopWhen?.(result) ?? false;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,13 +61,20 @@ export function usePolling<T>(load: (signal: AbortSignal) => Promise<T>, interva
         },
       );
     };
+    runRef.current = run;
     run();
-    const timer = setInterval(run, intervalMs);
     return () => {
       controller.abort();
-      clearInterval(timer);
+      runRef.current = () => {};
     };
-  }, [intervalMs, key]);
+  }, [key]);
 
-  return stored.key === key ? { data: stored.data, error: stored.error } : { data: undefined, error: undefined };
+  useEffect(() => {
+    if (stopped) return;
+    const timer = setInterval(() => runRef.current(), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs, key, stopped]);
+
+  const refresh = useCallback(() => runRef.current(), []);
+  return { ...result, refresh };
 }

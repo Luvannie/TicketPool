@@ -29,3 +29,90 @@ export const paymentModeLabels: Record<PaymentTestToken, string> = {
   test_refund_fails: 'Hoàn tiền thất bại (sau khi hủy)',
   test_random: 'Kết quả ngẫu nhiên',
 };
+
+export const stateText = {
+  PENDING: {
+    headline: 'Đang giữ ghế cho bạn',
+    detail: (count: number) => `Chúng tôi đang giữ ${count} ghế cho bạn.`,
+  },
+  PAYMENT_PENDING: {
+    headline: 'Đang chờ thanh toán',
+    detail: 'Ghế của bạn đã được giữ. Khoản thanh toán đang được xử lý (chế độ thử nghiệm).',
+  },
+  CONFIRMING: {
+    headline: 'Đang xác nhận đặt chỗ',
+    detail: 'Đã nhận được thanh toán. Chúng tôi đang hoàn tất việc giữ ghế cho bạn.',
+  },
+  REFUNDING: {
+    CANCELLED: {
+      headline: 'Đang hủy đặt chỗ',
+      detail: 'Chúng tôi đang nhả ghế và hoàn lại khoản thanh toán (nếu có).',
+    },
+    EXPIRED: {
+      headline: 'Đang hoàn tiền',
+      detail: 'Thời gian giữ ghế đã hết trước khi đặt chỗ được xác nhận.',
+    },
+    FAILED: { headline: 'Đang hoàn tiền' },
+  },
+  CONFIRMED: {
+    headline: 'Đặt chỗ thành công',
+    detail: (seats: string, money: string, reference: string) =>
+      `Ghế ${seats}. Tổng cộng ${money}. Mã tham chiếu ${reference}.`,
+  },
+  FAILED: { headline: 'Đặt chỗ không thành công' },
+  EXPIRED: {
+    headline: 'Hết thời gian giữ ghế',
+    detail: 'Thời gian giữ ghế đã hết trước khi đặt chỗ được xác nhận. Mọi khoản thanh toán đã được hoàn lại.',
+  },
+  CANCELLED: { headline: 'Đã hủy đặt chỗ', detail: 'Ghế của bạn đã được nhả.' },
+  delayed: (reference: string) =>
+    `Việc này đang mất nhiều thời gian hơn bình thường. Hãy giữ trang này mở hoặc quay lại sau với mã tham chiếu ${reference}.`,
+  notFound: { headline: 'Không tìm thấy đơn đặt chỗ' },
+} as const;
+
+export const failureText = {
+  SEAT_ALREADY_HELD: 'Một số ghế vừa bị người khác giữ mất. Vui lòng chọn ghế khác.',
+  SEAT_NOT_FOUND: 'Một trong các ghế không tồn tại ở sự kiện này.',
+  EVENT_NOT_OPEN: 'Sự kiện này chưa mở bán.',
+  CATALOG_UNAVAILABLE: 'Dịch vụ sự kiện đang không khả dụng. Vui lòng thử lại sau ít phút.',
+  CARD_DECLINED: 'Thẻ bị từ chối. Ghế của bạn đã được nhả. Bạn có thể thử lại.',
+  PAYMENT_VOIDED: 'Khoản thanh toán đã bị hủy. Ghế của bạn đã được nhả.',
+  PAYMENT_TIMEOUT:
+    'Thanh toán không hoàn tất kịp thời. Ghế của bạn đã được nhả và mọi khoản thanh toán đã được hoàn lại.',
+  HOLD_TIMEOUT: 'Không giữ được ghế kịp thời. Vui lòng thử lại.',
+} as const;
+
+export const failureFallback = {
+  withCode: (code: string) => `Không thể hoàn tất đặt chỗ. Mã lỗi: ${code}.`,
+  withoutCode: 'Không thể hoàn tất đặt chỗ.',
+} as const;
+
+export const nextText = {
+  chooseOtherSeats: 'Chọn ghế khác',
+  chooseSeatsAgain: 'Chọn lại ghế',
+  backToEvent: 'Quay lại sự kiện',
+  backToEvents: 'Về danh sách sự kiện',
+} as const;
+
+export const panelText = {
+  formName: 'Đặt ghế',
+  paymentLegend: 'Chế độ thanh toán thử nghiệm',
+  paymentHelper: 'Chế độ thử nghiệm: không dùng và không lưu thẻ thật.',
+  submit: 'Giữ ghế',
+  submitBusy: 'Đang giữ ghế…',
+  submitHint: 'Hãy chọn ít nhất một ghế.',
+  retry: 'Thử lại',
+} as const;
+
+export const cancelText = {
+  open: 'Hủy đặt chỗ',
+  question: 'Hủy đặt chỗ này? Ghế của bạn sẽ được nhả.',
+  keep: 'Giữ đặt chỗ',
+  confirm: 'Có, hủy đặt chỗ',
+  busy: 'Đang hủy…',
+} as const;
+
+export const countdownText = {
+  remaining: (clock: string) => `Ghế còn được giữ trong ${clock}`,
+  timeUp: 'Đã hết thời gian giữ ghế. Đang chờ máy chủ xác nhận kết quả.',
+} as const;

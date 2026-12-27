@@ -1,33 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  BOOKING_ID as ID,
+  CANCEL_WIRE,
+  CREATE_BODY as BODY,
+  IDEMPOTENCY_KEY as KEY,
+  PAYMENT_PENDING_WIRE,
+  PENDING_WIRE,
+  PROBLEM_400,
+  PROBLEM_404,
+  PROBLEM_409,
+  PROBLEM_422,
+  SLOW_BOOKING_ID as SLOW_ID,
+} from '../booking/fixtures';
 import { PAYMENT_TEST_MODES, DEFAULT_PAYMENT_TOKEN } from '../booking/paymentModes';
 import { paymentModeLabels } from '../booking/text';
 import { createBookingApi } from './booking';
 import { ApiError } from './client';
 import type { CreateBookingBody } from './types';
-
-const ID = 'a04a11f9-a58f-4f5c-9976-56403dcdfc7e';
-const SLOW_ID = 'ee6949e5-f366-4576-b8f3-4f877af5692b';
-const KEY = '5b0f4d1e-0f6f-4a53-8a2c-7f3a2b9c1d10';
-const BODY: CreateBookingBody = {
-  eventId: 'e0000000-0000-4000-8000-000000000001',
-  seats: ['C:4:13'],
-  paymentToken: 'test_ok',
-};
-
-// Wire lines of the plan (F7, F8, F10) with the key holdExpiresAt added by hand after Task 1.
-const PENDING_WIRE =
-  '{"id":"a04a11f9-a58f-4f5c-9976-56403dcdfc7e","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:13"],"state":"PENDING","outcome":null,"failureCode":null,"holdExpiresAt":null,"amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:16.896531Z","updatedAt":"2026-12-27T03:58:16.896531Z"}';
-const PAYMENT_PENDING_WIRE =
-  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"PAYMENT_PENDING","outcome":null,"failureCode":null,"holdExpiresAt":"2026-12-27T04:08:19.612345Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:19.751640Z"}';
-const CANCEL_WIRE =
-  '{"id":"ee6949e5-f366-4576-b8f3-4f877af5692b","eventId":"e0000000-0000-4000-8000-000000000001","seats":["C:4:14"],"state":"REFUNDING","outcome":"CANCELLED","failureCode":null,"holdExpiresAt":"2026-12-27T04:08:19.612345Z","amountMinor":2500,"currency":"USD","createdAt":"2026-12-27T03:58:19.451165Z","updatedAt":"2026-12-27T03:58:21.745845Z"}';
-const PROBLEM_400 =
-  '{"detail":"The Idempotency-Key header is required","status":400,"title":"Bad Request","code":"INVALID_BOOKING_REQUEST"}';
-const PROBLEM_404 = '{"detail":"No such booking","status":404,"title":"Not Found","code":"BOOKING_NOT_FOUND"}';
-const PROBLEM_409 =
-  '{"detail":"This booking can no longer be cancelled","status":409,"title":"Conflict","code":"BOOKING_NOT_CANCELLABLE"}';
-const PROBLEM_422 =
-  '{"detail":"This Idempotency-Key was already used with a different request body","status":422,"title":"Unprocessable Content","code":"IDEMPOTENCY_KEY_REUSED"}';
 
 const SERVER_DATE = 'Sun, 27 Dec 2026 03:58:16 GMT';
 
