@@ -19,6 +19,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 /**
@@ -26,13 +29,23 @@ import org.springframework.context.annotation.Import;
  * blocked in the socket write, and so does the connection: the per-user cap bounded the slots, not the threads or the sockets. The service now ends
  * a write that makes no progress (server.tomcat.connection-timeout in application.yaml, which this test does not override), so every stream thread and
  * every connection of a stalled client is gone within {@link #BOUND} of its slot being freed. Real port, raw sockets with a 1 KB receive buffer that
- * are never read until the bound has passed (reading would unblock the writer and prove nothing).
+ * are never read until the bound has passed (reading would unblock the writer and prove nothing). The server's send buffer is pinned small in this
+ * test's context only (a kernel may otherwise take every frame of this test into its own buffers and no writer would ever block); the timeout
+ * under test is still the one of application.yaml.
  */
 @Import(StubTokens.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.kafka.bootstrap-servers=localhost:1", "realtime.max-streams=50", "realtime.max-streams-per-user=2"})
 @Timeout(300)
 class StalledClientTest extends StreamIT {
+
+  @TestConfiguration
+  static class SmallSendBuffer {
+    @Bean
+    TomcatConnectorCustomizer smallSendBuffer() {
+      return connector -> connector.setProperty("socket.txBufSize", "16384");
+    }
+  }
 
   /** The contract: how long after its slot was freed a stalled client may still hold a thread or a connection. The configured write timeout is shorter. */
   static final Duration BOUND = Duration.ofSeconds(20);
@@ -57,6 +70,7 @@ class StalledClientTest extends StreamIT {
     long connectionsBefore = protocol().getConnectionCount();
     List<Socket> stalled = new ArrayList<>();
     long version = 0;
+    List<Integer> publishedPerRound = new ArrayList<>();
     for (int round = 1; round <= ROUNDS; round++) {
       for (int i = 0; i < PER_USER_CAP; i++) {
         stalled.add(openStalled());
@@ -73,6 +87,7 @@ class StalledClientTest extends StreamIT {
         }
       }
       assertThat(hub.openCount()).as("round %d: both slots were freed by the overflow after %d deltas of %d seats", round, published, SEATS_PER_DELTA).isZero();
+      publishedPerRound.add(published);
     }
     long freedAt = System.nanoTime();
 
@@ -92,7 +107,7 @@ class StalledClientTest extends StreamIT {
       sleep(250);
       waitedMs = (System.nanoTime() - freedAt) / 1_000_000;
     }
-    System.out.println("STALLED|rounds=" + ROUNDS + " clients=" + stalled.size() + " threads=" + threads + " connections=" + extraConnections + " afterFreedMs=" + waitedMs);
+    System.out.println("STALLED|rounds=" + ROUNDS + " published=" + publishedPerRound + " clients=" + stalled.size() + " threads=" + threads + " connections=" + extraConnections + " afterFreedMs=" + waitedMs);
     assertThat(threads).as("stream threads %d ms after the last slot was freed", waitedMs).isZero();
     assertThat(extraConnections).as("server connections above the baseline %d ms after the last slot was freed", waitedMs).isZero();
 
