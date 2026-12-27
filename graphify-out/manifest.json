@@ -18,8 +18,8 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1798338005.321092,
-    "seen": 1798338723.8613744,
+    "mtime": 1798343622.5666275,
+    "seen": 1798345070.5873156,
     "ast_hash": "f3b89543a72c0c39f4be681bcd16eb19",
     "semantic_hash": ""
   },
@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-event-catalog.json": {
-    "mtime": 1797733279.9675505,
-    "seen": 1797733663.4963198,
+    "mtime": 1798358861.6038475,
+    "seen": 1798359252.5556664,
     "ast_hash": "ccf2511e271a5a2e657603093761a723",
     "semantic_hash": ""
   },
@@ -282,8 +282,8 @@
     "semantic_hash": ""
   },
   "services/gateway/src/main/resources/application.yaml": {
-    "mtime": 1798338091.271358,
-    "seen": 1798338723.8779404,
+    "mtime": 1798343622.6227217,
+    "seen": 1798345070.6034133,
     "ast_hash": "57ecae82792dce415a5088fd7099999c",
     "semantic_hash": ""
   },
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "web/e2e/events.spec.ts": {
-    "mtime": 1797778249.449234,
-    "seen": 1797782529.4372659,
-    "ast_hash": "0a05f8a8b5b2ada183a59ff23b66e195",
+    "mtime": 1798358610.562518,
+    "seen": 1798358705.1814835,
+    "ast_hash": "9ca337d76af9369621caf996814e3d35",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -318,21 +318,21 @@
     "semantic_hash": ""
   },
   "web/playwright.config.ts": {
-    "mtime": 1797610990.266281,
-    "seen": 1797731660.8385398,
-    "ast_hash": "5ce6692cf7ff8cf1abf983ad9ecd26b1",
+    "mtime": 1798356877.7232413,
+    "seen": 1798358057.850572,
+    "ast_hash": "fbc69f3f5ee6d3860e278548b6f7813c",
     "semantic_hash": ""
   },
   "web/src/App.tsx": {
-    "mtime": 1797610990.2692852,
-    "seen": 1797731660.8385427,
-    "ast_hash": "177932733db8b068fdaaa74de0d950fe",
+    "mtime": 1798356877.420851,
+    "seen": 1798358057.8505747,
+    "ast_hash": "21927e13f44af986b46cc47739a260d3",
     "semantic_hash": ""
   },
   "web/src/api/client.ts": {
-    "mtime": 1797610990.2692852,
-    "seen": 1797731660.8385448,
-    "ast_hash": "a4da67ce9d1dbbbf9f09ebac2eefc3a0",
+    "mtime": 1798356876.9710674,
+    "seen": 1798358057.850584,
+    "ast_hash": "9857b106bc4d95c8d21edcc47cd71fd5",
     "semantic_hash": ""
   },
   "web/src/api/errors.test.ts": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "web/src/api/types.ts": {
-    "mtime": 1797778249.449234,
-    "seen": 1797782529.4380853,
-    "ast_hash": "71369bff831544c32e8ddce894f54994",
+    "mtime": 1798356877.870638,
+    "seen": 1798358057.8510864,
+    "ast_hash": "c73bce0b9262a1c7ca5de7f4d05b3ead",
     "semantic_hash": ""
   },
   "web/src/auth/AuthContext.tsx": {
@@ -402,15 +402,15 @@
     "semantic_hash": ""
   },
   "web/src/components/SeatMap.test.tsx": {
-    "mtime": 1797778249.4503517,
-    "seen": 1797782529.4388888,
-    "ast_hash": "bab44e9c7906f9b2c9ed78e65067b8e9",
+    "mtime": 1798356877.1188836,
+    "seen": 1798358057.8518605,
+    "ast_hash": "1b93dd287efefcbf23f9bb7579c05ed3",
     "semantic_hash": ""
   },
   "web/src/components/SeatMap.tsx": {
-    "mtime": 1797778249.4503517,
-    "seen": 1797782529.4388912,
-    "ast_hash": "1b49a6a81d849e4814aea730afd1b1f9",
+    "mtime": 1798356877.1202724,
+    "seen": 1798358057.8518627,
+    "ast_hash": "91f683086d559f3ba850818fda51593d",
     "semantic_hash": ""
   },
   "web/src/components/seatKey.ts": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "web/src/hooks/useAsync.ts": {
-    "mtime": 1797610990.2780786,
-    "seen": 1797731660.8385851,
-    "ast_hash": "9c84f5a11eca2ecc678ba2e7be2addef",
+    "mtime": 1798358811.07981,
+    "seen": 1798358821.1402583,
+    "ast_hash": "eb3c5e1cc523dbcfd8db404ccdc0e4f6",
     "semantic_hash": ""
   },
   "web/src/hooks/useSessionGuard.ts": {
@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "web/src/index.css": {
-    "mtime": 1797778249.4519186,
-    "seen": 1797782529.4394786,
-    "ast_hash": "ab04bfe758c42bd43f234f3f91652641",
+    "mtime": 1798358675.5964296,
+    "seen": 1798358705.187347,
+    "ast_hash": "27b73655ed6014b699fca8ab566fc4af",
     "semantic_hash": ""
   },
   "web/src/main.tsx": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.tsx": {
-    "mtime": 1797778249.4519186,
-    "seen": 1797782529.4395833,
-    "ast_hash": "27e451064297e660de2d4221660c6286",
+    "mtime": 1798358799.890491,
+    "seen": 1798358821.1409729,
+    "ast_hash": "cc77ecbaa1e649f645b58411236d732b",
     "semantic_hash": ""
   },
   "web/src/pages/EventListPage.tsx": {
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/web.md": {
-    "mtime": 1797778249.4173763,
-    "seen": 1797782529.4406805,
-    "ast_hash": "f8c6ac537a092679068ba616f55dca1f",
+    "mtime": 1798359117.3111196,
+    "seen": 1798359252.5932488,
+    "ast_hash": "86973ac4fad2b9c08545d4b414895d59",
     "semantic_hash": ""
   },
   "docs/runbooks/reset-catalog.md": {
@@ -534,8 +534,8 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798342358.0530262,
-    "seen": 1798342380.8941517,
+    "mtime": 1798343622.574261,
+    "seen": 1798345070.6197824,
     "ast_hash": "135cf5103b9dadfcce7b71b8aaee0b95",
     "semantic_hash": ""
   },
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "web/README.md": {
-    "mtime": 1797610990.261999,
-    "seen": 1797731660.8390577,
-    "ast_hash": "c0634625300325f8c7519a47b24f01c7",
+    "mtime": 1798356878.0234013,
+    "seen": 1798358057.8558998,
+    "ast_hash": "387de6a5ac0167f6ade7d4f5faa1daf9",
     "semantic_hash": ""
   },
   "web/index.html": {
@@ -588,8 +588,8 @@
     "semantic_hash": ""
   },
   "services/seat-inventory/pom.xml": {
-    "mtime": 1798333614.309178,
-    "seen": 1798333731.5850353,
+    "mtime": 1798343622.6268485,
+    "seen": 1798345070.607646,
     "ast_hash": "d633079c0a2ac854b684e68eb1e40a52",
     "semantic_hash": ""
   },
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798340715.946116,
-    "seen": 1798342380.862664,
+    "mtime": 1798354094.4022858,
+    "seen": 1798354855.1904082,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -882,9 +882,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/reset-inventory.md": {
-    "mtime": 1797778249.4189234,
-    "seen": 1797782529.4407825,
-    "ast_hash": "57a960e08a4f60d83e04f03ba28250f1",
+    "mtime": 1798356877.9940453,
+    "seen": 1798358057.8550966,
+    "ast_hash": "2b6a68c60775c098148da290927ab55b",
     "semantic_hash": ""
   },
   "web/src/api/inventory.ts": {
@@ -912,21 +912,21 @@
     "semantic_hash": ""
   },
   "web/src/hooks/usePolling.test.tsx": {
-    "mtime": 1797778249.4503517,
-    "seen": 1797782529.4393723,
-    "ast_hash": "7a4dc13616bee2332ec72559900b7bc2",
+    "mtime": 1798358346.8427176,
+    "seen": 1798358477.8065243,
+    "ast_hash": "4ae22c5cde2482a016b04715817c016a",
     "semantic_hash": ""
   },
   "web/src/hooks/usePolling.ts": {
-    "mtime": 1797778249.4503517,
-    "seen": 1797782529.4393752,
-    "ast_hash": "52bbc8e5692336fc9f270741968250c3",
+    "mtime": 1798358411.1676016,
+    "seen": 1798358477.8065267,
+    "ast_hash": "16b27ac1696407f5df9f7dd8b05a342c",
     "semantic_hash": ""
   },
   "web/src/pages/EventDetailPage.test.tsx": {
-    "mtime": 1797778249.4519186,
-    "seen": 1797782529.439581,
-    "ast_hash": "1f7aa1eb461941f796f4f0d04dc1408f",
+    "mtime": 1798358735.1680663,
+    "seen": 1798358821.1409705,
+    "ast_hash": "c1362c3b4d9d3d218ac40e3ea599f1b2",
     "semantic_hash": ""
   },
   "docs/evidence/phase3-seat-status.png": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798342573.078206,
-    "seen": 1798342588.8971508,
-    "ast_hash": "19257756f9efb68a337793949382db6e",
+    "mtime": 1798359116.502331,
+    "seen": 1798359252.59149,
+    "ast_hash": "1a4b439058921339298b8d8f1625bfa6",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/README.md": {
-    "mtime": 1798341944.1132581,
-    "seen": 1798342380.893301,
-    "ast_hash": "0b0ba9627c9626d4e481f8bcb0f85e55",
+    "mtime": 1798356877.9920166,
+    "seen": 1798358057.854488,
+    "ast_hash": "55179c4e6425786eb9320ab12a654597",
     "semantic_hash": ""
   },
   "docs/architecture/phase-1-foundation.md": {
@@ -1200,9 +1200,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0008-phase4b-payment-and-booking-design.md": {
-    "mtime": 1798342572.5507114,
-    "seen": 1798342588.8977852,
-    "ast_hash": "886236abb7872a07b9fdc7fe10f05c1d",
+    "mtime": 1798356877.9892845,
+    "seen": 1798358057.8542643,
+    "ast_hash": "5fa152bb8fe68d82942b945d40783363",
     "semantic_hash": ""
   },
   "docs/adr/0009-phase4b1-deviations.md": {
@@ -1230,8 +1230,8 @@
     "semantic_hash": ""
   },
   "services/payment/pom.xml": {
-    "mtime": 1798336538.632582,
-    "seen": 1798336638.239845,
+    "mtime": 1798343622.6248517,
+    "seen": 1798345070.6036935,
     "ast_hash": "93c92624dc4f814ed3d01ea8f64ac5c7",
     "semantic_hash": ""
   },
@@ -1458,8 +1458,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/payment.yml": {
-    "mtime": 1798334052.308517,
-    "seen": 1798335544.1049757,
+    "mtime": 1798343622.564604,
+    "seen": 1798345070.5871084,
     "ast_hash": "400e7c8ccc01317b31396b3600f3ba5c",
     "semantic_hash": ""
   },
@@ -1470,8 +1470,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-4b1-payment.md": {
-    "mtime": 1798342647.217842,
-    "seen": 1798342652.3886743,
+    "mtime": 1798343622.572748,
+    "seen": 1798345070.619471,
     "ast_hash": "d77787e47d00a3d7da7ad1e52e5be39f",
     "semantic_hash": ""
   },
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0010-phase4b2-deviations.md": {
-    "mtime": 1798343186.192078,
-    "seen": 1798343192.0139525,
-    "ast_hash": "16b29e720e065d8b7fd13f7618a69f51",
+    "mtime": 1798343622.570644,
+    "seen": 1798345070.619071,
+    "ast_hash": "cfe50d06c125a18ad2f3b32bb3ebbebf",
     "semantic_hash": ""
   },
   ".github/workflows/booking.yml": {
@@ -1506,8 +1506,8 @@
     "semantic_hash": ""
   },
   "services/booking/pom.xml": {
-    "mtime": 1798335635.469625,
-    "seen": 1798336204.740898,
+    "mtime": 1798343622.6184263,
+    "seen": 1798345070.5907357,
     "ast_hash": "a15f98d5fccc4d6da3e15376164db00e",
     "semantic_hash": ""
   },
@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/Booking.java": {
-    "mtime": 1798333211.2052717,
-    "seen": 1798333731.5752933,
-    "ast_hash": "47fc854f5934e7c3fd40e25c1fe01c8c",
+    "mtime": 1798356877.8639567,
+    "seen": 1798358057.824929,
+    "ast_hash": "43daecaf4002f1dcc8980da6d1724c56",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/app/BookingEvent.java": {
@@ -1644,9 +1644,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/app/SagaSamples.java": {
-    "mtime": 1798333211.246266,
-    "seen": 1798333731.575425,
-    "ast_hash": "65b86eb1a60213cbaac042ea719df9f8",
+    "mtime": 1798356877.8686378,
+    "seen": 1798358057.8326008,
+    "ast_hash": "c9be85cfe4e32b63d325f2a2217a0cd1",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/app/SagaTableTest.java": {
@@ -1692,9 +1692,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/persistence/BookingRepository.java": {
-    "mtime": 1798333211.220094,
-    "seen": 1798333731.5753517,
-    "ast_hash": "66c4c718d892e4a236329bdfe1c10bce",
+    "mtime": 1798356877.8639567,
+    "seen": 1798358057.8282123,
+    "ast_hash": "8ec371c1ed5f16dd1d8c4bac7d80969b",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingConcurrencyTest.java": {
@@ -1716,9 +1716,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingRepositoryTest.java": {
-    "mtime": 1798333211.228966,
-    "seen": 1798333731.5753767,
-    "ast_hash": "3b2a2d887db57b0cfe0b609b56e04c16",
+    "mtime": 1798356877.8663528,
+    "seen": 1798358057.8295941,
+    "ast_hash": "01a2f71e3c16defd1677303ac2f4ad2e",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/SagaRunnerTest.java": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingView.java": {
-    "mtime": 1798333211.2210934,
-    "seen": 1798333731.575356,
-    "ast_hash": "f65524bd76562a37aaa8bdab3ff73014",
+    "mtime": 1798356877.865353,
+    "seen": 1798358057.828382,
+    "ast_hash": "05862235ebedab52b2a7740111e79c1f",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/CreateBookingRequest.java": {
@@ -1836,9 +1836,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/AccessTest.java": {
-    "mtime": 1798333211.2258284,
-    "seen": 1798333731.575364,
-    "ast_hash": "be40ed7fe1c095afc07bed18ee6e1637",
+    "mtime": 1798356877.865353,
+    "seen": 1798358057.8288457,
+    "ast_hash": "366cc93a3677a2b8f1c6835385aabbac",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingRestTest.java": {
@@ -1854,9 +1854,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/CreateBookingTest.java": {
-    "mtime": 1798333211.2317338,
-    "seen": 1798333731.575385,
-    "ast_hash": "2d79b67118acadec68bd61602adf9075",
+    "mtime": 1798356877.8673546,
+    "seen": 1798358057.8301632,
+    "ast_hash": "1e2cc96a107ea85a422a3f5cb90f9cbf",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/IdempotencyTest.java": {
@@ -1980,99 +1980,375 @@
     "semantic_hash": ""
   },
   "pacts/booking-payment.json": {
-    "mtime": 1798341034.097518,
-    "seen": 1798342380.8626535,
-    "ast_hash": "f9295306bf003c5b6c78a6577936c816",
+    "mtime": 1798354488.3856013,
+    "seen": 1798354855.1903985,
+    "ast_hash": "1bc4561f6121e192d7abfaaf9277f687",
     "semantic_hash": ""
   },
   "pacts/booking-seat-inventory.json": {
-    "mtime": 1798341034.1147215,
-    "seen": 1798342380.862657,
-    "ast_hash": "29b1766049b39917bab122f087968ecd",
+    "mtime": 1798354488.3866022,
+    "seen": 1798354855.1904013,
+    "ast_hash": "af39169d95b72dabe7bcf18261ff2868",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/pact/PaymentReplyPactTest.java": {
-    "mtime": 1798333549.6543176,
-    "seen": 1798333731.5754304,
+    "mtime": 1798343622.620558,
+    "seen": 1798345070.5990615,
     "ast_hash": "23312fae325e87a6f6f4d611bbe5a380",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/pact/ReplyPacts.java": {
-    "mtime": 1798333946.260991,
-    "seen": 1798335544.1168392,
+    "mtime": 1798343622.620558,
+    "seen": 1798345070.5990639,
     "ast_hash": "f1ae36e867a0bfc2e93733999c01f972",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/pact/SeatInventoryReplyPactTest.java": {
-    "mtime": 1798333549.405959,
-    "seen": 1798333731.575434,
+    "mtime": 1798343622.6227217,
+    "seen": 1798345070.5990655,
     "ast_hash": "1a09d040dbc9036a2242f6c08780359e",
     "semantic_hash": ""
   },
   "services/payment/src/test/java/dev/ticketpool/payment/PaymentReplyPactVerificationTest.java": {
-    "mtime": 1798334834.203889,
-    "seen": 1798335544.1251895,
+    "mtime": 1798343622.6268485,
+    "seen": 1798345070.6071777,
     "ast_hash": "3cda316bdd56d1cb08220889d915ac4c",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/InventoryReplyPactVerificationTest.java": {
-    "mtime": 1798334829.034793,
-    "seen": 1798335544.1313336,
+    "mtime": 1798343622.6280394,
+    "seen": 1798345070.6129043,
     "ast_hash": "8cf3b734451c4158194101695da974ce",
     "semantic_hash": ""
   },
   "pacts/payment-booking.json": {
-    "mtime": 1798340847.6025221,
-    "seen": 1798342380.8626597,
-    "ast_hash": "3ce5d78ed590192a85eac135534de6a4",
+    "mtime": 1798354488.3866022,
+    "seen": 1798354855.190404,
+    "ast_hash": "9a580b241bc2715a4c8ba7b704609eea",
     "semantic_hash": ""
   },
   "pacts/seat-inventory-booking.json": {
-    "mtime": 1798340745.5490248,
-    "seen": 1798342380.8626618,
-    "ast_hash": "a73d25b8e7cf943244db51b042e5eac1",
+    "mtime": 1798354488.3877501,
+    "seen": 1798354855.1904058,
+    "ast_hash": "3986adc2ae0746daedc563ace73c011d",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingCommandPactVerificationTest.java": {
-    "mtime": 1798336473.1381712,
-    "seen": 1798336638.2312443,
+    "mtime": 1798343622.6194267,
+    "seen": 1798345070.5951996,
     "ast_hash": "92026431a9ceb2d07c3738788f208d07",
     "semantic_hash": ""
   },
   "services/payment/src/test/java/dev/ticketpool/payment/BookingCommandsPactTest.java": {
-    "mtime": 1798336954.5702329,
-    "seen": 1798337674.700977,
+    "mtime": 1798343622.6258514,
+    "seen": 1798345070.60623,
     "ast_hash": "059c6125f94ed7ede464a779977b2d27",
     "semantic_hash": ""
   },
   "services/seat-inventory/src/test/java/dev/ticketpool/inventory/messaging/BookingCommandsPactTest.java": {
-    "mtime": 1798336511.873618,
-    "seen": 1798336638.25051,
+    "mtime": 1798343622.6290452,
+    "seen": 1798345070.6140087,
     "ast_hash": "e93184841805026d3f7716a056a64982",
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/BookingRouteSecurityTest.java": {
-    "mtime": 1798338047.8918023,
-    "seen": 1798338723.8780515,
+    "mtime": 1798343622.6238484,
+    "seen": 1798345070.6035852,
     "ast_hash": "031c52fbd4171ed344afbc8ea2925a53",
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/RoutesTest.java": {
-    "mtime": 1798337944.6811714,
-    "seen": 1798338723.8780534,
+    "mtime": 1798343622.6238484,
+    "seen": 1798345070.6035874,
     "ast_hash": "f5619b3528122fe03343cac91658fcbe",
     "semantic_hash": ""
   },
   "scripts/verify-phase4b.sh": {
-    "mtime": 1798340160.623159,
-    "seen": 1798340345.0018437,
+    "mtime": 1798343622.6172843,
+    "seen": 1798345070.5906384,
     "ast_hash": "7d9c924854ee19b39ab3601297c005fb",
     "semantic_hash": ""
   },
   "docs/architecture/phase-4b2-booking.md": {
-    "mtime": 1798342571.804852,
-    "seen": 1798342588.8985045,
-    "ast_hash": "94ad9a5386a638a14ba7d6bd7827db0a",
+    "mtime": 1798356877.9930449,
+    "seen": 1798358057.8549898,
+    "ast_hash": "85f4a476bd530bfd4ff56ff4b5ff43bf",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-27-phase4c-ui.md": {
+    "mtime": 1798356876.3204947,
+    "seen": 1798358057.8557978,
+    "ast_hash": "366e49c4a93552cc53a5b1f90113db94",
+    "semantic_hash": ""
+  },
+  "docs/adr/0011-phase4c-deviations.md": {
+    "mtime": 1798359769.2960742,
+    "seen": 1798359781.2061627,
+    "ast_hash": "739ff2b1055b5c30c10e1f82874ac127",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/BookingViewTest.java": {
+    "mtime": 1798356877.8673546,
+    "seen": 1798358057.8299417,
+    "ast_hash": "7114981250ae7450827f432d53baf27d",
+    "semantic_hash": ""
+  },
+  "web/src/api/booking.test.ts": {
+    "mtime": 1798356877.870638,
+    "seen": 1798358057.8505802,
+    "ast_hash": "77e92a09bdb398758a6c177361381f18",
+    "semantic_hash": ""
+  },
+  "web/src/api/booking.ts": {
+    "mtime": 1798356876.9700682,
+    "seen": 1798358057.8505821,
+    "ast_hash": "a1131b51b7859f0602adfc902809f1ef",
+    "semantic_hash": ""
+  },
+  "web/src/booking/bookingErrors.test.ts": {
+    "mtime": 1798358387.8964717,
+    "seen": 1798358477.8039832,
+    "ast_hash": "ad4603c46b2b5471e25ba617b980d99e",
+    "semantic_hash": ""
+  },
+  "web/src/booking/bookingErrors.ts": {
+    "mtime": 1798358445.2095995,
+    "seen": 1798358477.8039858,
+    "ast_hash": "16b9b268eeb3b377afede72c07e6e59a",
+    "semantic_hash": ""
+  },
+  "web/src/booking/paymentModes.ts": {
+    "mtime": 1798356876.9730668,
+    "seen": 1798358057.8515139,
+    "ast_hash": "f37bc563a9ed2f65909d2f8bc9c67453",
+    "semantic_hash": ""
+  },
+  "web/src/booking/text.ts": {
+    "mtime": 1798359224.6341379,
+    "seen": 1798359252.5877206,
+    "ast_hash": "b90494396ef8fbaaeaf53c47260f1e20",
+    "semantic_hash": ""
+  },
+  "web/src/booking/SelectionSummary.test.tsx": {
+    "mtime": 1798356877.4240286,
+    "seen": 1798358057.8514967,
+    "ast_hash": "423d92936102595295f33473c546f066",
+    "semantic_hash": ""
+  },
+  "web/src/booking/SelectionSummary.tsx": {
+    "mtime": 1798356877.4240286,
+    "seen": 1798358057.8514981,
+    "ast_hash": "53a7d836a6a3674cb46c5d066b77f27e",
+    "semantic_hash": ""
+  },
+  "web/src/booking/seatSelection.test.ts": {
+    "mtime": 1798357858.7700174,
+    "seen": 1798358057.851523,
+    "ast_hash": "a52fdc8a1416ea80fbe02823602c074e",
+    "semantic_hash": ""
+  },
+  "web/src/booking/seatSelection.ts": {
+    "mtime": 1798357854.19196,
+    "seen": 1798358057.8515246,
+    "ast_hash": "5bfcf8155b77bccb96a872b4999446db",
+    "semantic_hash": ""
+  },
+  "web/src/booking/countdown.test.ts": {
+    "mtime": 1798356877.271305,
+    "seen": 1798358057.8515036,
+    "ast_hash": "342fd5f431435936ba6156f5d2873e5e",
+    "semantic_hash": ""
+  },
+  "web/src/booking/countdown.ts": {
+    "mtime": 1798356877.871638,
+    "seen": 1798358057.8515058,
+    "ast_hash": "10d7fcd96f56d99aaf63ef6b2f64e697",
+    "semantic_hash": ""
+  },
+  "web/src/booking/fixtures.ts": {
+    "mtime": 1798356877.871638,
+    "seen": 1798358057.8515077,
+    "ast_hash": "8769d9f6668e5af76ff59f5e6461bf29",
+    "semantic_hash": ""
+  },
+  "web/src/booking/idempotencyKeys.test.ts": {
+    "mtime": 1798357700.9474962,
+    "seen": 1798358057.85151,
+    "ast_hash": "7eb25566d0e49f30495cdf75ada14157",
+    "semantic_hash": ""
+  },
+  "web/src/booking/idempotencyKeys.ts": {
+    "mtime": 1798357954.213523,
+    "seen": 1798358057.8515117,
+    "ast_hash": "481006706a0802b574fa00867824d79a",
+    "semantic_hash": ""
+  },
+  "web/src/booking/pollInterval.test.ts": {
+    "mtime": 1798358204.7865636,
+    "seen": 1798358477.8046055,
+    "ast_hash": "6e69bd8d5d90f7edb23c036529b52f99",
+    "semantic_hash": ""
+  },
+  "web/src/booking/pollInterval.ts": {
+    "mtime": 1798358402.5693252,
+    "seen": 1798358477.8046076,
+    "ast_hash": "3df8a91f4de0e319e3688270b16b4e31",
+    "semantic_hash": ""
+  },
+  "web/src/booking/presentBooking.test.ts": {
+    "mtime": 1798358540.8529782,
+    "seen": 1798358584.2240126,
+    "ast_hash": "b8dd5060662abef88ab15685ff5d6562",
+    "semantic_hash": ""
+  },
+  "web/src/booking/presentBooking.ts": {
+    "mtime": 1798359217.3074088,
+    "seen": 1798359252.5874212,
+    "ast_hash": "36081194c82888fa49a882ab3d2f2bf4",
+    "semantic_hash": ""
+  },
+  "web/src/booking/testing.tsx": {
+    "mtime": 1798356877.2755325,
+    "seen": 1798358057.8515265,
+    "ast_hash": "7dd10bc71c1fbb3539e5ab0bed594165",
+    "semantic_hash": ""
+  },
+  "web/src/booking/useBookingFeed.test.tsx": {
+    "mtime": 1798358365.9442358,
+    "seen": 1798358477.8051095,
+    "ast_hash": "580876f16fb7595621812e2f2d51bdf3",
+    "semantic_hash": ""
+  },
+  "web/src/booking/useBookingFeed.ts": {
+    "mtime": 1798358406.8603923,
+    "seen": 1798358477.805111,
+    "ast_hash": "0914b340d5b1eedf12195f688b6c3d99",
+    "semantic_hash": ""
+  },
+  "web/src/booking/useCancelBooking.test.tsx": {
+    "mtime": 1798357884.0830464,
+    "seen": 1798358057.8515337,
+    "ast_hash": "d8fd0192b674f5e99c9572b137be25f8",
+    "semantic_hash": ""
+  },
+  "web/src/booking/useCancelBooking.ts": {
+    "mtime": 1798356877.2785828,
+    "seen": 1798358057.851535,
+    "ast_hash": "60f94cf86e8ffb1fd6fecc396c5f92d1",
+    "semantic_hash": ""
+  },
+  "web/src/booking/useCreateBooking.test.tsx": {
+    "mtime": 1798357788.716639,
+    "seen": 1798358057.8515368,
+    "ast_hash": "24fbe133a0f3b8a825562c4ad1d48855",
+    "semantic_hash": ""
+  },
+  "web/src/booking/useCreateBooking.ts": {
+    "mtime": 1798357962.9728212,
+    "seen": 1798358057.8515382,
+    "ast_hash": "df9117c45973f01ea8d5fc5a74923971",
+    "semantic_hash": ""
+  },
+  "web/src/booking/BookingPanel.test.tsx": {
+    "mtime": 1798357752.4619024,
+    "seen": 1798358057.851484,
+    "ast_hash": "3fb9384c4a29e8115ebda5fd46feff86",
+    "semantic_hash": ""
+  },
+  "web/src/booking/BookingPanel.tsx": {
+    "mtime": 1798357945.392565,
+    "seen": 1798358057.8514867,
+    "ast_hash": "ae3032ff101ae85ecc8c8a4400c72fb8",
+    "semantic_hash": ""
+  },
+  "web/src/booking/BookingStatus.tsx": {
+    "mtime": 1798356877.4230285,
+    "seen": 1798358057.8514893,
+    "ast_hash": "083c3767f02e4d99f9b7135eab3e26f2",
+    "semantic_hash": ""
+  },
+  "web/src/booking/CancelControl.tsx": {
+    "mtime": 1798356877.4230285,
+    "seen": 1798358057.8514917,
+    "ast_hash": "ab779c4a1a6dbcbccfe63cb1a46bfc35",
+    "semantic_hash": ""
+  },
+  "web/src/pages/BookingPage.test.tsx": {
+    "mtime": 1798358574.1834402,
+    "seen": 1798358584.2264714,
+    "ast_hash": "08cfd354417a228a3e6a66194d07e11e",
+    "semantic_hash": ""
+  },
+  "web/src/pages/BookingPage.tsx": {
+    "mtime": 1798358462.8326542,
+    "seen": 1798358477.806911,
+    "ast_hash": "9f105e48b8d92cd12a4760d69cad6ce5",
+    "semantic_hash": ""
+  },
+  "pacts/ticketpool-web-booking-rest.json": {
+    "mtime": 1798358861.6415102,
+    "seen": 1798359252.5556629,
+    "ast_hash": "48582c15a1a6169f37a06606a2ce8839",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/BookingWebPactVerificationTest.java": {
+    "mtime": 1798356877.584774,
+    "seen": 1798358057.829945,
+    "ast_hash": "562d2d5262e03b8fbcccdf82aaf52779",
+    "semantic_hash": ""
+  },
+  "web/src/api/booking.pact.test.ts": {
+    "mtime": 1798356877.8696387,
+    "seen": 1798358057.8505774,
+    "ast_hash": "609a27c4ae1d67fbac37843737c58f3a",
+    "semantic_hash": ""
+  },
+  "web/e2e/booking.spec.ts": {
+    "mtime": 1798358000.3999481,
+    "seen": 1798358057.8504546,
+    "ast_hash": "0a2293f3623f2601819f3ba0f9c3dbe6",
+    "semantic_hash": ""
+  },
+  "web/e2e/support.ts": {
+    "mtime": 1798356877.7232413,
+    "seen": 1798358057.8504617,
+    "ast_hash": "988c6f80436a075761bbedc4f0562b9c",
+    "semantic_hash": ""
+  },
+  "docs/evidence/phase4c-confirmed.png": {
+    "mtime": 1798356877.6886065,
+    "seen": 1798358057.8562253,
+    "ast_hash": "0d7c12cef836683e3255164342a57819",
+    "semantic_hash": ""
+  },
+  "docs/evidence/phase4c-declined.png": {
+    "mtime": 1798356877.6896043,
+    "seen": 1798358057.8562312,
+    "ast_hash": "03e91e933d1bd616ac1805b9c4c862e3",
+    "semantic_hash": ""
+  },
+  "docs/evidence/phase4c-payment-pending.png": {
+    "mtime": 1798356877.8327346,
+    "seen": 1798358057.8562346,
+    "ast_hash": "7b44bf507ebae1e80cc0e737854cadcf",
+    "semantic_hash": ""
+  },
+  "web/src/booking/PaymentCountdown.tsx": {
+    "mtime": 1798356877.870638,
+    "seen": 1798358057.851494,
+    "ast_hash": "c0d286b7a036b0262ffa9fea71115074",
+    "semantic_hash": ""
+  },
+  "docs/architecture/phase-4c-ui.md": {
+    "mtime": 1798359770.2410948,
+    "seen": 1798359781.2068512,
+    "ast_hash": "174220007d1deeafb74ca1e36d6f1b83",
+    "semantic_hash": ""
+  },
+  "web/src/hooks/useAsync.test.tsx": {
+    "mtime": 1798358734.6398838,
+    "seen": 1798358821.140255,
+    "ast_hash": "9307268edcfb050a2deb2b6a3ddd0d18",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

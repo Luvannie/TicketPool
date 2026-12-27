@@ -64,7 +64,7 @@ final class SagaSamples {
   static Booking booking(BookingState state, Outcome outcome, String failureCode, int attempts, boolean attention) {
     Instant hold = state == BookingState.PENDING ? null : HOLD_EXPIRES;
     return new Booking(UUID.fromString("00000000-0000-0000-0000-000000000001"), "alice", UUID.fromString("00000000-0000-0000-0000-0000000000e1"),
-        List.of("A:1:1", "A:1:2"), "test_ok", 5000, "USD", "alice@example.test", "trace", state, outcome, failureCode, hold, attempts,
+        List.of("A:1:1", "A:1:2"), "test_ok", 5000, "USD", "alice@example.test", "trace", state, outcome, failureCode, hold, null, attempts,
         attention, false, CREATED, CREATED);
   }
 
@@ -106,6 +106,6 @@ final class SagaSamples {
       return b;
     }
     return new Booking(b.id(), b.owner(), b.eventId(), b.seats(), b.paymentToken(), b.amountMinor(), b.currency(), b.contactEmail(),
-        b.traceId(), t.state(), t.outcome(), t.failureCode(), t.holdExpiresAt(), t.attempts(), t.attention(), false, b.createdAt(), b.updatedAt());
+        b.traceId(), t.state(), t.outcome(), t.failureCode(), t.holdExpiresAt(), null, t.attempts(), t.attention(), false, b.createdAt(), b.updatedAt());
   }
 }

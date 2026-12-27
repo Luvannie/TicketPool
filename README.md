@@ -23,7 +23,7 @@ Java 25 · Spring Boot 4 · Spring Cloud Gateway · PostgreSQL · jOOQ · Flyway
 | 4a | messaging foundation (outbox, relay, inbox) and seat-inventory over Kafka, expiry sweeper | done |
 | 4b-1 | payment service: charge and refund over Kafka, idempotent, asynchronous completion | done |
 | 4b-2 | booking service and the saga with compensation, headless | done |
-| 4c | UI hold and pay flow | next |
+| 4c | UI hold and pay flow: seat selection, payment test mode, live booking status, cancel | done |
 | 5-7 | realtime, notification, waiting room, observability, k6, Kubernetes | planned |
 
 ## Architecture
@@ -65,7 +65,7 @@ Design decisions: [ADR 0004](docs/adr/0004-seat-inventory-design.md). Deviations
 seat-inventory takes `HoldSeats`, `ConfirmSeats`, `ReleaseSeats` from Kafka and answers each exactly once. Design: [ADR 0006](docs/adr/0006-messaging-and-saga-contract.md); page with diagrams: [docs/architecture/phase-4a-messaging.md](docs/architecture/phase-4a-messaging.md).
 
 - Outbox written in the same transaction as the change; one relay per service under a transaction-level advisory lock. A redelivered command hits the inbox table and gets no second reply. A business failure is a committed reply, not a DLT entry.
-- Real Postgres and Kafka via Testcontainers: 62 tests in libs/messaging, 110 in seat-inventory, 97 in payment, 545 in booking (gateway 7, event-catalog 36; 857 in total).
+- Real Postgres and Kafka via Testcontainers: 62 tests in libs/messaging, 110 in seat-inventory, 97 in payment, 560 in booking (gateway 7, event-catalog 36; 872 in total).
 - Teeth, measured: removing the advisory lock fails 2 relay tests; replacing the savepoint (`NESTED`) with `REQUIRED` fails 6 handler and 3 Kafka tests; removing the sweeper's row lock fails the confirm-vs-sweeper race test (26 violations in 60 rounds).
 - Retry blocks in place (3 attempts, 1 s apart), then `seat-inventory.commands.DLT`. No JWT travels over Kafka.
 - Deviations from the plan and measured numbers: [ADR 0007](docs/adr/0007-phase4a-deviations.md).
@@ -91,6 +91,24 @@ booking takes `POST /api/bookings` (header `Idempotency-Key`) behind the gateway
 - Honest limits: the EXPIRED, payment-timeout and `attention` paths are proven only against simulated peers; there is no request body size limit; a row stuck at the head of the deadline queue can starve healthy rows; booking read 73.68% of its memory limit after load (an earlier reading was 79.11%, 4.5 MiB under the 80% target; one sample each).
 - Deviations and measured numbers: [ADR 0010](docs/adr/0010-phase4b2-deviations.md).
 
+## UI: hold and pay flow
+
+A signed-in customer picks up to 8 seats, chooses a payment test mode (there is no real card and no processor), reserves them and watches the booking run to a clear end state; a reload resumes the same booking. This phase is web only plus one additive Java field: the booking view gained `paymentDeadline`. The screens are in Vietnamese (the whole app is), so the captions below are in English. Page with diagrams, the state-to-screen table and the limits: [docs/architecture/phase-4c-ui.md](docs/architecture/phase-4c-ui.md).
+
+![Confirmed booking: "Đặt chỗ thành công", seat, total and reference](docs/evidence/phase4c-confirmed.png)
+
+![Declined card: "Đặt chỗ không thành công", the seat is released](docs/evidence/phase4c-declined.png)
+
+![Waiting for payment: countdown to the payment deadline and the cancel confirmation](docs/evidence/phase4c-payment-pending.png)
+
+- The text on screen is a pure function of the booking view (`presentBooking`), covered for all 8 states. Seat conflicts and declined cards are not HTTP errors: `POST /api/bookings` answers 202 and the booking ends FAILED with a code, which the page turns into a sentence.
+- Retries are safe. The `Idempotency-Key` is one UUID per draft (event, sorted seats, payment mode), kept in `sessionStorage`; double clicks, network errors and 5xx reuse it. A request whose result is unknown is frozen: the panel shows exactly what was sent and offers only to send it again, even after a reload, so a lost 202 cannot lead to a second booking; a booking created while the user was away is linked from the event page. After a terminal state the key is forgotten so the same seats can be tried again.
+- Updates come through one hook (`useBookingFeed`) that polls every 1 s, then 3 s and 10 s as the booking ages, backs off 1, 2, 4, 8 then 10 s while polls fail, and stops at a terminal state or a client error a retry cannot change (that screen has a retry button). Push is phase 5.
+- The countdown counts to `paymentDeadline` (the real payment deadline, 120 s in this configuration), shown only while the booking waits for payment. The first version counted to the 10 minute seat hold, five times too long; measured against the database and fixed in the same phase (ADR 0011, Task 7b). It reads the server clock from the `Date` header, which has 1 s resolution: the countdown can open at 2:01.
+- Tests, measured in the final gate of this phase: web 22 files and 496 tests; Pact consumer 2 files and 12 tests, whose 8 web to booking interactions (`pacts/ticketpool-web-booking-rest.json`) the booking provider verifies over real Tomcat; Playwright 10 tests (4 new: confirm after an injected gateway timeout, decline, cancel, seat size) against the live stack; Java reactor 872 tests (62 + 7 + 36 + 110 + 97 + 560). The deliberate mutations and what they turned red are recorded in [ADR 0011](docs/adr/0011-phase4c-deviations.md); two in Task 5 first stayed green until a test was added.
+- Honest limits: Vietnamese only; no list of my bookings (resume = the URL); polling, no push; the e2e runs by hand against the live stack, only in Chromium, and is not in CI; no screen reader and no axe run; every FAILED reason except CARD_DECLINED, the EXPIRED screen and the network-error and booking-page 401 handling have no browser evidence (fixtures only); the 120 s payment timeout was never observed; the diagrams are not rendered.
+- Deviations and measured numbers: [ADR 0011](docs/adr/0011-phase4c-deviations.md).
+
 ## Run it
 
 Needs Docker, JDK 25, Node 24. Create `.env` from `.env.example` first.
@@ -107,19 +125,19 @@ cd web && npm ci && npm run dev  # UI on http://localhost:5173 (alice / alice-de
 
 Dev users: `alice` (customer), `olivia` (organizer). The passwords in this repo are local development fixtures bound to 127.0.0.1.
 
-Tests: `mvn -B test` (needs Docker for Testcontainers), `cd web && npm test && npm run e2e`.
+Tests: `mvn -B test` (needs Docker for Testcontainers), `cd web && npm test && npm run test:pact`. `cd web && npm run e2e` runs Playwright against the live Compose stack: it sells one seat of the dev event and resets that event's seats (see [docs/runbooks/reset-inventory.md](docs/runbooks/reset-inventory.md)); CI does not run it.
 
 ## Engineering practices
 
 - Layer rules enforced by ArchUnit; services may not depend on each other.
-- Consumer-driven contracts with Pact between web, seat-inventory and event-catalog, and message Pact between booking, seat-inventory and payment (four files, 16 interactions).
+- Consumer-driven contracts with Pact: HTTP between web and event-catalog (4 interactions) and seat-inventory and event-catalog (2), HTTP between web and booking (8, provider `booking-rest`), and message Pact between booking, seat-inventory and payment (four files, 16 interactions).
 - Security tests push realistic Keycloak-shaped JWTs through the real filter chain.
 - CI per service with actionlint-checked workflows, pinned action SHAs, gitleaks and a Trivy image scan.
 - Measured memory per container is tracked in [docs/runbooks/resource-baseline.md](docs/runbooks/resource-baseline.md).
 
 ## Limits and known gaps
 
-Booking is headless (no UI yet, phase 4c); payment decides outcomes from test tokens and never talks to a real processor. seat-inventory, payment and booking use Kafka; Redis is unused. Deferred on purpose and written down: Redis cache, hold ownership checks (they belong to booking's REST API), `aud`/`azp` validation, outbox and inbox cleanup. The snapshot version moves when a hold lapses only from the moment the sweeper runs (up to 5 s late). Other honest limits: the relay's `ORDER BY id` and the sweeper's `SKIP LOCKED` are not proven by any test; one outbox row that can never be sent blocks all outgoing messages of that service (no DLQ for the outbox); relay throughput is unmeasured; seat-inventory sits at 78.3% of its memory limit, 8.5 MiB under the 80% target, payment at 70.6% (one sample each; payment read 76.3% at one idle moment, 18.9 MiB under the target) and booking at 73.68% after load (readings of 78.08% and 79.11% earlier on the same container, the latter 4.5 MiB under the target). See ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009 and ADR 0010.
+The UI is Vietnamese only, has no list of my bookings and polls instead of receiving pushes (see "UI: hold and pay flow" above); payment decides outcomes from test tokens and never talks to a real processor. seat-inventory, payment and booking use Kafka; Redis is unused. Deferred on purpose and written down: Redis cache, hold ownership checks (they belong to booking's REST API), `aud`/`azp` validation, outbox and inbox cleanup. The snapshot version moves when a hold lapses only from the moment the sweeper runs (up to 5 s late). Other honest limits: the relay's `ORDER BY id` and the sweeper's `SKIP LOCKED` are not proven by any test; one outbox row that can never be sent blocks all outgoing messages of that service (no DLQ for the outbox); relay throughput is unmeasured; seat-inventory sits at 78.3% of its memory limit, 8.5 MiB under the 80% target, payment at 70.6% (one sample each; payment read 76.3% at one idle moment, 18.9 MiB under the target) and booking at 73.68% after load (readings of 78.08% and 79.11% earlier on the same container, the latter 4.5 MiB under the target). See ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010 and ADR 0011.
 
 ---
 
@@ -127,8 +145,8 @@ Booking is headless (no UI yet, phase 4c); payment decides outcomes from test to
 
 TicketPool là hệ thống bán vé microservice dùng để luyện các phần khó: **chống bán trùng ghế** khi tải đồng thời, và tách service độc lập sau một cổng kiểm token.
 
-- **Hiện có:** gateway kiểm JWT, Keycloak, event-catalog, seat-inventory (nhận lệnh qua Kafka với outbox và inbox, có sweeper nhả hold hết hạn), payment (nhận lệnh thanh toán qua Kafka, idempotent theo booking, hoàn tất bất đồng bộ), booking (REST tạo, đọc, hủy; saga giữ ghế, tính tiền, xác nhận và bù trừ; job hạn), giao diện React xem sơ đồ ghế và trạng thái ghế theo thời gian gần thực (polling 5 giây).
+- **Hiện có:** gateway kiểm JWT, Keycloak, event-catalog, seat-inventory (nhận lệnh qua Kafka với outbox và inbox, có sweeper nhả hold hết hạn), payment (nhận lệnh thanh toán qua Kafka, idempotent theo booking, hoàn tất bất đồng bộ), booking (REST tạo, đọc, hủy; saga giữ ghế, tính tiền, xác nhận và bù trừ; job hạn), giao diện React xem sơ đồ ghế và trạng thái ghế theo thời gian gần thực (polling 5 giây), chọn tối đa 8 ghế, đặt ghế với chế độ thanh toán thử nghiệm, theo dõi booking đến trạng thái cuối (polling 1 đến 10 giây) và hủy.
 - **Chống bán trùng:** giữ ghế bằng một câu `UPDATE` có điều kiện, so số dòng với số ghế yêu cầu, thiếu thì rollback toàn bộ. Có test đồng thời trên PostgreSQL thật; thay bằng "đọc rồi ghi" thì test đỏ.
 - **Giới hạn thật:** bỏ `ORDER BY` khóa ghế, `ORDER BY id` của relay hay `SKIP LOCKED` của sweeper đều không làm test nào đỏ, nên chúng là lớp phòng thủ, chưa được chứng minh. seat-inventory dùng 78.3% và payment dùng 70.6% giới hạn bộ nhớ (mỗi service một mẫu; payment từng đọc 76.3% lúc rảnh, cách ngưỡng 80% 18.9 MiB). booking dùng 73.68% sau tải (từng đọc 78.08% và 79.11%, lần sau cách ngưỡng 4.5 MiB). Nhánh EXPIRED, timeout thanh toán và attention của booking chỉ được thử với peer giả.
-- **Chưa có:** giao diện đặt vé (giai đoạn 4c), realtime, Kubernetes (xem bảng Status).
+- **Chưa có:** realtime (giai đoạn 5), danh sách booking của tôi, Kubernetes (xem bảng Status). Giao diện chỉ có tiếng Việt, e2e chạy tay với stack thật và chỉ trên Chromium.
 - **Chạy thử:** xem mục "Run it". Tài liệu kiến trúc theo từng giai đoạn: [docs/architecture/](docs/architecture/README.md). Quyết định thiết kế: [docs/adr/](docs/adr/).

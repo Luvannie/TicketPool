@@ -2,7 +2,14 @@ import type { EventLayout } from '../api/types';
 import { seatKey } from './seatKey';
 import type { SeatStatus } from './seatStatus';
 
-export function SeatMap({ layout, statuses }: { layout: EventLayout; statuses?: Record<string, SeatStatus> }) {
+interface SeatMapProps {
+  layout: EventLayout;
+  statuses?: Record<string, SeatStatus>;
+  selected?: ReadonlySet<string>;
+  onToggle?: (seat: string) => void;
+}
+
+export function SeatMap({ layout, statuses, selected, onToggle }: SeatMapProps) {
   return (
     <div className="seat-map">
       {layout.sections.map((section) => (
@@ -14,13 +21,21 @@ export function SeatMap({ layout, statuses }: { layout: EventLayout; statuses?: 
               {Array.from({ length: row.seatCount }, (_, i) => {
                 const key = seatKey(section.code, row.label, i + 1);
                 const status = statuses?.[key] ?? 'unknown';
+                const shared = {
+                  className: 'seat seat-' + status,
+                  'data-seat': key,
+                  'data-status': status,
+                  'aria-label': 'Ghế ' + key,
+                };
+                if (!onToggle) return <span key={key} {...shared} />;
                 return (
-                  <span
+                  <button
                     key={key}
-                    className={'seat seat-' + status}
-                    data-seat={key}
-                    data-status={status}
-                    aria-label={'Ghế ' + key}
+                    type="button"
+                    {...shared}
+                    aria-pressed={selected?.has(key) ?? false}
+                    disabled={status !== 'available'}
+                    onClick={() => onToggle(key)}
                   />
                 );
               })}
