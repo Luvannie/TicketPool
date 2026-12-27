@@ -1554,8 +1554,8 @@
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/JwtRoleWiringTest.java": {
-    "mtime": 1798306669.8782113,
-    "seen": 1798307198.8138201,
+    "mtime": 1798331416.7469716,
+    "seen": 1798331421.5975308,
     "ast_hash": "0ef20e1a4188010c945713a9f30e6243",
     "semantic_hash": ""
   },
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingController.java": {
-    "mtime": 1798330527.1056745,
-    "seen": 1798330772.7021558,
-    "ast_hash": "011aed7a80b1573e0fb524a51003863f",
+    "mtime": 1798331206.3131404,
+    "seen": 1798331421.5951743,
+    "ast_hash": "a246a06e7987fb44859b4f26c8c7d6ec",
     "semantic_hash": ""
   },
   "services/booking/src/main/java/dev/ticketpool/booking/web/BookingView.java": {
@@ -1971,6 +1971,12 @@
     "mtime": 1798330902.7346883,
     "seen": 1798330957.4335139,
     "ast_hash": "719354622f05bf840d59288ffe920b99",
+    "semantic_hash": ""
+  },
+  "services/booking/src/test/java/dev/ticketpool/booking/AcceptNegotiationTest.java": {
+    "mtime": 1798331138.3343244,
+    "seen": 1798331421.5956726,
+    "ast_hash": "51f55236e03bbd54c76b6aa90d7b5b74",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

@@ -25,7 +25,7 @@ import tools.jackson.databind.JsonNode;
  * dài và ký tự của chúng ở MỌI đường), mọi quyết định (giới hạn, idempotency, quyền, hủy) ở BookingService. Idempotency-Key là required=false để thiếu khóa đi cùng đường 400 với khóa sai.
  */
 @RestController
-@RequestMapping("/api/bookings")
+@RequestMapping(path = "/api/bookings", produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_PROBLEM_JSON_VALUE})
 class BookingController {
 
   private static final String ADMIN = "ROLE_admin";
