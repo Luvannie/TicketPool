@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-28)
 
 ## Corpus Check
-- 481 files · ~398,400 words
+- 481 files · ~398,643 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 12, .xml 3, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `75ca7d59`
+- Built from commit: `df9113b6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -259,15 +259,15 @@
 10. `SeatCommandKafkaTest` - 36 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `The interesting part: no double sale` --references--> `HoldConcurrencyTest`  [INFERRED]
-  README.md → services/seat-inventory/src/test/java/dev/ticketpool/inventory/HoldConcurrencyTest.java
-- `Realtime seat map (phase 5a)` --references--> `useSeatMap()`  [INFERRED]
-  README.md → web/src/realtime/useSeatMap.ts
 - `Polling baseline (measured, n = 3, F7 repeated in this tree)` --references--> `usePolling()`  [INFERRED]
   docs/adr/0013-phase5a-deviations.md → web/src/hooks/usePolling.ts
 - `Teeth (measured; the changed files were staged first, so `git diff` proves the restore; `git status` shows only the intended files afterwards)` --references--> `RoutesTest`  [INFERRED]
   docs/adr/0013-phase5a-deviations.md → services/gateway/src/test/java/dev/ticketpool/gateway/RoutesTest.java
 - `Live check (optional, measured, one run, one machine)` --references--> `usePolling()`  [INFERRED]
+  docs/adr/0013-phase5a-deviations.md → web/src/hooks/usePolling.ts
+- `Not verified in Task 9` --references--> `FactConsumerKafkaTest`  [INFERRED]
+  docs/adr/0013-phase5a-deviations.md → services/realtime/src/test/java/dev/ticketpool/realtime/messaging/FactConsumerKafkaTest.java
+- `Deviations from the plan and the brief, and decisions where it was silent` --references--> `usePolling()`  [INFERRED]
   docs/adr/0013-phase5a-deviations.md → web/src/hooks/usePolling.ts
 
 ## Import Cycles
@@ -1012,16 +1012,16 @@ Nodes (4): Bản đồ nhanh tới code, Cách tự khám phá bằng graphify, 
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `useSessionGuard()` connect `usePolling` to `useSeatMap.ts`, `Giai đoạn 4c: giao diện giữ ghế và thanh toán`, `EventDetailPage.tsx`, `2. Verified facts`, `seatStream.test.ts`, `EventDetailPage.test.tsx`?**
-  _High betweenness centrality (0.057) - this node is a cross-community bridge._
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Are the 48 inferred relationships involving `Seed` (e.g. with `Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu)` and `.twoTransactionsLockingOneBookingSerialize()`) actually correct?**
   _`Seed` has 48 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
   _62 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.12923076923076923 - nodes in this community are weakly interconnected._
-- **Why does `Verified facts` connect `usePolling` to `org.springframework.context.annotation.Import`, `tools.jackson.databind.JsonNode`, `WireEdgeTest`, `Booking`, `au.com.dius.pact.provider.MessageAndMetadata`, `BookingRepositoryTest`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
+- **Why does `Envelope` connect `.read` to `StreamAuthTest`, `SeatCommandHandlerTest`, `org.junit.jupiter.api.extension.ExtendWith`, `2. Verified facts`, `Task 7a: Message Pact – booking đọc trả lời của seat-inventory và payment (L, PR B)`, `au.com.dius.pact.provider.MessageAndMetadata`, `tools.jackson.databind.JsonNode`, `au.com.dius.pact.consumer.junit5.PactTestFor`, `FactConsumerKafkaTest`, `ADR 0007 – Phase 4a deviations and measured results`, `Tasks`, `usePolling`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `Verified facts` connect `2. Verified facts` to `AcceptNegotiationTest`, `RoutesTest`, `EventDetailPage.tsx`, `EnvelopeCodec`, `.read`, `org.apache.kafka.clients.admin.NewTopic`, `SagaInput`, `WireEdgeTest`, `usePolling`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `WireEdgeTest` connect `WireEdgeTest` to `AcceptNegotiationTest`, `SagaTableTest`, `2. Verified facts`, `org.springframework.context.annotation.Import`, `BookingWebPactVerificationTest`, `usePolling`, `Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy)`, `KafkaErrorHandlingTest.java`, `Tasks`, `BookingRestTest`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._

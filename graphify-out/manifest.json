@@ -2364,9 +2364,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0013-phase5a-deviations.md": {
-    "mtime": 1798400207.5567403,
-    "seen": 1798400266.1042743,
-    "ast_hash": "7452f8b592ac35466c0a6c0e08721018",
+    "mtime": 1798400414.9369009,
+    "seen": 1798400428.7670474,
+    "ast_hash": "6207185c8dec356e96175f628f804a05",
     "semantic_hash": ""
   },
   ".github/workflows/realtime.yml": {
@@ -2856,9 +2856,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-5a-realtime.md": {
-    "mtime": 1798400247.2379265,
-    "seen": 1798400266.1052463,
-    "ast_hash": "892a7ae6f283f9488f85582feb74afae",
+    "mtime": 1798400415.8061035,
+    "seen": 1798400428.7679021,
+    "ast_hash": "faa348f8df95f6f7bce507518d7dd733",
     "semantic_hash": ""
   },
   "services/realtime/src/test/java/dev/ticketpool/realtime/web/StreamMethodTest.java": {
