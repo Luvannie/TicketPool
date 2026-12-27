@@ -5,7 +5,7 @@ import type { BookingState, BookingView, CreateBookingBody } from '../api/types'
 import { useAuth } from '../auth/useAuth';
 import type { AsyncState } from '../hooks/useAsync';
 import { useSessionGuard } from '../hooks/useSessionGuard';
-import { toBookingProblem, type BookingProblem } from './bookingErrors';
+import { isOutcomeUnknown, toBookingProblem, type BookingProblem } from './bookingErrors';
 import { idempotencyStore } from './idempotencyKeys';
 
 export type CreateState =
@@ -14,10 +14,11 @@ export type CreateState =
   | { status: 'failed'; problem: BookingProblem; cause: unknown };
 
 export interface CreateBooking {
+  /** While `unresolved` is set the argument is ignored and the unresolved request is sent again. */
   submit: (body: CreateBookingBody) => Promise<void>;
-  retry: () => Promise<void>;
-  reset: () => void;
   state: CreateState;
+  /** The request of this event that was sent and has no known result: the only request that can be sent. */
+  unresolved: CreateBookingBody | null;
   /** True while the seats the request names must stay selected: a request is running or its outcome is unknown. */
   pruningSuspended: boolean;
 }
@@ -26,15 +27,14 @@ const IDLE: CreateState = { status: 'idle' };
 const SUBMITTING: CreateState = { status: 'submitting' };
 const DEAD_ON_ARRIVAL: ReadonlySet<BookingState> = new Set(['FAILED', 'EXPIRED', 'CANCELLED']);
 
-export function useCreateBooking(): CreateBooking {
+export function useCreateBooking(eventId: string): CreateBooking {
   const { user } = useAuth();
   const token = user?.access_token ?? '';
   const navigate = useNavigate();
   const [state, setState] = useState<CreateState>(IDLE);
+  const [unresolved, setUnresolved] = useState(() => idempotencyStore.unresolvedFor(eventId));
   const inFlight = useRef(false);
-  const frozen = useRef<CreateBookingBody | null>(null);
   const mounted = useRef(true);
-  const generation = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -42,53 +42,44 @@ export function useCreateBooking(): CreateBooking {
     };
   }, []);
 
-  const send = useCallback(
-    async (next: CreateBookingBody | null): Promise<void> => {
+  const submit = useCallback(
+    async (requested: CreateBookingBody): Promise<void> => {
       if (inFlight.current) return;
-      if (next !== null) frozen.current = { eventId: next.eventId, seats: [...next.seats], paymentToken: next.paymentToken };
-      const body = frozen.current;
-      if (body === null) return;
+      const frozen = idempotencyStore.unresolvedFor(eventId);
+      const body = frozen ?? { eventId: requested.eventId, seats: [...requested.seats], paymentToken: requested.paymentToken };
       inFlight.current = true;
-      const mine = ++generation.current;
-      const current = () => mounted.current && generation.current === mine;
       setState(SUBMITTING);
       let booking: BookingView;
       try {
         booking = (await bookingApi.create(token, body, idempotencyStore.keyFor(body))).value;
-        if (DEAD_ON_ARRIVAL.has(booking.state)) {
+        if (frozen === null && DEAD_ON_ARRIVAL.has(booking.state)) {
           idempotencyStore.forget(body);
-          if (!current()) return;
+          if (!mounted.current) return;
           booking = (await bookingApi.create(token, body, idempotencyStore.keyFor(body))).value;
         }
       } catch (error) {
-        const problem = toBookingProblem(error, 'create');
-        if (!problem.keepKey) idempotencyStore.forget(body);
-        if (current()) setState({ status: 'failed', problem, cause: error });
+        if (!isOutcomeUnknown(error, frozen !== null)) idempotencyStore.forget(body);
+        if (mounted.current) {
+          setUnresolved(idempotencyStore.unresolvedFor(eventId));
+          setState({ status: 'failed', problem: toBookingProblem(error, 'create'), cause: error });
+        }
         return;
       } finally {
-        if (generation.current === mine) inFlight.current = false;
+        inFlight.current = false;
       }
       idempotencyStore.attach(body, booking.id);
-      if (!current()) return;
+      if (!mounted.current) return;
+      setUnresolved(null);
       setState(IDLE);
       void navigate('/bookings/' + encodeURIComponent(booking.id));
     },
-    [token, navigate],
+    [eventId, token, navigate],
   );
-
-  const submit = useCallback((body: CreateBookingBody) => send(body), [send]);
-  const retry = useCallback(() => send(null), [send]);
-  const reset = useCallback(() => {
-    generation.current++;
-    inFlight.current = false;
-    frozen.current = null;
-    setState(IDLE);
-  }, []);
 
   const guarded: AsyncState<unknown> =
     state.status === 'failed' ? { status: 'error', error: state.cause } : { status: 'loading' };
   useSessionGuard(guarded);
 
-  const pruningSuspended = state.status === 'submitting' || (state.status === 'failed' && state.problem.keepKey);
-  return { submit, retry, reset, state, pruningSuspended };
+  const pruningSuspended = state.status === 'submitting' || unresolved !== null;
+  return { submit, state, unresolved, pruningSuspended };
 }

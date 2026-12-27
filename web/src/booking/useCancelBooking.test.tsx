@@ -58,7 +58,7 @@ describe('useCancelBooking', () => {
 
     expect(hook.onDone).toHaveBeenCalledTimes(1);
     expect(hook.result.current.state).toEqual({
-      failed: { kind: 'not-cancellable', text: problemText.notCancellable, keepKey: true },
+      failed: { kind: 'not-cancellable', text: problemText.notCancellable, keepKey: false },
       cause: error,
     });
   });

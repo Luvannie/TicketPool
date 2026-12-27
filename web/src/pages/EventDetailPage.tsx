@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { PaymentTestToken } from '../api/types';
 import { describeApiError, isUnauthorized } from '../api/errors';
@@ -7,8 +7,10 @@ import { eventsApi } from '../api/events';
 import { inventoryApi } from '../api/inventory';
 import { useAuth } from '../auth/useAuth';
 import { BookingPanel } from '../booking/BookingPanel';
+import { idempotencyStore } from '../booking/idempotencyKeys';
 import { DEFAULT_PAYMENT_TOKEN } from '../booking/paymentModes';
 import { emptySelection, selectionReducer } from '../booking/seatSelection';
+import { panelText } from '../booking/text';
 import { useCreateBooking } from '../booking/useCreateBooking';
 import { SeatLegend } from '../components/SeatLegend';
 import { SeatMap } from '../components/SeatMap';
@@ -25,6 +27,10 @@ function isNotOpen(error: unknown): boolean {
 
 export function EventDetailPage() {
   const { id = '' } = useParams();
+  return <EventScreen key={id} id={id} />;
+}
+
+function EventScreen({ id }: { id: string }) {
   const { user } = useAuth();
   const token = user?.access_token ?? '';
   const load = useCallback(
@@ -54,12 +60,9 @@ export function EventDetailPage() {
     [statuses],
   );
   const [paymentToken, setPaymentToken] = useState<PaymentTestToken>(DEFAULT_PAYMENT_TOKEN);
-  const create = useCreateBooking();
-  const { reset: resetCreate, pruningSuspended } = create;
-  useEffect(() => {
-    dispatch({ type: 'clear' });
-    resetCreate();
-  }, [id, resetCreate]);
+  const create = useCreateBooking(id);
+  const { pruningSuspended } = create;
+  const [createdBookingId] = useState(() => idempotencyStore.createdFor(id));
   useEffect(() => {
     if (available && !pruningSuspended) dispatch({ type: 'prune', available });
   }, [available, pruningSuspended]);
@@ -93,6 +96,11 @@ export function EventDetailPage() {
         selected={selected}
         onToggle={(seat) => dispatch({ type: 'toggle', seat })}
       />
+      {!notOpen && createdBookingId !== null && (
+        <p>
+          {panelText.created} <Link to={'/bookings/' + encodeURIComponent(createdBookingId)}>{panelText.createdLink}</Link>
+        </p>
+      )}
       {!notOpen && (
         <BookingPanel
           eventId={id}
@@ -100,8 +108,8 @@ export function EventDetailPage() {
           paymentToken={paymentToken}
           onPaymentTokenChange={setPaymentToken}
           createState={create.state}
+          unresolved={create.unresolved}
           onSubmit={(body) => void create.submit(body)}
-          onRetry={() => void create.retry()}
           extraNotice={refreshNotice}
         />
       )}

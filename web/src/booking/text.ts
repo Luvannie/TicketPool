@@ -102,6 +102,8 @@ export const panelText = {
   submitBusy: 'Đang giữ ghế…',
   submitHint: 'Hãy chọn ít nhất một ghế.',
   retry: 'Gửi lại đúng yêu cầu vừa rồi',
+  created: 'Đã có một đơn đặt chỗ được tạo cho sự kiện này.',
+  createdLink: 'Xem đơn đặt chỗ',
 } as const;
 
 export const bookingPageText = {

@@ -1,4 +1,5 @@
 import type { CreateBookingBody } from '../api/types';
+import { PAYMENT_TEST_MODES } from './paymentModes';
 
 const STORAGE_KEY = 'tp.idem.v1';
 
@@ -14,10 +15,30 @@ export interface IdempotencyStore {
   attach(body: CreateBookingBody, bookingId: string): void;
   forget(body: CreateBookingBody): void;
   forgetBooking(bookingId: string): void;
+  /** The request of this event that was sent and has no booking id yet: its outcome is unknown. */
+  unresolvedFor(eventId: string): CreateBookingBody | null;
+  /** The newest booking of this event that was created and has not been seen ending. */
+  createdFor(eventId: string): string | null;
 }
 
 export function draftFingerprint(body: CreateBookingBody): string {
   return JSON.stringify([body.eventId, [...body.seats].sort(), body.paymentToken]);
+}
+
+function bodyOf(fingerprint: string): CreateBookingBody | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fingerprint);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 3) return null;
+  const [eventId, seats, paymentToken] = parsed as unknown[];
+  const token = PAYMENT_TEST_MODES.find((mode) => mode.token === paymentToken);
+  if (typeof eventId !== 'string' || !Array.isArray(seats) || !seats.every((seat) => typeof seat === 'string') || !token) {
+    return null;
+  }
+  return { eventId, seats: seats as string[], paymentToken: token.token };
 }
 
 function isEntry(value: unknown): value is Entry {
@@ -93,6 +114,19 @@ export function createIdempotencyStore(
       const entries = read();
       const remaining = without(entries, (_fingerprint, entry) => entry.bookingId === bookingId);
       if (Object.keys(remaining).length !== Object.keys(entries).length) write(remaining);
+    },
+    unresolvedFor(eventId) {
+      for (const [fingerprint, entry] of Object.entries(read())) {
+        const body = entry.bookingId === undefined ? bodyOf(fingerprint) : null;
+        if (body?.eventId === eventId) return body;
+      }
+      return null;
+    },
+    createdFor(eventId) {
+      const created = Object.entries(read()).filter(
+        ([fingerprint, entry]) => entry.bookingId !== undefined && bodyOf(fingerprint)?.eventId === eventId,
+      );
+      return created.at(-1)?.[1].bookingId ?? null;
     },
   };
 }

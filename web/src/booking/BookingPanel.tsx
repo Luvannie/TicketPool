@@ -3,7 +3,7 @@ import type { CreateBookingBody, PaymentTestToken } from '../api/types';
 import { PAYMENT_TEST_MODES } from './paymentModes';
 import type { SeatSelection } from './seatSelection';
 import { SelectionSummary } from './SelectionSummary';
-import { panelText } from './text';
+import { panelText, problemText } from './text';
 import type { CreateState } from './useCreateBooking';
 
 interface BookingPanelProps {
@@ -12,8 +12,8 @@ interface BookingPanelProps {
   paymentToken: PaymentTestToken;
   onPaymentTokenChange: (token: PaymentTestToken) => void;
   createState: CreateState;
+  unresolved: CreateBookingBody | null;
   onSubmit: (body: CreateBookingBody) => void;
-  onRetry: () => void;
   extraNotice?: string;
 }
 
@@ -23,27 +23,29 @@ export function BookingPanel({
   paymentToken,
   onPaymentTokenChange,
   createState,
+  unresolved,
   onSubmit,
-  onRetry,
   extraNotice,
 }: BookingPanelProps) {
   const helperId = useId();
   const hintId = useId();
   const submitting = createState.status === 'submitting';
-  const noSeats = selection.seats.length === 0;
+  const shown = unresolved === null ? selection : { seats: unresolved.seats, notice: null };
+  const shownToken = unresolved === null ? paymentToken : unresolved.paymentToken;
+  const noSeats = shown.seats.length === 0;
   const problem = createState.status === 'failed' ? createState.problem : null;
-  const canRetry = problem !== null && (problem.kind === 'network' || problem.kind === 'server');
+  const alertText = unresolved === null ? (problem?.text ?? '') : problemText.uncertain.create;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (noSeats || submitting) return;
-    onSubmit({ eventId, seats: [...selection.seats], paymentToken });
+    onSubmit(unresolved ?? { eventId, seats: [...selection.seats], paymentToken });
   };
 
   return (
     <form aria-label={panelText.formName} className="booking-panel" onSubmit={submit}>
-      <SelectionSummary selection={selection} extraNotice={extraNotice} />
-      <fieldset aria-describedby={helperId} disabled={submitting}>
+      <SelectionSummary selection={shown} extraNotice={extraNotice} />
+      <fieldset aria-describedby={helperId} disabled={submitting || unresolved !== null}>
         <legend>{panelText.paymentLegend}</legend>
         {PAYMENT_TEST_MODES.map((mode) => (
           <label key={mode.token}>
@@ -51,7 +53,7 @@ export function BookingPanel({
               type="radio"
               name="paymentToken"
               value={mode.token}
-              checked={paymentToken === mode.token}
+              checked={shownToken === mode.token}
               onChange={() => onPaymentTokenChange(mode.token)}
             />
             {mode.label}
@@ -65,15 +67,10 @@ export function BookingPanel({
         aria-busy={submitting || undefined}
         aria-describedby={noSeats ? hintId : undefined}
       >
-        {submitting ? panelText.submitBusy : panelText.submit}
+        {submitting ? panelText.submitBusy : unresolved === null ? panelText.submit : panelText.retry}
       </button>
       {noSeats && <p id={hintId}>{panelText.submitHint}</p>}
-      {problem !== null && problem.text !== '' && <p role="alert">{problem.text}</p>}
-      {canRetry && (
-        <button type="button" onClick={onRetry}>
-          {panelText.retry}
-        </button>
-      )}
+      {!submitting && alertText !== '' && <p role="alert">{alertText}</p>}
     </form>
   );
 }

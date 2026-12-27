@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { BookingPanel } from './BookingPanel';
 import { toBookingProblem } from './bookingErrors';
+import type { CreateBookingBody } from '../api/types';
 import { EVENT_ID } from './fixtures';
 import { PAYMENT_TEST_MODES } from './paymentModes';
 import { panelText, problemText, selectionText } from './text';
@@ -19,8 +20,8 @@ function renderPanel(overrides: Partial<Props> = {}) {
     paymentToken: 'test_ok',
     onPaymentTokenChange: vi.fn(),
     createState: { status: 'idle' },
+    unresolved: null,
     onSubmit: vi.fn(),
-    onRetry: vi.fn(),
     ...overrides,
   };
   const view = render(<BookingPanel {...props} />);
@@ -113,32 +114,21 @@ describe('BookingPanel submit', () => {
 
 describe('BookingPanel failure', () => {
   it('shows the problem in role=alert and enables the button again', () => {
-    renderPanel({ createState: failed(new TypeError('Failed to fetch')) });
+    renderPanel({ createState: failed(new ApiError(400, null)) });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.rejected);
     expect(submitButton()).toBeEnabled();
     expect(submitButton()).not.toHaveAttribute('aria-busy', 'true');
-  });
-
-  it('offers a retry that says it resends the same request, only when the outcome is unknown', async () => {
-    const { props } = renderPanel({ createState: failed(new ApiError(503, null)) });
-
-    const retry = screen.getByRole('button', { name: panelText.retry });
-    expect(retry).toHaveAttribute('type', 'button');
-    expect(panelText.retry).toMatch(/đúng yêu cầu/);
-    await userEvent.click(retry);
-
-    expect(props.onRetry).toHaveBeenCalledOnce();
-    expect(props.onSubmit).not.toHaveBeenCalled();
   });
 
   it.each([
     ['400', new ApiError(400, null)],
     ['422', new ApiError(422, null)],
     ['403', new ApiError(403, null)],
-  ])('has no retry button after a %s', (_name, error) => {
+  ])('keeps the live selection and the submit button after a %s', (_name, error) => {
     renderPanel({ createState: failed(error) });
 
+    expect(submitButton()).toBeEnabled();
     expect(screen.queryByRole('button', { name: panelText.retry })).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
@@ -157,6 +147,92 @@ describe('BookingPanel failure', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: panelText.retry })).not.toBeInTheDocument();
+  });
+});
+
+describe('BookingPanel while the outcome of a request is unknown', () => {
+  const frozen: CreateBookingBody = { eventId: EVENT_ID, seats: ['C:4:13', 'C:4:14'], paymentToken: 'test_declined' };
+  const unknown = (overrides: Partial<Props> = {}) =>
+    renderPanel({
+      unresolved: frozen,
+      createState: failed(new ApiError(504, null)),
+      selection: { seats: ['A:1:1'], notice: null },
+      paymentToken: 'test_ok',
+      ...overrides,
+    });
+  const resend = () => screen.getByRole('button', { name: panelText.retry });
+  const listed = () =>
+    within(screen.getByRole('list', { name: selectionText.listLabel }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('shows the frozen seats and the frozen test mode, not the live selection', () => {
+    unknown();
+
+    expect(listed()).toEqual(['C:4:13', 'C:4:14']);
+    expect(screen.getByRole('status')).toHaveTextContent(selectionText.counter(2, 8));
+    expect(screen.getByRole('radio', { name: PAYMENT_TEST_MODES[1].label })).toBeChecked();
+    expect(screen.getByRole('radio', { name: PAYMENT_TEST_MODES[0].label })).not.toBeChecked();
+  });
+
+  it('disables the payment modes, so they cannot be changed until the request is resolved', () => {
+    unknown();
+
+    expect(screen.getByRole('group', { name: panelText.paymentLegend })).toBeDisabled();
+  });
+
+  it('has one submit button, which says it resends the same request, and no button that starts another one', () => {
+    unknown();
+
+    expect(screen.getAllByRole('button')).toEqual([resend()]);
+    expect(resend()).toHaveAttribute('type', 'submit');
+    expect(resend()).toBeEnabled();
+    expect(panelText.retry).toMatch(/đúng yêu cầu/);
+  });
+
+  it('resends the frozen request, whatever the live selection and mode are', async () => {
+    const { props } = unknown();
+
+    await userEvent.click(resend());
+
+    expect(props.onSubmit).toHaveBeenCalledExactlyOnceWith(frozen);
+  });
+
+  it('resends even when nothing is selected, as after a reload', async () => {
+    const { props } = unknown({ selection: { seats: [], notice: null } });
+
+    expect(resend()).toBeEnabled();
+    expect(screen.queryByText(panelText.submitHint)).not.toBeInTheDocument();
+    await userEvent.click(resend());
+
+    expect(props.onSubmit).toHaveBeenCalledExactlyOnceWith(frozen);
+  });
+
+  it('says in the alert that the previous request has no known result and that sending it again cannot create a second booking', () => {
+    unknown();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+  });
+
+  it('says it too after a reload, when there is no failure to report', () => {
+    unknown({ createState: { status: 'idle' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+    expect(resend()).toBeEnabled();
+  });
+
+  it('shows the busy label and no alert while the resend runs, so a second failure is announced again', () => {
+    unknown({ createState: { status: 'submitting' } });
+
+    expect(screen.getByRole('button', { name: panelText.submitBusy })).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(listed()).toEqual(['C:4:13', 'C:4:14']);
+  });
+
+  it('keeps the live notice out of the panel while the frozen request is shown', () => {
+    unknown({ selection: { seats: ['A:1:1'], notice: { kind: 'limit' } } });
+
+    expect(screen.queryByText(selectionText.limit(8), { exact: false })).not.toBeInTheDocument();
   });
 });
 

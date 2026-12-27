@@ -9,8 +9,7 @@ export interface SeatSelection {
 
 export type SelectionAction =
   | { type: 'toggle'; seat: string }
-  | { type: 'prune'; available: ReadonlySet<string> }
-  | { type: 'clear' };
+  | { type: 'prune'; available: ReadonlySet<string> };
 
 export const emptySelection: SeatSelection = { seats: [], notice: null };
 
@@ -30,7 +29,5 @@ export function selectionReducer(state: SeatSelection, action: SelectionAction):
       if (lost.length === 0) return state;
       return { seats: state.seats.filter((seat) => action.available.has(seat)), notice: { kind: 'lost', seats: lost } };
     }
-    case 'clear':
-      return state.seats.length === 0 && state.notice === null ? state : emptySelection;
   }
 }

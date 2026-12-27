@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { User } from 'oidc-client-ts';
 import { StrictMode } from 'react';
@@ -28,6 +28,7 @@ import { AuthProvider } from '../auth/AuthContext';
 import { userManager } from '../auth/userManager';
 import { useAuth } from '../auth/useAuth';
 import { bookingView } from '../booking/fixtures';
+import { idempotencyStore } from '../booking/idempotencyKeys';
 import { paymentModeLabels, panelText, problemText, selectionText } from '../booking/text';
 import { EventDetailPage } from './EventDetailPage';
 
@@ -328,8 +329,17 @@ describe('EventDetailPage booking panel', () => {
   }
   function Go() {
     const navigate = useNavigate();
-    return <button onClick={() => void navigate('/events/e2')}>go</button>;
+    return (
+      <>
+        <button onClick={() => void navigate('/events/e2')}>go</button>
+        <button onClick={() => void navigate('/events/e1')}>back</button>
+      </>
+    );
   }
+  const frozenSeats = () =>
+    within(screen.getByRole('list', { name: selectionText.listLabel }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
   function renderBookingPage(options: { strict?: boolean } = {}) {
     const tree = (
       <MemoryRouter initialEntries={['/events/e1']}>
@@ -433,7 +443,7 @@ describe('EventDetailPage booking panel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(problemText.rejected);
   });
 
-  it('forgets a failed request of one event when the user moves to another event', async () => {
+  it('keeps an unresolved request with its own event: another event has a normal panel, and coming back shows the request again', async () => {
     stubBookingApi(() => json(snapshot('AAA')), () => Promise.reject(new TypeError('Failed to fetch')));
     renderBookingPage();
     await waitFor(() => expect(status('A:1:1')).toBe('available'));
@@ -449,6 +459,106 @@ describe('EventDetailPage booking panel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: panelText.retry })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: panelText.submit })).toBeDisabled();
+
+    await act(async () => { screen.getByText('back').click(); });
+
+    expect(await screen.findByRole('button', { name: panelText.retry })).toBeEnabled();
+    expect(frozenSeats()).toEqual(['A:1:1']);
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+  });
+
+  it('after a 504 the panel keeps showing the request that has no known result, and no click can start another booking', async () => {
+    const posts = stubBookingApi(
+      () => json(snapshot('AAA')),
+      (n) => (n === 1 ? Promise.resolve(json({}, 504)) : created()),
+    );
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+    const user = clicker();
+    await user.click(seatButton('A:1:1'));
+    await user.click(screen.getByRole('radio', { name: paymentModeLabels.test_declined }));
+    await user.click(screen.getByRole('button', { name: panelText.submit }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+
+    await user.click(seatButton('A:1:1'));
+    await user.click(seatButton('A:1:3'));
+
+    expect(screen.queryByRole('button', { name: panelText.submit })).not.toBeInTheDocument();
+    expect(frozenSeats()).toEqual(['A:1:1']);
+    expect(screen.getByRole('radio', { name: paymentModeLabels.test_declined })).toBeChecked();
+    expect(screen.getByRole('radio', { name: paymentModeLabels.test_ok })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: panelText.retry }));
+
+    expect(await screen.findByText('đơn b1')).toBeInTheDocument();
+    expect(posts).toHaveLength(2);
+    expect(posts[1].body).toBe(posts[0].body);
+    expect(sent(posts[1])).toEqual({ eventId: 'e1', seats: ['A:1:1'], paymentToken: 'test_declined' });
+    expect(posts[1].headers['Idempotency-Key']).toBe(posts[0].headers['Idempotency-Key']);
+  });
+
+  it('after a reload the unresolved request of the event is back, and the resend sends it with its own key', async () => {
+    const key = idempotencyStore.keyFor({ eventId: 'e1', seats: ['A:1:1', 'A:1:2'], paymentToken: 'test_slow' });
+    const posts = stubBookingApi(() => json(snapshot('AAA')), created);
+    renderBookingPage();
+    await waitFor(() => expect(status('A:1:1')).toBe('available'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(problemText.uncertain.create);
+    expect(frozenSeats()).toEqual(['A:1:1', 'A:1:2']);
+    expect(screen.getByRole('radio', { name: paymentModeLabels.test_slow })).toBeChecked();
+    await clicker().click(screen.getByRole('button', { name: panelText.retry }));
+
+    expect(await screen.findByText('đơn b1')).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
+    expect(posts[0].headers['Idempotency-Key']).toBe(key);
+    expect(sent(posts[0])).toEqual({ eventId: 'e1', seats: ['A:1:1', 'A:1:2'], paymentToken: 'test_slow' });
+  });
+
+  describe('a booking the server created while the user was away', () => {
+    async function leaveDuringTheRequest() {
+      let answer: (response: Response) => void = () => {};
+      stubBookingApi(() => json(snapshot('AAA')), () => new Promise<Response>((resolve) => { answer = resolve; }));
+      renderBookingPage();
+      await waitFor(() => expect(status('A:1:1')).toBe('available'));
+      const user = clicker();
+      await user.click(seatButton('A:1:1'));
+      await user.click(screen.getByRole('button', { name: panelText.submit }));
+      await act(async () => { screen.getByText('go').click(); });
+      expect(await screen.findByText('Sự kiện e2')).toBeInTheDocument();
+      await act(async () => { answer(created202('late')); });
+    }
+    const created202 = (id: string) => json(bookingView({ id, eventId: 'e1' }), 202);
+    const comeBack = async () => {
+      await act(async () => { screen.getByText('back').click(); });
+      expect(await screen.findByText('Sự kiện e1')).toBeInTheDocument();
+    };
+
+    it('is announced, with a link to it, when the user comes back to that event', async () => {
+      await leaveDuringTheRequest();
+
+      await comeBack();
+
+      expect(await screen.findByRole('link', { name: panelText.createdLink })).toHaveAttribute('href', '/bookings/late');
+      expect(screen.getByText(panelText.created, { exact: false })).toBeInTheDocument();
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(screen.getByRole('button', { name: panelText.submit })).toBeInTheDocument();
+    });
+
+    it('is no longer announced once the booking page has seen it end', async () => {
+      await leaveDuringTheRequest();
+      idempotencyStore.forgetBooking('late');
+
+      await comeBack();
+
+      await waitFor(() => expect(status('A:1:1')).toBe('available'));
+      expect(screen.queryByRole('link', { name: panelText.createdLink })).not.toBeInTheDocument();
+      expect(screen.queryByText(panelText.created, { exact: false })).not.toBeInTheDocument();
+    });
+
+    it('is not announced on the other event', async () => {
+      await leaveDuringTheRequest();
+
+      expect(screen.queryByRole('link', { name: panelText.createdLink })).not.toBeInTheDocument();
+    });
   });
 
   it('shows no panel and one status region when the event is not open', async () => {

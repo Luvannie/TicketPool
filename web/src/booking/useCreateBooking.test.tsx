@@ -4,7 +4,7 @@ import { Link, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { BookingState, CreateBookingBody } from '../api/types';
-import { bookingView, BOOKING_ID, CREATE_BODY, timed } from './fixtures';
+import { bookingView, BOOKING_ID, CREATE_BODY, EVENT_ID, timed } from './fixtures';
 import { idempotencyStore } from './idempotencyKeys';
 import { problemText } from './text';
 import { createSession, currentPath } from './testing';
@@ -13,6 +13,7 @@ import { useCreateBooking } from './useCreateBooking';
 const create = vi.hoisted(() => vi.fn());
 vi.mock('../api/booking', () => ({ bookingApi: { create, get: vi.fn(), cancel: vi.fn() } }));
 
+const TWO_SEATS: CreateBookingBody = { ...CREATE_BODY, seats: ['C:4:13', 'C:4:14'] };
 const created = (state: BookingState = 'PENDING', id = BOOKING_ID) => timed(bookingView({ id, state }));
 const network = () => new TypeError('Failed to fetch');
 const http = (status: number) => new ApiError(status, null);
@@ -25,9 +26,9 @@ function answers(...replies: unknown[]) {
   });
 }
 
-function mount() {
+function mount(eventId = EVENT_ID) {
   const { session, Wrapper } = createSession();
-  const hook = renderHook(() => useCreateBooking(), { wrapper: Wrapper });
+  const hook = renderHook(() => useCreateBooking(eventId), { wrapper: Wrapper });
   return { ...hook, session };
 }
 
@@ -35,7 +36,6 @@ const keyOfCall = (n: number) => create.mock.calls[n][2] as string;
 const bodyOfCall = (n: number) => create.mock.calls[n][1] as CreateBookingBody;
 const submit = (hook: ReturnType<typeof mount>, body: CreateBookingBody = CREATE_BODY) =>
   act(async () => { await hook.result.current.submit(body); });
-const retry = (hook: ReturnType<typeof mount>) => act(async () => { await hook.result.current.retry(); });
 
 beforeEach(() => {
   create.mockReset();
@@ -73,6 +73,7 @@ describe('useCreateBooking submit', () => {
 
     expect(currentPath()).toBe('/bookings/new-booking');
     expect(hook.result.current.state).toEqual({ status: 'idle' });
+    expect(hook.result.current.unresolved).toBeNull();
   });
 
   it('shows submitting while the request runs', async () => {
@@ -121,56 +122,134 @@ describe('useCreateBooking submit', () => {
   });
 });
 
-describe('useCreateBooking failures', () => {
-  it('after a network failure retry() sends the same Idempotency-Key and the same body', async () => {
+describe('useCreateBooking when the outcome is unknown', () => {
+  it('submit() with another draft resends the frozen request: same key, same body, one booking', async () => {
+    answers(network(), created('PENDING', 'the-one'));
+    const hook = mount();
+
+    await submit(hook, TWO_SEATS);
+    await submit(hook, { eventId: EVENT_ID, seats: ['C:4:20'], paymentToken: 'test_declined' });
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(bodyOfCall(1)).toEqual(TWO_SEATS);
+    expect(keyOfCall(1)).toBe(keyOfCall(0));
+    expect(currentPath()).toBe('/bookings/the-one');
+  });
+
+  it('resends a copy: later changes to the seats the caller passed do not reach the request', async () => {
     answers(network(), created());
     const hook = mount();
     const seats = ['C:4:13', 'C:4:14'];
 
     await submit(hook, { ...CREATE_BODY, seats });
     seats.push('C:4:99');
-    expect(hook.result.current.state).toMatchObject({ status: 'failed', problem: { kind: 'network', keepKey: true } });
-    await retry(hook);
+    await submit(hook, CREATE_BODY);
 
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(keyOfCall(1)).toBe(keyOfCall(0));
-    expect(bodyOfCall(1)).toEqual({ ...CREATE_BODY, seats: ['C:4:13', 'C:4:14'] });
-    expect(currentPath()).toBe('/bookings/' + BOOKING_ID);
+    expect(bodyOfCall(1)).toEqual(TWO_SEATS);
   });
 
-  it('retry() uses the token of the moment, not the one of the first request', async () => {
+  it('keeps the request unresolved while the resend runs, and says so in the state', async () => {
+    answers(network());
+    const hook = mount();
+    await submit(hook, TWO_SEATS);
+    let settle: (value: unknown) => void = () => {};
+    create.mockImplementationOnce(() => new Promise((resolve) => { settle = resolve; }));
+
+    let done: Promise<void> = Promise.resolve();
+    await act(async () => { done = hook.result.current.submit(TWO_SEATS); });
+    expect(hook.result.current.state).toEqual({ status: 'submitting' });
+    expect(hook.result.current.unresolved).toEqual(TWO_SEATS);
+
+    await act(async () => { settle(created()); await done; });
+    expect(hook.result.current.unresolved).toBeNull();
+  });
+
+  it('uses the token of the moment on the resend, not the one of the first request', async () => {
     answers(network(), created());
     const hook = mount();
 
     await submit(hook);
     hook.session.token = 'renewed';
     hook.rerender();
-    await retry(hook);
+    await submit(hook);
 
     expect(create.mock.calls[0][0]).toBe('tok');
     expect(create.mock.calls[1][0]).toBe('renewed');
   });
 
-  it.each([500, 502, 503, 504])('a %d keeps the key', async (status) => {
+  it.each([408, 500, 502, 503, 504])('a %d on the first attempt freezes the request and keeps the key', async (status) => {
     answers(http(status), created());
     const hook = mount();
 
     await submit(hook);
-    await retry(hook);
+    expect(hook.result.current.unresolved).toEqual(CREATE_BODY);
+    expect(hook.result.current.state).toMatchObject({ status: 'failed', problem: { kind: 'server', keepKey: true } });
+    await submit(hook);
 
     expect(keyOfCall(1)).toBe(keyOfCall(0));
   });
 
-  it.each([400, 415, 422, 429])('a %d rotates the key', async (status) => {
+  it.each([400, 415, 422, 429])('a %d on the first attempt rejects the request: nothing is frozen and the key rotates', async (status) => {
     answers(http(status), created());
+    const hook = mount();
+    const other: CreateBookingBody = { ...CREATE_BODY, seats: ['C:4:20'] };
+
+    await submit(hook);
+    expect(hook.result.current.unresolved).toBeNull();
+    expect(hook.result.current.pruningSuspended).toBe(false);
+    expect(hook.result.current.state).toMatchObject({ status: 'failed', problem: { keepKey: false } });
+    await submit(hook, other);
+
+    expect(bodyOfCall(1)).toEqual(other);
+    expect(keyOfCall(1)).not.toBe(keyOfCall(0));
+  });
+
+  it.each([401, 403])('a %d on the first attempt freezes nothing, so signing in again shows no false doubt', async (status) => {
+    answers(http(status));
     const hook = mount();
 
     await submit(hook);
-    expect(hook.result.current.state).toMatchObject({ status: 'failed', problem: { keepKey: false } });
-    await retry(hook);
 
-    expect(keyOfCall(1)).not.toBe(keyOfCall(0));
-    expect(bodyOfCall(1)).toEqual(bodyOfCall(0));
+    expect(hook.result.current.unresolved).toBeNull();
+    expect(idempotencyStore.unresolvedFor(EVENT_ID)).toBeNull();
+  });
+
+  it('a 401 on the first attempt signs the session out', async () => {
+    answers(http(401));
+    const hook = mount();
+
+    await submit(hook);
+
+    expect(hook.session.signOutLocally).toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 408, 429, 503])('a %d answering the resend says nothing about the first POST: still frozen, same key', async (status) => {
+    answers(network(), http(status), created());
+    const hook = mount();
+
+    await submit(hook);
+    await submit(hook);
+    expect(hook.result.current.unresolved).toEqual(CREATE_BODY);
+    await submit(hook);
+
+    expect(create).toHaveBeenCalledTimes(3);
+    expect(keyOfCall(2)).toBe(keyOfCall(0));
+    expect(currentPath()).toBe('/bookings/' + BOOKING_ID);
+  });
+
+  it.each([400, 415, 422])('a %d answering the resend rejects the request itself: the freeze ends and the key rotates', async (status) => {
+    answers(network(), http(status), created());
+    const hook = mount();
+    const other: CreateBookingBody = { ...CREATE_BODY, seats: ['C:4:20'] };
+
+    await submit(hook);
+    await submit(hook);
+    expect(hook.result.current.unresolved).toBeNull();
+    expect(hook.result.current.pruningSuspended).toBe(false);
+    await submit(hook, other);
+
+    expect(bodyOfCall(2)).toEqual(other);
+    expect(keyOfCall(2)).not.toBe(keyOfCall(0));
   });
 
   it('a failure carries its cause (the ApiError) and the problem text', async () => {
@@ -188,41 +267,33 @@ describe('useCreateBooking failures', () => {
     }
   });
 
-  it('a 401 signs the session out and keeps the key', async () => {
-    answers(http(401), created());
+  it('finds the unresolved request of this event in the store on mount (a reload) and resends exactly that', async () => {
+    const key = idempotencyStore.keyFor(TWO_SEATS);
+    answers(created('PENDING', 'after-reload'));
+
     const hook = mount();
-
-    await submit(hook);
-    await retry(hook);
-
-    expect(hook.session.signOutLocally).toHaveBeenCalled();
-    expect(keyOfCall(1)).toBe(keyOfCall(0));
-  });
-
-  it('a new submit after a failure replaces the frozen body', async () => {
-    answers(network(), created());
-    const hook = mount();
-
-    await submit(hook);
+    expect(hook.result.current.unresolved).toEqual(TWO_SEATS);
+    expect(hook.result.current.pruningSuspended).toBe(true);
     await submit(hook, { ...CREATE_BODY, seats: ['C:4:20'] });
-    await retry(hook);
 
-    expect(bodyOfCall(1).seats).toEqual(['C:4:20']);
+    expect(bodyOfCall(0)).toEqual(TWO_SEATS);
+    expect(keyOfCall(0)).toBe(key);
+    expect(currentPath()).toBe('/bookings/after-reload');
   });
 
-  it('retry() without a submit does nothing', async () => {
+  it('does not take the unresolved request of another event', async () => {
+    idempotencyStore.keyFor({ ...CREATE_BODY, eventId: 'another-event' });
+
     const hook = mount();
 
-    await retry(hook);
-
-    expect(create).not.toHaveBeenCalled();
-    expect(hook.result.current.state).toEqual({ status: 'idle' });
+    expect(hook.result.current.unresolved).toBeNull();
+    expect(hook.result.current.pruningSuspended).toBe(false);
   });
 });
 
 describe('useCreateBooking replays', () => {
   it.each(['FAILED', 'EXPIRED', 'CANCELLED'] as const)(
-    'a 202 that is already %s rotates the key and resends once',
+    'a fresh submit answered with an already %s booking rotates the key and resends once',
     async (state) => {
       answers(created(state, 'dead'), created('PENDING', 'fresh'));
       const hook = mount();
@@ -233,6 +304,24 @@ describe('useCreateBooking replays', () => {
       expect(keyOfCall(1)).not.toBe(keyOfCall(0));
       expect(bodyOfCall(1)).toEqual(bodyOfCall(0));
       expect(currentPath()).toBe('/bookings/fresh');
+    },
+  );
+
+  it.each(['FAILED', 'EXPIRED', 'CANCELLED'] as const)(
+    'a resend of an unresolved request answered with an already %s booking opens that booking and posts nothing more',
+    async (state) => {
+      answers(network(), created(state, 'dead'));
+      const hook = mount();
+
+      await submit(hook);
+      await submit(hook);
+
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(keyOfCall(1)).toBe(keyOfCall(0));
+      expect(currentPath()).toBe('/bookings/dead');
+      const key = idempotencyStore.keyFor(CREATE_BODY);
+      idempotencyStore.forgetBooking('dead');
+      expect(idempotencyStore.keyFor(CREATE_BODY)).not.toBe(key);
     },
   );
 
@@ -270,13 +359,14 @@ describe('useCreateBooking replays', () => {
     expect(keyOfCall(2)).not.toBe(keyOfCall(1));
   });
 
-  it('lets a click through again after a failed resend', async () => {
+  it('lets a click through again after the resend with the new key failed: it is frozen under that key', async () => {
     answers(created('FAILED', 'dead'), network(), created('PENDING', 'fresh'));
     const hook = mount();
 
     await submit(hook);
     expect(hook.result.current.state).toMatchObject({ status: 'failed', problem: { keepKey: true } });
-    await retry(hook);
+    expect(hook.result.current.unresolved).toEqual(CREATE_BODY);
+    await submit(hook);
 
     expect(keyOfCall(2)).toBe(keyOfCall(1));
     expect(currentPath()).toBe('/bookings/fresh');
@@ -284,7 +374,7 @@ describe('useCreateBooking replays', () => {
 });
 
 describe('useCreateBooking pruningSuspended', () => {
-  it('is false when idle, true while submitting, true after a failure that kept the key, false after one that rotated it', async () => {
+  it('is false when idle, true while submitting, true while the outcome is unknown, false once a resend is rejected', async () => {
     let settle: (value: unknown) => void = () => {};
     create.mockImplementationOnce(() => new Promise((resolve) => { settle = resolve; }));
     const hook = mount();
@@ -298,124 +388,25 @@ describe('useCreateBooking pruningSuspended', () => {
     expect(hook.result.current.pruningSuspended).toBe(true);
 
     create.mockImplementationOnce(() => Promise.reject(http(400)));
-    await retry(hook);
+    await submit(hook);
     expect(hook.result.current.state).toMatchObject({ status: 'failed' });
     expect(hook.result.current.pruningSuspended).toBe(false);
 
     create.mockImplementationOnce(() => Promise.resolve(created()));
-    await retry(hook);
-    expect(hook.result.current.pruningSuspended).toBe(false);
-  });
-});
-
-describe('useCreateBooking reset', () => {
-  it('forgets the failure and the frozen body', async () => {
-    answers(network());
-    const hook = mount();
     await submit(hook);
-    expect(hook.result.current.pruningSuspended).toBe(true);
-
-    act(() => hook.result.current.reset());
-    await retry(hook);
-
-    expect(hook.result.current.state).toEqual({ status: 'idle' });
     expect(hook.result.current.pruningSuspended).toBe(false);
-    expect(create).toHaveBeenCalledTimes(1);
-  });
-
-  describe('while a request is running', () => {
-    function pendingCreates() {
-      const settle: Array<(value: unknown) => void> = [];
-      create.mockImplementation(() => new Promise((resolve) => { settle.push(resolve); }));
-      return settle;
-    }
-    const startSubmit = async (hook: ReturnType<typeof mount>, body: CreateBookingBody = CREATE_BODY) => {
-      let done: Promise<void> = Promise.resolve();
-      await act(async () => { done = hook.result.current.submit(body); });
-      return { done };
-    };
-
-    it('returns to idle and lifts the pruning suspension', async () => {
-      pendingCreates();
-      const hook = mount();
-      await startSubmit(hook);
-      expect(hook.result.current.pruningSuspended).toBe(true);
-
-      act(() => hook.result.current.reset());
-
-      expect(hook.result.current.state).toEqual({ status: 'idle' });
-      expect(hook.result.current.pruningSuspended).toBe(false);
-    });
-
-    it('a late 202 does not navigate, but the booking is still attached to the key', async () => {
-      const settle = pendingCreates();
-      const hook = mount();
-      const { done } = await startSubmit(hook);
-      act(() => hook.result.current.reset());
-
-      await act(async () => { settle[0](created('PENDING', 'late')); await done; });
-
-      expect(currentPath()).toBe('/');
-      const key = idempotencyStore.keyFor(CREATE_BODY);
-      idempotencyStore.forgetBooking('late');
-      expect(idempotencyStore.keyFor(CREATE_BODY)).not.toBe(key);
-    });
-
-    it('a late failure leaves the state idle and the pruning free', async () => {
-      const settle = pendingCreates();
-      const hook = mount();
-      const { done } = await startSubmit(hook);
-      act(() => hook.result.current.reset());
-
-      await act(async () => { settle[0](Promise.reject(network())); await done; });
-
-      expect(hook.result.current.state).toEqual({ status: 'idle' });
-      expect(hook.result.current.pruningSuspended).toBe(false);
-    });
-
-    it('a late dead 202 sends no second POST', async () => {
-      const settle = pendingCreates();
-      const hook = mount();
-      const { done } = await startSubmit(hook);
-      act(() => hook.result.current.reset());
-
-      await act(async () => { settle[0](created('FAILED', 'dead')); await done; });
-
-      expect(create).toHaveBeenCalledTimes(1);
-      expect(currentPath()).toBe('/');
-    });
-
-    it('a new submit goes out, and the old request settling does not release the guard of the new one', async () => {
-      const settle = pendingCreates();
-      const hook = mount();
-      const other: CreateBookingBody = { ...CREATE_BODY, seats: ['C:4:20'] };
-      const { done: first } = await startSubmit(hook);
-      act(() => hook.result.current.reset());
-      const { done: second } = await startSubmit(hook, other);
-      expect(create).toHaveBeenCalledTimes(2);
-
-      await act(async () => { settle[0](created('PENDING', 'old')); await first; });
-      await act(async () => { await hook.result.current.submit(other); });
-      expect(create).toHaveBeenCalledTimes(2);
-      expect(currentPath()).toBe('/');
-
-      await act(async () => { settle[1](created('PENDING', 'new')); await second; });
-      expect(currentPath()).toBe('/bookings/new');
-    });
   });
 });
 
 describe('useCreateBooking after the page is left', () => {
-  it('does not navigate away from where the user went, but still remembers the booking', async () => {
-    let settle: (value: unknown) => void = () => {};
-    create.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+  function mountHost() {
     const { Wrapper } = createSession();
-    let hook: ReturnType<typeof useCreateBooking> | undefined;
+    const host: { current: ReturnType<typeof useCreateBooking> | undefined } = { current: undefined };
     function Host() {
-      hook = useCreateBooking();
+      host.current = useCreateBooking(EVENT_ID);
       return <Link to="/elsewhere">away</Link>;
     }
-    render(
+    const view = render(
       <Wrapper>
         <Routes>
           <Route path="/" element={<Host />} />
@@ -424,16 +415,51 @@ describe('useCreateBooking after the page is left', () => {
         </Routes>
       </Wrapper>,
     );
-    let done: Promise<void> = Promise.resolve();
-    await act(async () => { done = hook?.submit(CREATE_BODY) ?? Promise.resolve(); });
-    await userEvent.click(screen.getByText('away'));
+    const start = async () => {
+      let done: Promise<void> = Promise.resolve();
+      await act(async () => { done = host.current?.submit(CREATE_BODY) ?? Promise.resolve(); });
+      await userEvent.click(screen.getByText('away'));
+      return { done };
+    };
+    return { start, view };
+  }
+
+  it('a 202 that arrives later does not navigate, but the booking stays attached to the key', async () => {
+    let settle: (value: unknown) => void = () => {};
+    create.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+    const { start } = mountHost();
+    const { done } = await start();
 
     await act(async () => { settle(created('PENDING', 'late')); await done; });
 
     expect(currentPath()).toBe('/elsewhere');
     expect(screen.queryByText('booking page')).not.toBeInTheDocument();
-    const key = idempotencyStore.keyFor(CREATE_BODY);
-    idempotencyStore.forgetBooking('late');
-    expect(idempotencyStore.keyFor(CREATE_BODY)).not.toBe(key);
+    expect(idempotencyStore.createdFor(EVENT_ID)).toBe('late');
+    expect(idempotencyStore.unresolvedFor(EVENT_ID)).toBeNull();
+  });
+
+  it('a failure that arrives later leaves the request frozen for the next visit of that event', async () => {
+    let settle: (value: unknown) => void = () => {};
+    create.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+    const { start } = mountHost();
+    const { done } = await start();
+
+    await act(async () => { settle(Promise.reject(network())); await done; });
+
+    expect(idempotencyStore.unresolvedFor(EVENT_ID)).toEqual(CREATE_BODY);
+    expect(idempotencyStore.createdFor(EVENT_ID)).toBeNull();
+  });
+
+  it('a dead 202 that arrives later sends no second POST and leaves nothing to show', async () => {
+    let settle: (value: unknown) => void = () => {};
+    create.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+    const { start } = mountHost();
+    const { done } = await start();
+
+    await act(async () => { settle(created('FAILED', 'dead')); await done; });
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(idempotencyStore.createdFor(EVENT_ID)).toBeNull();
+    expect(idempotencyStore.unresolvedFor(EVENT_ID)).toBeNull();
   });
 });

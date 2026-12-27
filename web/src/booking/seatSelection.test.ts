@@ -73,13 +73,6 @@ describe('selectionReducer', () => {
     expect(selectionReducer(pruned, { type: 'prune', available: new Set(['A:1:2']) })).toBe(pruned);
   });
 
-  it('clear empties the selection and leaves an empty one alone', () => {
-    const state = run([toggle('A:1:1'), toggle('A:1:2')]);
-
-    expect(selectionReducer(state, { type: 'clear' })).toEqual({ seats: [], notice: null });
-    expect(selectionReducer(emptySelection, { type: 'clear' })).toBe(emptySelection);
-  });
-
   it('200 seeded random toggles never exceed 8 seats and agree with a plain model', () => {
     const random = seededRandom(20261227);
     const pool = Array.from({ length: 12 }, (_, i) => 'A:1:' + (i + 1));

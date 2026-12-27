@@ -157,6 +157,75 @@ describe('createIdempotencyStore', () => {
   });
 });
 
+describe('createIdempotencyStore records by event', () => {
+  const unresolved = (seats: string[], overrides: Partial<CreateBookingBody> = {}) => ({ ...draft({ seats }), ...overrides });
+
+  it('unresolvedFor gives the request of a record without a booking id, sorted as the fingerprint is, until a booking is attached', () => {
+    const store = createIdempotencyStore(memoryStorage(), counter());
+    expect(store.unresolvedFor(EVENT_ID)).toBeNull();
+
+    store.keyFor(draft({ seats: ['C:4:14', 'C:4:13'] }));
+    expect(store.unresolvedFor(EVENT_ID)).toEqual(unresolved(['C:4:13', 'C:4:14']));
+
+    store.attach(draft(), 'booking-1');
+    expect(store.unresolvedFor(EVENT_ID)).toBeNull();
+  });
+
+  it('unresolvedFor ends when the record is forgotten, and sees only the event it is asked for', () => {
+    const store = createIdempotencyStore(memoryStorage(), counter());
+    store.keyFor(draft({ eventId: 'another-event' }));
+
+    expect(store.unresolvedFor(EVENT_ID)).toBeNull();
+    expect(store.unresolvedFor('another-event')).toEqual(unresolved(['C:4:13', 'C:4:14'], { eventId: 'another-event' }));
+    store.forget(draft({ eventId: 'another-event' }));
+    expect(store.unresolvedFor('another-event')).toBeNull();
+  });
+
+  it('createdFor gives the newest booking id of the event until that booking is forgotten', () => {
+    const store = createIdempotencyStore(memoryStorage(), counter());
+    expect(store.createdFor(EVENT_ID)).toBeNull();
+    store.keyFor(draft());
+    store.attach(draft(), 'booking-1');
+    store.keyFor(draft({ seats: ['C:4:13'] }));
+    store.attach(draft({ seats: ['C:4:13'] }), 'booking-2');
+    store.keyFor(draft({ eventId: 'another-event' }));
+    store.attach(draft({ eventId: 'another-event' }), 'booking-3');
+
+    expect(store.createdFor(EVENT_ID)).toBe('booking-2');
+    store.forgetBooking('booking-2');
+    expect(store.createdFor(EVENT_ID)).toBe('booking-1');
+    store.forgetBooking('booking-1');
+    expect(store.createdFor(EVENT_ID)).toBeNull();
+  });
+
+  it('answers the same after a reload', () => {
+    const storage = memoryStorage();
+    const before = createIdempotencyStore(storage, counter());
+    before.keyFor(draft());
+    before.keyFor(draft({ seats: ['C:4:13'] }));
+    before.attach(draft({ seats: ['C:4:13'] }), 'booking-1');
+
+    const after = createIdempotencyStore(storage, counter());
+
+    expect(after.unresolvedFor(EVENT_ID)).toEqual(unresolved(['C:4:13', 'C:4:14']));
+    expect(after.createdFor(EVENT_ID)).toBe('booking-1');
+  });
+
+  it('ignores a record whose fingerprint it cannot read back', () => {
+    const broken = JSON.stringify({
+      'not json': { key: 'k1' },
+      '[1,["a"],"test_ok"]': { key: 'k2' },
+      ['["' + EVENT_ID + '",[1],"test_ok"]']: { key: 'k3' },
+      ['["' + EVENT_ID + '",["a"],"bogus"]']: { key: 'k4' },
+      ['["' + EVENT_ID + '",["a"]]']: { key: 'k5' },
+    });
+    const store = createIdempotencyStore(memoryStorage({ [STORAGE_KEY]: broken }), counter());
+
+    expect(store.unresolvedFor(EVENT_ID)).toBeNull();
+    expect(store.createdFor(EVENT_ID)).toBeNull();
+  });
+});
+
 describe('createIdempotencyStore when storage misbehaves', () => {
   const unusable = (): Error => new DOMException('denied', 'SecurityError');
 

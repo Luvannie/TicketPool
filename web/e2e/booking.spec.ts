@@ -9,6 +9,8 @@ import {
   nextText,
   panelText,
   paymentModeLabels,
+  problemText,
+  selectionText,
   stateText,
 } from '../src/booking/text';
 import { loginAs, pickLastAvailableSeat } from './support';
@@ -55,14 +57,42 @@ function seatOf(page: Page, seat: string) {
   return page.locator('[data-seat="' + seat + '"]');
 }
 
-test('customer reserves one seat and sees "Đặt chỗ thành công"', async ({ page }) => {
+test('a gateway timeout after the booking was created cannot lead to a second booking', async ({ page }) => {
+  const posts: { key: string | undefined; body: string | null; id: string | undefined }[] = [];
+  await page.route('**/api/bookings', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fallback();
+    const response = await route.fetch();
+    const text = await response.text();
+    posts.push({
+      key: request.headers()['idempotency-key'],
+      body: request.postData(),
+      id: (JSON.parse(text) as { id?: string }).id,
+    });
+    if (posts.length === 1) return route.fulfill({ status: 504, contentType: 'text/plain', body: 'Gateway Timeout' });
+    return route.fulfill({ response, body: text });
+  });
   await loginAs(page, 'alice', 'alice-dev');
   await openConcert(page);
   const seat = await pickLastAvailableSeat(page);
+  const other = (await page.locator('[data-status="available"]').nth(-2).getAttribute('data-seat')) ?? '';
+  await page.getByRole('button', { name: panelText.submit, exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText(problemText.uncertain.create);
 
-  const bookingUrl = await reserve(page, 'test_ok');
-  const bookingId = bookingUrl.slice(bookingUrl.lastIndexOf('/') + 1);
+  await seatOf(page, other).click();
+  await expect(seatOf(page, other)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: panelText.submit, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: paymentModeLabels.test_declined, exact: true })).toBeDisabled();
+  await expect(page.getByRole('list', { name: selectionText.listLabel })).toHaveText(seat);
+  await page.getByRole('button', { name: panelText.retry, exact: true }).click();
 
+  await expect(page).toHaveURL(BOOKING_URL);
+  const bookingId = page.url().slice(page.url().lastIndexOf('/') + 1);
+  expect(posts).toHaveLength(2);
+  expect(posts[1].id).toBe(bookingId);
+  expect(posts[0].id).toBe(bookingId);
+  expect(posts[1].key).toBe(posts[0].key);
+  expect(posts[1].body).toBe(posts[0].body);
   await expect(page.getByRole('heading', { name: stateText.CONFIRMED.headline, exact: true })).toBeVisible({
     timeout: OUTCOME_TIMEOUT_MS,
   });
@@ -72,6 +102,7 @@ test('customer reserves one seat and sees "Đặt chỗ thành công"', async ({
   await page.getByRole('link', { name: nextText.backToEvents, exact: true }).click();
   await openConcert(page);
   await expect(seatOf(page, seat)).toHaveAttribute('data-status', 'sold', { timeout: SEAT_TIMEOUT_MS });
+  await expect(seatOf(page, other)).toHaveAttribute('data-status', 'available');
 });
 
 test('a declined card ends in "Đặt chỗ không thành công" and frees the seat', async ({ page }) => {
