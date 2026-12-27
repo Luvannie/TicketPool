@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-event-catalog.json": {
-    "mtime": 1798354501.959888,
-    "seen": 1798354855.1904125,
+    "mtime": 1798358861.6038475,
+    "seen": 1798359252.5556664,
     "ast_hash": "ccf2511e271a5a2e657603093761a723",
     "semantic_hash": ""
   },
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/web.md": {
-    "mtime": 1798356877.9940453,
-    "seen": 1798358057.8549948,
-    "ast_hash": "8dcf00e3cd8f83b8f927419c182361da",
+    "mtime": 1798359117.3111196,
+    "seen": 1798359252.5932488,
+    "ast_hash": "86973ac4fad2b9c08545d4b414895d59",
     "semantic_hash": ""
   },
   "docs/runbooks/reset-catalog.md": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798356877.9892845,
-    "seen": 1798358057.853647,
-    "ast_hash": "3abb640b8a3aeffa7d66d9f969ae608c",
+    "mtime": 1798359116.502331,
+    "seen": 1798359252.59149,
+    "ast_hash": "1a4b439058921339298b8d8f1625bfa6",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -2082,9 +2082,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0011-phase4c-deviations.md": {
-    "mtime": 1798356877.9920166,
-    "seen": 1798358057.854485,
-    "ast_hash": "1cd023daffa3ac81ee5021894d138308",
+    "mtime": 1798359769.2960742,
+    "seen": 1798359781.2061627,
+    "ast_hash": "739ff2b1055b5c30c10e1f82874ac127",
     "semantic_hash": ""
   },
   "services/booking/src/test/java/dev/ticketpool/booking/BookingViewTest.java": {
@@ -2124,8 +2124,8 @@
     "semantic_hash": ""
   },
   "web/src/booking/text.ts": {
-    "mtime": 1798358565.9071026,
-    "seen": 1798358584.2243178,
+    "mtime": 1798359224.6341379,
+    "seen": 1798359252.5877206,
     "ast_hash": "b90494396ef8fbaaeaf53c47260f1e20",
     "semantic_hash": ""
   },
@@ -2202,8 +2202,8 @@
     "semantic_hash": ""
   },
   "web/src/booking/presentBooking.ts": {
-    "mtime": 1798358561.8264213,
-    "seen": 1798358584.224016,
+    "mtime": 1798359217.3074088,
+    "seen": 1798359252.5874212,
     "ast_hash": "36081194c82888fa49a882ab3d2f2bf4",
     "semantic_hash": ""
   },
@@ -2286,8 +2286,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-booking-rest.json": {
-    "mtime": 1798356877.8628964,
-    "seen": 1798358057.8238106,
+    "mtime": 1798358861.6415102,
+    "seen": 1798359252.5556629,
     "ast_hash": "48582c15a1a6169f37a06606a2ce8839",
     "semantic_hash": ""
   },
@@ -2340,9 +2340,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-4c-ui.md": {
-    "mtime": 1798356877.9930449,
-    "seen": 1798358057.8549922,
-    "ast_hash": "e29ae0894ed062cedbc4ad8e9a15aa13",
+    "mtime": 1798359770.2410948,
+    "seen": 1798359781.2068512,
+    "ast_hash": "174220007d1deeafb74ca1e36d6f1b83",
     "semantic_hash": ""
   },
   "web/src/hooks/useAsync.test.tsx": {

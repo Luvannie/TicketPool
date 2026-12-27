@@ -813,6 +813,93 @@ Nhãn như đầu tệp. Một nhánh, một PR dự kiến (`feat/phase4c-ui`, 
 - **Bộ nhớ và thông lượng** của booking sau khi thêm cột `deadline_at` vào view: không đo lại (không có thay đổi nào ở đường nóng; inferred).
 - **Chữ tiếng Việt** chưa ai đọc lại; **sơ đồ chưa render**; **CI chưa chạy**.
 
+## Sửa sau phản biện 4c (2026-12-27)
+
+Hai người phản biện đối kháng chạy trên `6ddef3b` (nay chỉ còn ở nhánh sao lưu; A: trình duyệt thật và stack thật, năm phát hiện; B: phía server, hợp đồng và độ trung thực của tài liệu, ba phát hiện). Báo cáo ở `/tmp/tp-4b2/review-4c-A.md` và `review-4c-B.md`; probe của họ đã đọc để tái hiện, không chép vào kho. Không phát hiện nào chặn merge. Năm nhóm sửa, mỗi nhóm một commit đặt lên trên `a1422b2` (không viết lại commit cũ, chưa đẩy). Mỗi nhóm: test đỏ trước (chạy trên mã cũ, đỏ đúng lý do), xanh sau, rồi đột biến có chủ ý (teeth), khôi phục và `git diff` rỗng. Nhãn như đầu tệp. Các mục "Kết luận phase 4c" và "Chưa kiểm hoặc đã biết nhưng không sửa" ở trên ghi lại Task 8; khi mâu thuẫn với mục này thì mục này thắng.
+
+| Commit | Phát hiện | Test đỏ trên mã cũ (measured) | Sửa |
+|---|---|---|---|
+| `587b4cc` | A F1 (K1, K2, R2, S2) | 57 đỏ, 96 xanh trên năm tệp; trọng tâm: hook gửi thân của bản nháp mới thay vì yêu cầu đã đóng băng; nút "Giữ ghế" vẫn còn sau 504; liên kết booking đã tạo không có | yêu cầu chưa biết kết quả bị đóng băng; xem dưới |
+| `1c83a54` | B 1, A F2 | 30 đỏ, 79 xanh trên bốn tệp; 400, 401, 403, 406, 413 vẫn poll cả 120 giây; không giãn khi lỗi; chu kỳ theo tuổi ở lần thành công cuối | dừng ở 4xx cố định với màn riêng, giãn khi lỗi |
+| `403fc1d` | A F3, B 2 | 48 đỏ ở `REFUNDING wording` (EXPIRED, FAILED, outcome rỗng, mỗi loại 16 mã); ba ca PAYMENT_TIMEOUT đỏ vì câu "đã được hoàn lại" | mọi câu REFUNDING nói "đang" |
+| `811c526` | A F4 | Playwright `every seat button is at least 24 px square…` đỏ: `Expected: >= 24, Received: 18` | nút ghế 24 px có viền |
+| `1be0374` | A F5 | `a token refresh keeps the seat map mounted…` đỏ vì còn "Đang tải…"; `keeps showing the ready data while a new load of the same key runs…` đỏ | `useAsync(load, keep)` |
+
+B 3 (đường dẫn hồ sơ người dùng Windows trong lịch sử nhánh, ở một commit của kế hoạch) **không thuộc các commit này**: lúc bắt đầu nhóm sửa, `git log -S` với tên người dùng trên `origin/main..HEAD` đã không còn commit nào (lịch sử đã được người điều phối gộp trước đó; `6ddef3b` của báo cáo chỉ còn ở nhánh `backup/phase4c-before-fold`; measured). Ở HEAD cũng không còn chuỗi đó (`git grep -c -i` trên HEAD, bỏ `graphify-out`: không kết quả); mỗi commit mới đã quét diff đã stage trước khi commit. Mốc `6ddef3b` của hai báo cáo không phải tổ tiên của HEAD, mốc nối là `a1422b2`.
+
+### Nhóm 1 – yêu cầu tạo chưa biết kết quả không bao giờ dẫn tới booking thứ hai (`587b4cc`)
+
+Gốc rễ (inferred từ báo cáo A và mã): nút gửi lại đóng băng thân cũ nhưng nút chính vẫn gửi bản nháp hiện tại với khóa mới, nên sau 504 có hai đường gửi; booking đã tạo mà không có 202 thì không có đường nào dẫn tới nó. Thiết kế mới, một bất biến thay cho các cờ:
+
+- **Bất biến của kho khóa:** một bản ghi trong `tp.idem.v1` chưa có `bookingId` là một yêu cầu chưa biết kết quả. `unresolvedFor(eventId)` đọc yêu cầu đó (thân suy ra từ dấu vân tay, ghế đã sắp xếp như server băm); `createdFor(eventId)` đọc booking mới nhất đã gắn vào một khóa.
+- **Gửi:** `submit` luôn gửi yêu cầu chưa giải quyết của sự kiện nếu có, bất kể tham số; chỉ khi không có mới dùng bản nháp. `BookingPanel` hiện đúng ghế và chế độ đã gửi, khóa các ô chọn và chỉ để một nút gửi, ghi là gửi lại cùng yêu cầu. Hết đường tạo yêu cầu thứ hai (K1, S2, R2).
+- **Khi nào giữ khóa** (`bookingErrors`): lỗi mạng, 5xx và 408. 401, 403, 404, 409 trước đây giữ khóa, nay bỏ: câu trả lời đó cho thấy server chưa xử lý, giữ lại chỉ tạo một "yêu cầu nghi ngờ" giả. Lần gửi lại bị 401, 403 hoặc 429 trả lời thì không nói gì về POST trước nên vẫn đóng băng (`isOutcomeUnknown`).
+- **Rời trang giữa chừng (K2):** `EventScreen` có `key={id}`; 202 về muộn vẫn `attach` booking vào khóa nhưng không điều hướng; lần sau vào sự kiện đó trang hiện "Đã có một đơn đặt chỗ được tạo cho sự kiện này." kèm liên kết cho tới khi trang booking thấy nó kết thúc.
+- **Đã xóa:** `retry` và `reset` của hook, action `clear` của `seatSelection`, effect đặt lại khi đổi sự kiện (thay bằng `key`).
+- **Phát lại booking đã chết:** chỉ ở lần gửi đầu (không có yêu cầu đóng băng) hook vẫn xoay khóa và gửi lại một lần như D2. Gửi lại một yêu cầu đóng băng mà gặp booking đã chết thì mở booking đó, không xoay khóa, vì xoay khóa ở đây tạo yêu cầu thứ hai cho cùng một lựa chọn.
+
+Teeth (measured, mỗi lần khôi phục, `git diff` rỗng): M1 bỏ qua yêu cầu đóng băng: 3 test hook đỏ (test trang vẫn xanh vì `BookingPanel` tự ép); M2 panel gửi bản nháp sống: 2 đỏ; M2b nút chính vẫn là "Giữ ghế": 8 đỏ; M3 phát lại booking chết khi gửi lại xoay khóa: 3 đỏ; M4 gửi lại bị 401, 403, 429 kết thúc đóng băng: 3 đỏ; M5 `createdFor` luôn rỗng: 4 đỏ; M6 202 về muộn không được gắn: 2 đỏ; M7 403 giữ bản ghi: 3 đỏ.
+
+e2e (measured; một lần chạy riêng của test này, 6.3 s, rồi ba lần chạy đầy đủ): route `**/api/bookings` gọi `route.fetch()` thật cho POST đầu, đổi câu trả lời thành 504, để POST thứ hai đi qua. Khẳng định: alert "Chưa xác nhận được…", không còn nút "Giữ ghế", radio bị khóa, danh sách ghế đóng băng, bấm "Gửi lại đúng yêu cầu vừa rồi" tới đúng booking, hai POST cùng thân và cùng khóa, CONFIRMED, ghế đó đã bán và ghế kia vẫn trống. **Lệch với kế hoạch của người điều phối:** test này được gộp vào test đầu của `booking.spec.ts` (xác nhận) thay vì thêm test thứ mười một, để giữ trong hạn mức mười booking trên stack thật; số test e2e của `booking.spec.ts` vẫn là ba. Teeth của riêng test e2e này (đột biến sản phẩm, chạy lại e2e) **chưa chạy**: mỗi lần chạy tạo một booking thật và hạn mức không còn dư; độ nhạy của nó chỉ có từ các test đơn vị cùng đường mã (M1 đến M7).
+
+Giới hạn của thiết kế (inferred từ mã, trừ khi ghi khác):
+
+- Bản ghi không gắn với người dùng: trong một tab, người đăng nhập sau thấy yêu cầu chưa giải quyết hoặc liên kết của người trước trên cùng sự kiện.
+- Không có nút bỏ yêu cầu chưa biết kết quả: thoát bằng một câu trả lời dứt khoát của lần gửi lại hoặc đóng tab. Server hỏng lâu thì người dùng không chọn được ghế khác trên sự kiện đó trong tab này.
+- Yêu cầu chưa giải quyết và liên kết là ảnh chụp lúc mở trang (`useState` khởi tạo); nếu tab khác giải quyết, tab này chỉ biết ở lần thao tác kế tiếp. `window.open` sao chép `sessionStorage` nên hai tab có thể cùng giữ một yêu cầu (A, T1: cùng khóa nên về một booking).
+- Một lần tải lại giữa lúc POST chạy (K2 biến thể "reload during POST"): bản ghi chưa có id nên trang hiện yêu cầu chưa giải quyết (test đơn vị "after a reload…"); chưa chạy trên trình duyệt.
+
+### Nhóm 2 – poll (`1c83a54`)
+
+- `isPermanentLoadError`: mọi 4xx trừ 408 và 429 (401 và 404 gồm trong đó). Dừng poll, màn "Không mở được đơn đặt chỗ" với câu trung tính (`problemText.refused`, thay câu về ghế đã chọn của lúc tạo: B nói rõ 400 khi đọc hiện câu sai) và nút "Thử lại". 401 vẫn đi đường phiên.
+- `usePolling` nhận chu kỳ là số hoặc hàm của `{failures, data}`; bộ hẹn giờ là chuỗi `setTimeout` (trước đó là `setInterval` đổi theo state), độ trễ tính trước mỗi lần. `pollDelayMs = max(chu kỳ theo tuổi, backoffMs(failures))`, `backoffMs = min(1000·2^failures, 10000)` (1, 2, 4, 8, 10, 10 giây). Một câu trả lời thành công đặt lại. Bậc theo tuổi tính tại lúc đặt lịch bằng `Date.now() + skew − createdAt` (A F2: trước đây tính từ lần thành công cuối nên một đợt lỗi giữ nguyên 1 giây).
+- Thứ tự trong `toBookingProblem` đổi: ở thao tác đọc, 429 là "thử lại" (không phải từ chối), mọi 4xx khác ngoài 401 và 404 là "refused", và nhánh `operation === 'load'` nằm trước 403 (nếu để sau thì 403 khi đọc hiện câu của lúc tạo; đỏ ở lần viết đầu).
+- Hẹn giờ cũng được đặt lại ở câu trả lời đầu tiên và khi hồi phục sau lỗi, để bậc theo tuổi có hiệu lực ngay (test "every 3 s after a minute").
+
+Chạy lại probe H1 của A trên stack thật với cây đã sửa (measured; chỉ GET, 0 POST): ba id mà gateway trả 400 (`a%2Fb`, `<uuid>;`, `a%25b`) mỗi id 1 GET trong 8 giây (trước: 8 đến 10) và màn "Không mở được đơn đặt chỗ" với nút "Thử lại"; `not-a-uuid` (404) 1 GET và màn "Không tìm thấy đơn đặt chỗ". Probe được viết lại thành một tệp tạm trong `web/e2e/` rồi xóa; không vào kho.
+
+Teeth (measured): T1 4xx cố định vẫn poll: 11 đỏ; T2 không giãn: 11 đỏ; T3 bậc theo tuổi ở lần thành công cuối: 1 đỏ; T4 không đặt lại khi hồi phục: 6 đỏ; T5 429 khi đọc là "từ chối": 2 đỏ; T7 403 khi đọc dùng câu của lúc tạo: 12 đỏ. **T6** (bỏ `|| loadProblem?.kind === 'refused'` khỏi `hidden` của `BookingPage`) **ở lần đầu không làm test nào đỏ** (53 xanh): nhánh "refused" đã thay booking cũ trước khi `hidden` được dùng, nên đột biến không đo được gì. Thêm test "moves focus to the heading when a refusal replaces the booking under an open confirmation" (phụ thuộc vào `hidden`) rồi chạy lại: 1 đỏ.
+
+### Nhóm 3 – REFUNDING (`403fc1d`)
+
+Ở đường PAYMENT_TIMEOUT (`Saga.paymentPending`, sự kiện `Deadline`) saga phát lệnh `ReleaseSeats` cùng lệnh `RefundPayment` khi chuyển sang REFUNDING (đọc `Saga.java`, `startRefund`) và chỉ chờ `PaymentRefunded` để sang trạng thái cuối, nên ở REFUNDING cả "ghế đã nhả" lẫn "đã hoàn tiền" đều chưa được xác nhận. `failureText.PAYMENT_TIMEOUT` không đổi vì màn FAILED (cuối) dùng nó đúng; REFUNDING có câu riêng (`stateText.REFUNDING.FAILED.paymentTimeout`), câu theo `failureCode` được thêm câu "Chúng tôi đang hoàn lại mọi khoản thanh toán (nếu có).", và REFUNDING sau EXPIRED được thêm câu tương tự (trước đó không nói gì về hoàn tiền ngoài tiêu đề). Test bất biến: với mọi outcome và mọi mã (đã biết, không có câu, lạ, rỗng), `detail` khớp `/đang[^.]*hoàn lại/` và không khớp `/đã (được )?hoàn lại/`; hai màn cuối (FAILED + PAYMENT_TIMEOUT, EXPIRED) vẫn nói "đã được hoàn lại". Cùng câu được sửa ở `docs/architecture/phase-4c-ui.md`; **kế hoạch không sửa** (vẫn ghi câu cũ).
+
+Teeth (measured): U1 PAYMENT_TIMEOUT lại nói "đã": 4 đỏ (3 của presenter và test trang `BookingPage refunding after a payment timeout`); U2 REFUNDING + FAILED bỏ câu "đang": 40 đỏ; U3 REFUNDING + EXPIRED bỏ câu: 16 đỏ. Probe H3 của A chạy lại với GET giả trên trình duyệt thật (measured): tiêu đề "Đang hoàn tiền" và câu "Thanh toán không hoàn tất kịp thời. Chúng tôi đang nhả ghế của bạn và hoàn lại mọi khoản thanh toán (nếu có)." PAYMENT_TIMEOUT thật chưa từng xảy ra trên stack (xem "Chưa kiểm").
+
+### Nhóm 4 – nút ghế (`811c526`)
+
+Đo trước (A, measured): 18×18 px, bước 22 px; độ tương phản của màu nền ghế với nền trắng: trống 1.40, đang giữ 1.44, đã bán 2.56. Sau: 24×24 px (`box-sizing: border-box`, `flex: none` vì `.seat-row` là flex), `margin: 1px` (bước 26 px, **lệch với bước 22 px cũ**: 24 px đã là mức tối thiểu của WCAG 2.5.8, nên không thể giữ 22 px), viền 1 px `#1e3a8a` (màu đã có trong tệp; 10.36:1 với trắng, tính theo công thức độ sáng tương đối của WCAG 2.x, cũng chạy trong test), dấu tick `line-height: 22px`. `button.seat { border: 0 }` thắng `.seat` về độ ưu tiên nên đã bỏ `border: 0` ở đó. Chú giải (`span.seat`) dùng cùng lớp nên cũng đổi kích thước và có viền. Ảnh chụp trước và sau ở khung mặc định 1280×720, đã mở bằng công cụ Read: bản đồ rộng hơn (12 ghế: 312 px thay vì 264 px), viền thấy rõ, dấu tick ở giữa; tệp ảnh nằm ở thư mục tạm, không đưa vào kho (và ba ảnh `phase4c-*.png` không đụng tới: `E2E_SCREENSHOTS` không đặt, `git status` sạch).
+
+Test Playwright `every seat button is at least 24 px square and has a boundary that stands out from the page` (208 nút; chiều rộng, chiều cao nhỏ nhất ≥ 24, viền 1 px một màu, tương phản viền với trắng ≥ 3): đỏ ở CSS cũ (`Received: 18`), xanh sau khi sửa, chạy không tạo booking. Teeth (measured, khôi phục và `git diff` rỗng): V1 rộng lại 18 px: đỏ (`Received: 18`); V2 viền `#94a3b8`: đỏ (`Received: 2.564…`); V3 `button.seat { border: 0 }` trở lại: đỏ ở khẳng định độ dày viền. **Chưa xử lý:** màu nền ghế vẫn dưới 3:1 so với trắng; viền là thứ làm nút nhận ra được, còn việc phân biệt trống, đang giữ và đã bán chỉ bằng màu nền (người mù màu) không nằm trong phát hiện và chưa kiểm.
+
+### Nhóm 5 – gia hạn token không gỡ sơ đồ ghế (`1be0374`)
+
+Mã sản phẩm 21 dòng (`useAsync.ts`, một dòng ở `EventDetailPage.tsx`), dưới ngưỡng 40 dòng của chỉ thị. `useAsync(load, keep?)`: khi có `keep`, dữ liệu đã tải dưới cùng khóa tiếp tục hiện trong lúc yêu cầu mới chạy; lỗi (kể cả 401), trạng thái lỗi cũ và dữ liệu của khóa khác không bao giờ bị giữ lại; không truyền khóa thì hành vi cũ (`EventListPage` không đổi). `EventDetailPage` truyền id sự kiện. Test cũ "a token refresh while 2 seats are selected keeps the selection" khẳng định "Đang tải…" xuất hiện sau khi gia hạn (nó ghi lại chính lỗi); đã đổi thành "a token refresh keeps the seat map mounted: the focused seat keeps focus and the selection stays" (cùng nút DOM trước và sau, `document.activeElement` vẫn là nút đó, không có "Đang tải…").
+
+Teeth (measured): W1 không giữ dữ liệu: 2 đỏ (hook, trang); W2 giữ cả lỗi cũ: 1 đỏ; W3 hiện dữ liệu của khóa khác: 1 đỏ (lần đầu tôi bỏ cả `settled?.` nên nhiều test đỏ vì lỗi khi `settled` còn rỗng, không phải đột biến có nghĩa, inferred; đã thay); W4 trang không truyền khóa: 1 đỏ. Probe G1 của A chạy lại trên stack thật với cây đã sửa (measured, 4.1 phút, 0 POST): phản hồi của endpoint token của Keycloak đến ở giây 241; sau đó nút ghế C:4:16 vẫn là đúng nút DOM trước gia hạn và còn nối với cây, `document.activeElement` vẫn là nút đó, `aria-pressed` vẫn `true`, và MutationObserver không ghi lần nào "Đang tải…", gỡ nút hay mất focus (trước: "Đang tải…" và nút bị gỡ khoảng 50 ms, focus về BODY). **Chưa kiểm:** gia hạn thất bại.
+
+### Cổng sau sửa (measured, cây `feat/phase4c-ui` sau commit `1be0374`)
+
+| Cổng | Kết quả |
+|---|---|
+| `npm run typecheck`, `npm run lint` | exit 0, không in lỗi |
+| `npm test` | **22 file, 496 test** xanh (trước: 21 file, 338); dòng log dài nhất 131 ký tự |
+| `npm run test:pact` | 2 file, 12 test xanh; dòng dài nhất 161; `pacts/ticketpool-web-booking-rest.json` md5 `48582c15a1a6169f37a06606a2ce8839` như trước, `git status -- pacts` rỗng |
+| `npm run build` | exit 0; 132 module, JS 352.66 kB (gzip 107.51 kB), CSS 1.48 kB; dòng dài nhất 77 |
+| bundle | bảy chuỗi đối chứng dương đều có mặt (`grep -cF` = 1 dòng); 18 chuỗi đối chứng âm (id mẫu, id sự kiện dev, `createSession`, `testing-library`, `vitest`, `data-testid`, `PENDING_WIRE`, …) đều 0 trong `dist/assets/index-CX4looar.js` |
+| e2e `npx playwright test` (`source /tmp/tp-4b2/env.sh`) | **10 passed ba lần liên tiếp** (19.3 s, 18.1 s, 18.1 s), một worker; dòng log dài nhất 155 |
+| Java, `web/package.json`, `package-lock.json`, ba ảnh `phase4c-*.png` | không đổi (`git diff` trống); `git diff --name-status origin/main -- pacts` chỉ có `A pacts/ticketpool-web-booking-rest.json` |
+
+Số booking ghi vào stack thật: **10, đúng hạn mức** (measured, `SELECT` chỉ đọc trên bảng `booking` của Postgres: `count(*)` với `created_at > 2026-12-27 07:53:00+00` bằng 10, từ 07:53:56 đến 08:09:13 UTC). Một của lần chạy riêng test 504 (CONFIRMED) và ba lần chạy đầy đủ, mỗi lần ba (một CONFIRMED, một FAILED, một CANCELLED: ba test e2e đặt chỗ xác nhận, từ chối, hủy). `events.spec.ts` và các probe không tạo booking (0 POST).
+
+### Chưa kiểm (sau phản biện)
+
+- Mọi đường K2, R2 và S2 của A ở trình duyệt thật: chỉ có K1 (504 chèn vào sau booking thật) chạy trên stack; rời trang giữa lúc POST, tải lại giữa lúc POST, và 202 về muộn chỉ có test đơn vị và test trang.
+- Teeth của test e2e 504 (xem nhóm 1) và của test Playwright kích thước ghế ở mức dùng booking thật: không chạy; test kích thước ghế có teeth V1 đến V3 vì không tạo booking.
+- Giãn poll khi lỗi (1, 2, 4, 8, 10 giây) và bậc theo tuổi sau lỗi chỉ có test với đồng hồ giả, chưa đo ở trình duyệt thật (probe H2 và L3 của A không chạy lại). Màn "Không mở được đơn đặt chỗ" và việc dừng poll đã đo trên stack thật bằng probe H1 (nhóm 2).
+- Màn REFUNDING chỉ thấy ở trình duyệt với PAYMENT_TIMEOUT qua GET giả (H3); hai màn REFUNDING còn lại và PAYMENT_TIMEOUT thật chưa thấy; poll ở tab ẩn (A: chưa kiểm, không có `visibilitychange`).
+- Gia hạn token thất bại, trình đọc màn hình, axe: như trước.
+
 ## Not verified
 
 Chép từ mục "Not verified" của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại. Mục nào được đo lại thì ghi kết quả ở mục Task tương ứng, không sửa danh sách này.
