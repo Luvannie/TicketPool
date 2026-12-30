@@ -15,5 +15,7 @@ class NotificationPropertiesTest {
     Duration five = Duration.ofSeconds(5);
     assertThatCode(() -> TestProperties.delivery(Duration.ofSeconds(61), five, five)).doesNotThrowAnyException();
     assertThatThrownBy(() -> TestProperties.delivery(Duration.ofSeconds(60), five, five)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> TestProperties.delivery(Duration.ofMinutes(2), five, Duration.ofSeconds(30))).as("a longer read timeout needs a longer lease")
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

@@ -8,8 +8,12 @@ import com.zaxxer.hikari.HikariPoolMXBean;
 import dev.ticketpool.notification.app.DeliveryService;
 import dev.ticketpool.notification.app.FailureCode;
 import dev.ticketpool.notification.app.MailSender;
+import dev.ticketpool.notification.app.NotificationProperties;
 import dev.ticketpool.notification.app.SendResult;
+import dev.ticketpool.notification.mail.FakeSmtpServer;
+import dev.ticketpool.notification.mail.MailSenderConfig;
 import dev.ticketpool.notification.persistence.NotificationRepository;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +37,7 @@ class DeliveryServiceTest extends NotificationIntegrationTest {
   private static final SendResult TIMEOUT = new SendResult.Refused(FailureCode.SMTP_TIMEOUT);
 
   @Autowired NotificationRepository repo;
+  @Autowired NotificationProperties shipped;
 
   private final List<UUID> sent = new CopyOnWriteArrayList<>();
 
@@ -50,7 +55,7 @@ class DeliveryServiceTest extends NotificationIntegrationTest {
   }
 
   private void makeDue(UUID id) {
-    jdbc.update("update notification set next_attempt_at = now(), lease_until = null where booking_id = ?", id);
+    jdbc.update("update notification set next_attempt_at = now(), lease_until = null where booking_id = ? and state = 'PENDING'", id);
   }
 
   /** Fails after 5 s instead of waiting for ever if a sender holds the row: while a mail is on its way nothing may lock its row. */
@@ -139,6 +144,23 @@ class DeliveryServiceTest extends NotificationIntegrationTest {
     assertThat(failing.deliverNext()).isFalse();
     assertThat(sent).hasSize(6);
     assertThat(output.getAll()).doesNotContain("zz-delivery");
+  }
+
+  /** The timeouts of application.yaml, not those of TestProperties: a server may take its time to accept a mail (RFC 5321 4.5.3.2 allows minutes). */
+  @Test
+  void aServerThatNeedsSixSecondsToAcceptGetsOneCopy() throws Exception {
+    UUID id = pending();
+    try (var server = new FakeSmtpServer(FakeSmtpServer.Mode.ACCEPT, Duration.ofSeconds(6))) {
+      NotificationProperties.Mail mail = shipped.mail();
+      var slow = new NotificationProperties(shipped.delivery(), new NotificationProperties.Mail(mail.from(), mail.failMode(), mail.failEveryNth(),
+          "127.0.0.1", server.port(), mail.connectTimeout(), mail.readTimeout(), mail.writeTimeout()));
+      DeliveryService delivery = new DeliveryService(repo, slow, new MailSenderConfig().mailSender(slow), tm);
+      delivery.runDue();
+      makeDue(id);
+      delivery.runDue();
+      assertThat(server.mails).as("copies the server has").hasSize(1);
+    }
+    assertThat(column(id, "state || ':' || attempts")).isEqualTo("SENT:1");
   }
 
   @Test

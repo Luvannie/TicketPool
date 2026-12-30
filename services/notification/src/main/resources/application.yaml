@@ -39,7 +39,7 @@ notification:
   delivery:
     enabled: true
     interval: PT0.5S
-    lease: PT2M
+    lease: PT6M
     backoff: ${NOTIFICATION_DELIVERY_BACKOFF:1s,5s,30s,2m,10m}
   mail:
     from: no-reply@ticketpool.example.test
@@ -48,7 +48,7 @@ notification:
     smtp-host: ${NOTIFICATION_MAIL_SMTP_HOST:}
     smtp-port: ${NOTIFICATION_MAIL_SMTP_PORT:1025}
     connect-timeout: 5s
-    read-timeout: 5s
+    read-timeout: 30s
     write-timeout: 5s
 management:
   endpoints:

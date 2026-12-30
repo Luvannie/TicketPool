@@ -8,6 +8,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -18,9 +19,16 @@ public final class FakeSmtpServer implements AutoCloseable {
   public final List<String> mails = new CopyOnWriteArrayList<>();
   private final ServerSocket server;
   private final Mode mode;
+  private final Duration acceptDelay;
 
   public FakeSmtpServer(Mode mode) throws IOException {
+    this(mode, Duration.ZERO);
+  }
+
+  /** Takes the mail at once and answers the end of the data only after acceptDelay. */
+  public FakeSmtpServer(Mode mode, Duration acceptDelay) throws IOException {
     this.mode = mode;
+    this.acceptDelay = acceptDelay;
     this.server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
     Thread.ofVirtual().start(() -> {
       while (!server.isClosed()) {
@@ -64,6 +72,7 @@ public final class FakeSmtpServer implements AutoCloseable {
           if (mode == Mode.DATA_UNCONFIRMED) {
             continue;
           }
+          Thread.sleep(acceptDelay);
         } else if (verb.equals("QUIT")) {
           if (mode == Mode.QUIT_SILENT) {
             continue;
@@ -73,7 +82,7 @@ public final class FakeSmtpServer implements AutoCloseable {
         out.print(answer + "\r\n");
         out.flush();
       }
-    } catch (IOException clientLeft) {
+    } catch (IOException | InterruptedException clientLeft) {
       // the test looks at mails and at the result of send
     }
   }
