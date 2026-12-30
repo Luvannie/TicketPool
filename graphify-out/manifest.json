@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798660942.891727,
-    "seen": 1798660967.4637852,
-    "ast_hash": "4e9f81be555b439e6d53b9c4a7fec6d0",
+    "mtime": 1798664638.840217,
+    "seen": 1798664668.7365558,
+    "ast_hash": "68075c0350104e00b8c9325d6fb5f3de",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798661047.6459513,
-    "seen": 1798661057.1876183,
-    "ast_hash": "c11e5f1139d72d311dc087fd5eb01717",
+    "mtime": 1798664639.8552337,
+    "seen": 1798664668.733979,
+    "ast_hash": "db1cae399a00c236d539e3e3c0be1497",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0014-phase5b-deviations.md": {
-    "mtime": 1798661050.7208097,
-    "seen": 1798661057.1887825,
-    "ast_hash": "c9d3c406188e946b8941f936a735ce66",
+    "mtime": 1798664637.6291409,
+    "seen": 1798664668.7352755,
+    "ast_hash": "68ed37f75e008ca373b2bcf708cba2bb",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/ConfirmedBooking.java": {
@@ -3336,9 +3336,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-5b-notification.md": {
-    "mtime": 1798661049.190606,
-    "seen": 1798661057.1895585,
-    "ast_hash": "f0db944de5d0712625b9a7e5d6f5af0f",
+    "mtime": 1798664661.5065582,
+    "seen": 1798664668.7362204,
+    "ast_hash": "64e301716ba372e045e8e023409a5bed",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/DeliveryShutdownTest.java": {
@@ -3351,6 +3351,12 @@
     "mtime": 1798664028.2314818,
     "seen": 1798664281.3428142,
     "ast_hash": "5aa3d6d37e9e213899be984a4a5ee8d8",
+    "semantic_hash": ""
+  },
+  "docs/runbooks/add-booking-events-partitions.md": {
+    "mtime": 1798664637.9015129,
+    "seen": 1798664668.7363262,
+    "ast_hash": "f16aaac91a467c09ea5bd9bf0d3e94f6",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

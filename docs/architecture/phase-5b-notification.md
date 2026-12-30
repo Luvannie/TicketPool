@@ -55,6 +55,8 @@ Vé đi đường khác và không chờ thư: trình duyệt gọi `GET /api/no
 ## 4. Vì sao làm vậy
 
 - **Lease thay cho khóa giữ suốt lúc gửi.** Một cuộc nói chuyện SMTP có thể lâu nhiều giây; giữ giao dịch suốt lúc đó là giữ một kết nối DB và một khóa hàng. Lease là một mốc thời gian trong dòng: hết hạn thì ai cũng nhận lại được. Cái giá là at-least-once (mục 7).
+- **Lease 6 phút, lâu hơn mọi lần gửi tới một server im lặng.** Lần gửi dài nhất = kết nối 5 giây + ghi 5 giây + 10 lần đọc x 30 giây = 310 giây; service không khởi động nếu lease ngắn hơn. Timeout đọc là 30 giây vì một server khỏe có thể nhận thư rồi mới trả lời chậm: với 5 giây, nó nhận tới 6 bản và dòng thành FAILED (measured, ADR 0014 F2).
+- **Tắt service thì gửi nốt thư đang gửi và không nhận thêm dòng nào.** Pha tắt của Spring là 320 giây, `stop_grace_period` của Compose là 345 giây; cả hai là trần, bình thường service tắt trong vài giây (measured với server mất 1,5 giây mỗi thư: 1 đến 2 giây).
 - **Mỗi lượt nhận một dòng.** Nhận cả lô thì lease của dòng cuối hết hạn trong lúc các thư đầu đang gửi.
 - **Kết quả có hàng rào.** Một lỗi chỉ được ghi bởi đúng lần thử đã gây ra nó; một lần gửi xong thì được ghi dù của lần thử nào, vì thư đã đi.
 - **Không outbox, không dead-letter topic.** Service không gửi thông điệp Kafka nào, và một DLT sẽ là một nơi nữa chứa địa chỉ. Bản ghi hỏng thì log tọa độ (partition, offset) rồi bỏ qua; database không trả lời thì thử lại mãi, vì bỏ qua là mất vé. Đây là chỗ lệch có chủ ý so với spec 4.5 (ADR 0014, V3).
@@ -78,11 +80,13 @@ Trong service này địa chỉ chỉ nằm ở một cột, chỉ khi dòng cò
 | màn hình web | `TicketPanel.test.tsx`, `web/e2e/booking.spec.ts` |
 | log của container thật | `scripts/verify-phase5b.sh`, mục 7 |
 
-Log dùng một dấu vân tay của người nhận (SHA-256 với muối ngẫu nhiên của từng tiến trình, 8 hex). **Đừng bật jOOQ ở DEBUG** trên môi trường dùng chung: nó ghi giá trị bind, trong đó có địa chỉ (measured, ADR 0014 Task 9).
+Log dùng một dấu vân tay của người nhận (SHA-256 với muối ngẫu nhiên của từng tiến trình, 8 hex). Ở DEBUG, jOOQ ghi giá trị bind và thư viện mail ghi người nhận, đều có địa chỉ (measured). `application.yaml` ghim cả hai ở INFO nên bật root=DEBUG vẫn không lộ địa chỉ (`PrivacyTest`). **Đừng bật riêng `org.jooq` hay `org.eclipse.angus.mail` ở DEBUG** trên môi trường dùng chung. Tomcat từng ghi nguyên dòng header bị từ chối, kể cả token của người gọi; logger đó nay ở WARN (`RejectedHeaderTest`).
 
 ## 6. Chứng cứ
 
 **Số test** (measured, cổng cuối của Task 15, 2026-12-31). `mvn -B test` toàn reactor: BUILD SUCCESS trong 11 phút 25 giây; messaging 62, gateway 15, event-catalog 36, seat-inventory 114, payment 97, booking 563, realtime 240, notification 148 (tổng 1275, cộng tay); dòng log dài nhất 639 ký tự. Web: `typecheck`, `lint` và `build` exit 0; vitest 31 file, 662 test; `test:pact` 2 file, 12 test; Playwright 14 test trên stack thật trong 50,1 giây. Trivy 0.77.0 trên image notification: 0 lỗ hổng CRITICAL hoặc HIGH có bản vá. Test dùng Postgres và Kafka thật qua Testcontainers, không mock database.
+
+**Sau vòng review 1** (measured, 2026-12-31): messaging 62, notification 160 test, 0 lỗi; `verify-phase5b.sh` 7/7 trong 63 giây; `docker stop` image mới giữa lúc còn hàng đợi, 3 lần: không dòng nào còn lease, không thư nào gửi hai lần (trước đó 3 trên 3 lần có một thư gửi hai lần). Các cổng khác chưa chạy lại. Bảng: ADR 0014, "Review round 1 (backend)".
 
 **Trên stack thật** (measured). `scripts/verify-phase5b.sh` chạy qua gateway với token Keycloak thật; ba lần liên tiếp và lần của cổng cuối đều exit 0, mỗi lần khoảng 70 giây:
 
@@ -100,24 +104,26 @@ Mục 5 và 6 chạy với khoảng chờ 1 giây; lịch mặc định 1 giây 
 
 **Hợp đồng.** Message pact `pacts/notification-booking-events.json` (consumer `notification`, provider `booking-events`, 3 tương tác) do `BookingEventsPactTest` sinh ra và được booking kiểm bằng outbox thật của nó.
 
-**Bộ nhớ** (measured, `docker stats`, giới hạn 512 MiB, ngưỡng của repo 80% = 409.6 MiB): notification 350.4 đến 364.3 MiB trong mọi mẫu của Task 12, 13 và 14; sau cổng cuối 368.1 MiB (71.88%), mẫu cao nhất đã đọc. mailpit 7.0 đến 9.0 MiB (giới hạn 64 MiB). Một thư không phải là tải: chưa đo bộ nhớ khi có nhiều thư. Bảng: [resource-baseline.md](../runbooks/resource-baseline.md), mục "notification (phase 5b)".
+**Bộ nhớ** (measured, `docker stats`, giới hạn 512 MiB, ngưỡng của repo 80% = 409.6 MiB): notification 350.4 đến 364.3 MiB trong mọi mẫu của Task 12, 13 và 14; sau cổng cuối 368.1 MiB (71.88%); mẫu cao nhất đã đọc là 383.1 MiB (74.8%), ngay trước vòng review 1; image sau review 339.9 đến 375.5 MiB. mailpit 7.0 đến 9.0 MiB (giới hạn 64 MiB). Một thư không phải là tải: chưa đo bộ nhớ khi có nhiều thư. Bảng: [resource-baseline.md](../runbooks/resource-baseline.md), mục "notification (phase 5b)".
 
 **Răng.** Mỗi quy tắc chính có một đột biến cố ý làm test được nêu chuyển đỏ; ADR 0014 liệt kê từng cái, kể cả những đột biến ban đầu vẫn xanh.
 
 ## 7. Giới hạn trung thực
 
-1. **At-least-once, không phải exactly-once.** Chết giữa gửi và đánh dấu thì khách nhận hai thư giống nhau, cùng `Message-ID` (test mô phỏng; chưa giết container thật). Hai đường khác cho cùng kết quả: câu trả lời của mail server bị mất hoặc đến muộn (measured trong test), và một lần gửi dài hơn lease (measured: một server nhỏ giọt giữ 17,6 giây so với 6 giây của công thức; việc hai instance cùng gửi khi đó là inferred).
+1. **At-least-once, không phải exactly-once.** Chết giữa gửi và đánh dấu thì khách nhận hai thư giống nhau, cùng `Message-ID` (test mô phỏng; reviewer đã thấy trên container thật khi Docker giết nó giữa lúc gửi). Tắt bình thường không còn gây ra việc đó, trừ khi lần gửi đang dở dài hơn 320 giây. Hai đường khác cho cùng kết quả: câu trả lời của mail server bị mất hoặc đến muộn hơn 30 giây (measured trong test với timeout ngắn: hết giờ sau khi gửi xong nội dung là kết quả không biết được), và một lần gửi dài hơn lease (measured: một server nhỏ giọt giữ 17,6 giây so với 6 giây của công thức; việc hai instance cùng gửi khi đó là inferred).
 2. **Booking xác nhận trước lần khởi động đầu tiên của group không có thư và không có vé** (measured: 50 booking cũ, 0 dòng). Trang của chúng hiện "Chưa lấy được vé…" (inferred từ mã của trang).
 3. **Một booking xác nhận lúc service đang tắt bị mất** nếu lần khởi động đầu tiên của group từng bị dừng giữa lúc nhận partition và lúc callback chạy (measured: 3 trên 6 lần trong một phép thử cố ý). Tương tự nếu group vắng mặt quá 7 ngày và offset hết hạn (inferred, mặc định của broker).
 4. **Từ chối vĩnh viễn (5xx) vẫn được thử lại** đủ sáu lần, khoảng 12 phút 36 giây với cấu hình mặc định (tổng của năm khoảng chờ).
 5. **Không TLS, không đăng nhập SMTP.** Chưa chạy với mail server thật nào; chỉ với server giả trong test và mailpit.
 6. **Thư FAILED không được gửi lại bằng tay**: không có nút, không có endpoint. Khách vẫn đọc vé trên trang.
-7. **Một mail server nhỏ giọt có thể giữ job lâu hơn lease**: timeout đọc tính cho từng lần đọc. Job có một luồng nên một thư chậm làm chậm mọi thư của instance đó (inferred).
+7. **Một mail server nhỏ giọt có thể giữ job lâu hơn lease**: timeout đọc tính cho từng lần đọc. Job có một luồng nên một thư chậm làm chậm mọi thư của instance đó: một server im lặng giữ luồng khoảng 30 giây mỗi thư (inferred). Thư của một tiến trình bị giết chờ tới 6 phút mới được gửi lại.
 8. **Chỉ chạy một instance** trên stack thật; hai instance chỉ có trong một test.
 9. **Chưa có thời hạn lưu** cho các dòng `notification` và `processed_messages`: chúng chỉ tăng.
 10. **Role `admin`** chỉ được thử bằng token giả trong test: realm dev không có người dùng nào mang role đó.
 11. **Gateway trả 500, không phải 502 hay 503, khi không nối được tới notification**, và ghi stack trace (measured một lần: "Connection refused" ngay sau khi tạo lại container; nguyên nhân inferred: gateway còn giữ địa chỉ cũ; ADR 0014 V12). Trang đặt chỗ coi 5xx là "chưa có" và hỏi lại tới 30 giây.
 12. **`verify-phase5b.sh` bật chế độ hỏng cho cả service** trong mục 6: booking của người khác xác nhận đúng lúc đó cũng mất thư. Chỉ chạy trên stack dev.
+13. **Thêm partition cho `booking.events` khi notification đang chạy làm mất vé** của các bản ghi vào partition mới trước khi consumer thấy nó (measured bởi reviewer; mặc định tới 5 phút). Topic cố định 3 partition, hiện không gì thêm. Thứ tự an toàn (inferred, chưa chạy): [add-booking-events-partitions.md](../runbooks/add-booking-events-partitions.md).
+14. **Các service khác vẫn ghi nguyên dòng header bị từ chối vào log**, kể cả token (measured với realtime và booking; inferred với payment, seat-inventory, event-catalog và gateway). Không sửa trong PR này.
 
 ## 8. Bản đồ từ câu hỏi tới file
 

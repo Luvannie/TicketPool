@@ -214,8 +214,11 @@ All samples are single `docker stats --no-stream` calls on the same dev machine 
 | mailpit on, after a verify run that failed at its first request | 361.1 | - | - |
 | mailpit on, seconds after a complete verify run | 350.4 | - | - |
 | final gate, 2 min 11 s after the last recreate | 368.1 | 291.8 | 363.0 |
+| before review round 1, the same image 9 minutes after a recreate | 383.1 | - | - |
+| review round 1, new image, healthy | 339.9 | - | - |
+| review round 1, after a complete verify run, 3 samples and one 3 min later | 354.3, 354.5, 356.3, 375.5 | - | - |
 
-- **Highest notification sample: 368.1 MiB (71.88%), 41.5 MiB under the rule (measured).** No setting was changed.
+- **Highest notification sample: 383.1 MiB (74.8%), 26.5 MiB under the rule (measured).** No setting was changed.
 - One or two mails are no load. Memory with many mails, many rows or a slow mail server was not measured.
 - Images: notification 484 920 255 bytes, gateway 479 232 048 bytes (measured, Task 12).
 
