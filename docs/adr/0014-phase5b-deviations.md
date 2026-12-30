@@ -60,6 +60,7 @@ Database `notify` exists in the running Postgres. `grep -c "COPY .*pom.xml" serv
 | Task 3 (log n3b) | 62 | 47 (+ NotificationRepository 9) | 538 |
 | Task 4 (log n4full) | 62 | 63 (+ BookingEventHandler 14, BookingEventsKafka 2) | 538 |
 | Task 5 (log n5full) | 62 | 65 (+ StartOffset 2) | 538 |
+| Task 6 (log n6full) | 62 | 82 (+ TicketMail 2, NotificationProperties 1, Senders 4, DeliveryService 9, DeliveryScheduler 1) | 538 |
 
 The limit of the plan is 100000 per line; the longest line comes from messaging's own tests, not from notification.
 
@@ -117,6 +118,47 @@ The plan file was already committed in b73069d, so the commit holds only this fi
   2. `AssignmentCommitOption.NEVER` (bean from the plan) -> both tests red in `awaitCommitted` (`ConditionTimeout`), as the plan says. The lost booking itself was shown with a probe, see V2 above (3 of 3 lost).
 - The probes are the source of the V2 numbers; their file was deleted and is not in the commit. They were not run against the shipped test file, only against a copy with the waits replaced.
 - **Differences from the plan:** the wording of "what is still lost" in V2 above is from measurements: the window between assignment and callback (3 of 6) is measured, the topic that appears late and the offset expiry are not re-measured.
+
+### Task 6: delivery job, logging sender, failure on demand
+
+- **Red, measured:** compile errors ("cannot find symbol", `package dev.ticketpool.notification.app.NotificationProperties does not exist`) in `TestProperties`, `DeliveryServiceTest`, `DeliverySchedulerTest` (log n6red).
+- **Green, measured:** the plan's code compiled as written. First green run of the six classes (TicketMail, NotificationProperties, Senders, DeliveryService, DeliveryScheduler, StartOffset): 19 tests (log n6). Notification module 82 (log n6full); the whole log has 0 hits for `zz-`, `example.test` and `alice@`.
+- **Differences from the plan:** (a) the one test the plan names for "no transaction" was strengthened, below; (b) two tests were added (the lease is the configured time counted from the claim; a slow attempt that fails after its lease expired changes nothing) and `DeliverySchedulerTest` got an assertion that the real bean never sends inside a transaction (with a proxy the unit test cannot see); (c) the delay after each failure is checked in the six-failures test; (d) the log tests also refuse the exception text (`cannot mail`); (e) `DeliverySchedulerTest` also scans every meter name and tag value of the context for the address; (f) this commit stages this file, which the plan's `git add` does not list.
+
+**Does the send run with no transaction and no connection held? (care point 1).** The plan's test reads `TransactionSynchronizationManager.isActualTransactionActive()` inside the sender. That flag belongs to the sending thread and to Spring. It was shown, not assumed, to miss two cases (mutations, see below): a plain connection taken from the pool for the duration of the send (flag false, pool shows 1 active) and a send handed to another thread while the claim transaction waits (flag false on that thread, pool 1, Postgres 1 open transaction). The shipped test `aDueMailIsSentOnceWithNoTransactionAndNoConnectionHeld` therefore records four values inside the sender: the Spring flag; `HikariPoolMXBean.getActiveConnections()` (read before any query); the number of other sessions of this database in state `idle in transaction` (`pg_stat_activity`); and the row as another session sees it (`PENDING:1:true`: attempt counted and lease set, so the claim was committed before the send). The last two run on a second thread on purpose: a `JdbcTemplate` call on the sending thread joins that thread's transaction if there is one, and the first version of this test (same thread) showed `openTransactions=0` and a committed-looking claim in the very mutation it was meant to catch. A proxy (`@Transactional` on `runDue` or on the job) cannot be seen by a test that calls `new DeliveryService(...)`; `DeliverySchedulerTest` records the flag in the real bean's sender (a `@Primary` wrapper around the real `mailSender`) and goes red in both proxy mutations. The fencing test also proves that no row lock is held during a send: it expires the lease of a row that is mid-send, with `lock_timeout = 5s`, and would fail on a lock.
+
+**Lease arithmetic and fencing (care point 2).** The lease is `now() + lease` on the Postgres clock, taken in the claim transaction (`now()` is the transaction start, so the time between transaction start and the first byte of the send is already spent; the claim transaction is short). Measured: inside the send the row has between lease - 5 s and lease left (`theLeaseIsTheConfiguredTimeCountedFromTheClaim`, `Duration.ZERO` turns 5 tests red). `NotificationProperties` refuses a lease not longer than `connect + write + 10 x read` (60 s for 5 s each, the lease is 2 min). That formula bounds a server that goes silent. It does not bound every send, see Task 7. A failure is recorded only for the attempt that made it: `aSlowAttemptThatFailsAfterItsLeaseExpiredChangesNothing` holds attempt 1 mid-send, expires its lease, starts attempt 2, then lets attempt 1 report a timeout: the row stays `PENDING:2`, `last_error` empty, the lease of attempt 2 intact, a third claim finds nothing, and attempt 2 ends `SENT:2`. Dropping the attempt fence of `scheduleRetry` turns exactly this test red.
+
+**Nothing of the address or of an exception text leaves the service (care point 3).** Logged: booking id, attempt, the `FailureCode` name, a class name. Stored in `last_error`: a `FailureCode` name. Metrics: this task adds none; the real job's own `tasks.scheduled.execution` is among the meters of the test context and a scan of every name and tag value for the address found nothing (measured, one run, about 60 meter names; the scan has no tooth of its own, a mutation that puts the address into a tag was not run). Two tests run a sender that throws with the address in its message (`cannot mail zz-delivery@...`) and look at the captured log for the address and for the message.
+
+**Teeth, 20 of 20 red, each restored (checked by comparing the file after the run):**
+
+| Mutation | Went red |
+|---|---|
+| send inside the claim transaction (plan) | `aDueMail...NoTransactionAndNoConnectionHeld` on all four values, `aCrashBetween...`, the fencing test (`lock_timeout`) |
+| plain connection held during the send, no transaction | the same test, **only** `poolActive=1`; `springTx=false`, so the plan's check alone stays green |
+| claim transaction open, send on another thread | the same test on `poolActive`, `openTransactions`, `committedClaim`; `springTx=false` |
+| `Duration.ZERO` for the lease (plan) | `aCrashBetween...`, `aDueMail...` (`lease_until > now()` false), the fencing test, `theLease...`, `twoInstances...` |
+| `GiveUp` branch of the claim sends instead (plan) | `aCrashInTheLastAttemptEndsInFailedWithoutAnotherSend` |
+| `e.getMessage()` logged in `DeliveryService.send` (plan) | `anUnexpectedExceptionIsAFailureWithoutItsText` |
+| `deliverNext` stops after a refusal (plan) | `aMailThatFailsDoesNotHoldBackTheNextOne` (and the fencing test, through the return value) |
+| `LEASE_UNTIL` condition removed from `lockNextDue` (plan) | `aCrashBetween...`, the fencing test, `twoInstances...` |
+| `maxAttempts() = size() + 2` (plan) | `sixFailures...` (an error), `aCrashInTheLastAttempt...` |
+| attempt fence removed from `scheduleRetry` | the fencing test |
+| constant 1 s delay for every retry | `sixFailures...` ("the delay after failure 2") |
+| `@Transactional` on `deliverDue`, and on `DeliveryService.runDue` | `DeliverySchedulerTest` (a send saw a transaction) |
+| catch removed in `DeliveryScheduler` (plan) | `DeliverySchedulerTest` (an error: the line "delivery run failed" never appears) |
+| `HtmlUtils.htmlEscape` removed (plan); `<li>` items left out (plan) | `aSeatNameIsTextInTheHtmlPart`; `bothPartsCarryTheCodeAndEverySeat` |
+| `<= 0` to `< 0` in `NotificationProperties` (plan) | `theLeaseMustOutliveOneSmtpConversation` |
+| `% everyNth == 1` (plan); constant salt (plan); the address in the log of `LoggingMailSender` (plan) | `theFailModesDoWhatTheySay`; `theFingerprintIsStable...`; `theLoggingSenderNamesTheBookingAndNotTheAddress` |
+
+- **Two mutation runs hung, and what that showed (measured).** With "send inside the claim transaction" the first run did not end: the fencing test's `expireLease` waited for ever on the row lock held by the sender's open transaction (stopped after 4 min 45 s). With a `lock_timeout` in `expireLease` the test failed at once, but the thread held in its sender never got its latch released, and the next test's `truncate table notification` waited for that thread's lock for ever (stopped after 9 min; I ended the two forked test JVMs of that run). Both held-sender tests now release their latches in `finally`, and the next mutation run ended normally. A `-Dsurefire.timeout=300` added as a safety net did not stop the second run; why was not investigated.
+- The plan's mutation "log `mail.to().value()`" was applied to the fingerprint line of `LoggingMailSender`, the only place that line exists.
+
+**Limits seen while reading the code (not changed, not part of the plan):**
+
+- The job logs one WARN line per interval for as long as a database failure lasts (inferred: the interval is 0.5 s, so about 7 200 lines an hour; the test saw one line, it stops waiting at the first). Each line is a class name only. A "log once per outage" rule would be a change of the plan's test.
+- The job runs on Spring's default scheduler, which has one thread (inferred from the Boot default `spring.task.scheduling.pool.size=1`, not measured): one slow send delays every other mail of that instance.
 
 ## Known limits
 

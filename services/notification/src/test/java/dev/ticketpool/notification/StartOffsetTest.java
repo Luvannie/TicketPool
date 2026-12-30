@@ -16,12 +16,16 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.testcontainers.kafka.KafkaContainer;
 
 /** Its own broker per test: on the shared one the group already has offsets. The application is the real one. */
+@ExtendWith(OutputCaptureExtension.class)
 class StartOffsetTest extends NotificationIntegrationTest {
 
   private KafkaContainer broker;
@@ -43,7 +47,7 @@ class StartOffsetTest extends NotificationIntegrationTest {
   private ConfigurableApplicationContext start() throws Exception {
     HikariDataSource db = jdbc.getDataSource().unwrap(HikariDataSource.class);
     ConfigurableApplicationContext app = new SpringApplicationBuilder(NotificationApplication.class).run(
-        "--server.port=0", "--notification.delivery.enabled=false", "--spring.kafka.bootstrap-servers=" + broker.getBootstrapServers(),
+        "--server.port=0", "--notification.delivery.enabled=true", "--spring.kafka.bootstrap-servers=" + broker.getBootstrapServers(),
         "--spring.datasource.url=" + db.getJdbcUrl(), "--spring.datasource.username=" + db.getUsername(), "--spring.datasource.password=" + db.getPassword());
     var container = app.getBean(KafkaListenerEndpointRegistry.class).getListenerContainer("notification-events");
     await().atMost(Duration.ofSeconds(60)).until(() -> container.getAssignedPartitions() != null && container.getAssignedPartitions().size() == 3);
@@ -62,9 +66,13 @@ class StartOffsetTest extends NotificationIntegrationTest {
     return jdbc.queryForList("select booking_id from notification", UUID.class);
   }
 
+  private static long mails(CapturedOutput output, UUID bookingId) {
+    return output.getOut().lines().filter(line -> line.contains("ticket mail logged bookingId=" + bookingId)).count();
+  }
+
   /** The old and the fresh record share a record key, so a partition: once the fresh one is stored, the old one was passed over. */
   @Test
-  void theFirstStartDoesNotMailBookingsOfThePast() throws Exception {
+  void theFirstStartDoesNotMailBookingsOfThePast(CapturedOutput output) throws Exception {
     UUID old = UUID.randomUUID();
     UUID fresh = UUID.randomUUID();
     sendConfirmed(old, old);
@@ -73,11 +81,13 @@ class StartOffsetTest extends NotificationIntegrationTest {
       sendConfirmed(fresh, old);
       await().atMost(Duration.ofSeconds(30)).until(() -> bookings().contains(fresh));
       assertThat(bookings()).containsExactly(fresh);
+      await().atMost(Duration.ofSeconds(20)).until(() -> "SENT".equals(column(fresh, "state")));
+      assertThat(mails(output, old)).isZero();
     }
   }
 
   @Test
-  void aBookingConfirmedWhileTheServiceIsDownIsMailedOnceEvenIfTheGroupNeverSawTraffic() throws Exception {
+  void aBookingConfirmedWhileTheServiceIsDownIsMailedOnceEvenIfTheGroupNeverSawTraffic(CapturedOutput output) throws Exception {
     try (var app = start()) {
       KafkaGroup.awaitCommitted(broker.getBootstrapServers());
     }
@@ -86,6 +96,8 @@ class StartOffsetTest extends NotificationIntegrationTest {
     try (var app = start()) {
       await().atMost(Duration.ofSeconds(30)).until(() -> !bookings().isEmpty());
       assertThat(bookings()).containsExactly(missed);
+      await().atMost(Duration.ofSeconds(20)).until(() -> "SENT".equals(column(missed, "state")));
+      assertThat(mails(output, missed)).isEqualTo(1);
     }
   }
 }
