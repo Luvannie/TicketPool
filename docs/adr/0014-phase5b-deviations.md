@@ -1,10 +1,14 @@
 # ADR 0014 – Phase 5b: deviations, measurements, limits
 
-Status: in progress. Design: ADR 0012 section 4 (D17 to D22). Plan: docs/superpowers/plans/2026-12-30-phase5b-notification.md.
+Status: implemented (Tasks 0 to 15); the adversarial review rounds (Task 16) have not been run yet. Design: ADR 0012 section 4 (D17 to D22). Plan: docs/superpowers/plans/2026-12-30-phase5b-notification.md.
 
 ## Deviations from ADR 0012 and the spec
 
 V1 to V7 of the plan, each with what the implementation finally did.
+
+### V1: the claim follows HoldRepository, not the deadline job
+
+As the plan says. `NotificationRepository.lockNextDue` locks one due row with `FOR UPDATE SKIP LOCKED`; removing `skipLocked()` turns `aLockedRowIsSkippedNotWaitedFor` red (Task 3).
 
 ### V2: what a start and a restart lose (D18), result of Task 5
 
@@ -23,6 +27,14 @@ What is still lost, with its evidence:
 ### V3: no outbox, no relay, no dead-letter topic (Task 4)
 
 `config/MessagingWiring.java` declares `EnvelopeCodec`, `Inbox` and an own `DefaultErrorHandler` (1 s doubling to 30 s, for ever) and does not import the library's `MessagingConfiguration`. `ArchitectureTest.theOutboxHalfOfTheLibraryIsNotUsed` (Task 1) stays green with the new classes (module run n4full). Failed records are logged with coordinates only and skipped; nothing is copied to a `booking.events.DLT`.
+
+### V4: the ticket code comes from a random id
+
+As the plan says. Booking ids are version 4 UUIDs, so `TP-` and the first 8 hex digits are random. The code is a label, never a credential, and nothing checks that two bookings do not share one.
+
+### V7: only `processed_messages` is copied from the library
+
+As the plan says. `V2__messaging.sql` holds that table alone, and `MessagingSchemaDriftTest` compares it with the library (`varchar(90)` turns it red, Task 1).
 
 ### V8: an accepted mail was reported as a timeout (found in Task 7)
 
@@ -51,7 +63,7 @@ The plan renders `TicketPanel` above `presentation.next` (the link "Về danh s�
 Fix, test first: the panel is rendered after the link, so no control follows it and none can move under a click on its buttons. `keeps the ticket panel last on the page, so no link can move under a double click on its buttons` (BookingPage.test.tsx) was red on the plan's placement (`expected <a href="/"> to be <button>`) and is green after the move. The probe after the move: the page stayed, "Đang lấy vé…" showed, 1 live request plus 1 aborted. The test checks the DOM order only, not pixels; a later layout that puts a control after the panel, or inside it below the retry button, is what it forbids.
 
 
-### V12: a 500 of the gateway right after notification moved to another IP (Task 14)
+### V12: a 500 of the gateway right after notification was recreated (Task 14)
 
 Seen once while the script was run against a freshly recreated container; the script waits for the route now, the gateway is unchanged. Task 14 below.
 
@@ -412,8 +424,26 @@ All numbers measured on 2026-12-31 (local time) on the live core stack, unless l
 | `NOTIFICATION_CONTAINER` naming a container that does not exist | FAIL "is not healthy", exit 1 |
 
   The last one replaces the plan's "stop `ticketpool-notification-1`". The address, token and line-length checks of the log have no tooth of their own here; the address checks of the module do (Task 9).
-- **V12, found here: the gateway answered 500 right after a recreate that moved notification to another IP.** Measured once: mailpit and notification were started together, notification was healthy, and the first ticket request got a 500 with `Connection refused: notification/172.25.0.10:8086` in the gateway log. Inferred: the gateway still held the old address of the name, which no longer belonged to notification. How long it lasts was not measured; the same request answered within the script's 30 s limit in every later run. The script now waits for the route. Two things are not changed: an upstream that refuses connections is a 500 of the gateway, not a 502 or 503, and it is logged at ERROR with a stack trace. The booking page asks again after a 404 and after a 5xx as well (read in `useTicket.ts`: only a client error other than 404 is final), every 2 s for up to 30 s, so a customer who clicks in that window waits for the ticket and does not see an error.
+- **V12, found here: the gateway answered 500 right after notification was recreated.** Measured once: mailpit and notification were started together, notification was healthy, and the first ticket request got a 500 with `Connection refused: notification/172.25.0.10:8086` in the gateway log. Inferred: the gateway still held the old address of the name, which no longer belonged to notification (the address of the new container was not read). How long it lasts was not measured; the same request answered within the script's 30 s limit in every later run. The script now waits for the route. Two things are not changed: an upstream that refuses connections is a 500 of the gateway, not a 502 or 503, and it is logged at ERROR with a stack trace. The booking page asks again after a 404 and after a 5xx as well (read in `useTicket.ts`: only a client error other than 404 is final), every 2 s for up to 30 s, so a customer who clicks in that window waits for the ticket and does not see an error.
 - **Side effects of a run:** two real bookings of the demo user, three synthetic records in `booking.events` (they stay in the topic; their addresses end in `example.test`), and their ids in `processed_messages`.
+
+### Task 15: documents and the final gate
+
+Measured on 2026-12-31 (local time), code of commit 29e6783.
+
+| Gate | Result |
+|---|---|
+| `mvn -B test`, whole reactor | exit 0, BUILD SUCCESS, 11 min 25 s; messaging 62, gateway 15, event-catalog 36, seat-inventory 114, payment 97, booking 563, realtime 240, notification 148 (1275, added by hand); 0 failures, 0 skipped; longest log line 639 |
+| `scripts/check-dockerfile-modules.sh` | exit 0 |
+| web `typecheck`, `lint`, `build` | exit 0 each |
+| web `test`, `test:pact` | 31 files and 662 tests; 2 files and 12 tests |
+| Playwright, one full run | 14 of 14 in 50.1 s |
+| `verify-phase4b.sh`, `verify-phase5a.sh`, `verify-phase5b.sh` | exit 0 each (5 cases, 10 checks, 7 checks) |
+| Trivy 0.77.0 on the notification image (CRITICAL and HIGH, fixable only) | exit 0, 0 in the OS packages and 0 in `app.jar` |
+| `pacts` after the run | no content change: `git diff --exit-code pacts` is 0. `git status` lists six files as modified, because the library writes CRLF on Windows; they were checked out again |
+
+- **Differences from the plan:** the plan expected notification 102 and web 657; the tasks added tests, so the numbers are 148 and 662. `test:pact` was added to the gate. The reactor ran alone, not beside the live scripts, so that neither disturbs the other. The plan's status "accepted after the review rounds" is not used, because those rounds are Task 16.
+- **Memory** of all eleven containers at the end: `docs/runbooks/resource-baseline.md`, section "notification (phase 5b)". notification 368.1 MiB (71.88%), its highest sample so far.
 
 ## Known limits
 
@@ -422,14 +452,22 @@ All numbers measured on 2026-12-31 (local time) on the live core stack, unless l
 - Task 8, each in the table of its section: a blank path id is a 400 and any other non-id a 404; `//`, `;` and dot segments answer a bare 401 even with a valid token and Tomcat answers its own HTML 400 or 414 for an encoded slash and a long request line (nothing is echoed, and the answer does not depend on the caller); `Accept` with `q=0`, or only `application/problem+json`, still gets the ticket; Tomcat logs the first rejected header line of a process, value included; `GET /error` with a token is a 500 from Boot's own controller. The `RequestRejectedException` handler is not reached by any request I could build.
 - Task 9: jOOQ logs bind values at DEBUG (`org.jooq.tools.LoggerListener`; measured with mutation 4 of Task 9). Never raise that logger in a shared environment: the address, the owner and the seats of every statement would be in the log. The address also stays in booking's table and in the topic `booking.events` (ADR 0010), which phase 5b does not change; this service only avoids being one more place.
 
+- Tasks 14 and 15: the gateway answers 500 while it cannot connect to notification (V12). A FAILED mail cannot be sent again by hand, and no row of `notification` or `processed_messages` is ever deleted. `verify-phase5b.sh` makes every mail fail during its check 6, so a booking somebody else confirms in those seconds loses its mail too.
+
 ## Review rounds
+
+None yet (Task 16).
 
 ## Not verified
 
-- Tasks 6 and 7: the write timeout was never exercised; the SMTP sender ran once against mailpit (one mail, Task 12), never against a real relay; the meter scan and the "no `JavaMailSender` bean, so no mail health indicator" claim (plan decision 9) have no test of their own.
+- Tasks 6 and 7: the write timeout was never exercised; the SMTP sender ran against mailpit only (one mail in Task 12, one in Task 14), never against a real relay; the meter scan and the "no `JavaMailSender` bean, so no mail health indicator" claim (plan decision 9) have no test of their own.
 
-- The `docker build` of five of the six Dockerfiles edited in Task 1 (booking, event-catalog, payment, realtime, seat-inventory: only `scripts/check-dockerfile-modules.sh` ran; notification and gateway were built in Task 12), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
+- The `docker build` of five of the six Dockerfiles edited in Task 1 (booking, event-catalog, payment, realtime, seat-inventory: only `scripts/check-dockerfile-modules.sh` ran; notification and gateway were built in Task 12), and the new workflow `.github/workflows/notification.yml` (a `sed` copy of realtime's, never run on GitHub; the same Trivy scan ran here in Task 15, on the image built in Task 12).
 
-- Task 8: stub tokens decide the caller (`alice`, `bob`, `olivia`, `admin` with sub `root`, `no-subject`); the tests use no real Keycloak token and no gateway (Task 12 tried owner, non-owner, missing booking and no token once with real tokens through the gateway), so a real token without `sub` and the 401 of a `//` path through the gateway are untested (Tasks 11 and 14). The `RequestRejectedException` handler has no test. An `Authorization` header with a bad byte was not sent, so the claim that Tomcat would log its token is inferred from the message format.
+- Task 8: stub tokens decide the caller (`alice`, `bob`, `olivia`, `admin` with sub `root`, `no-subject`); the tests use no real Keycloak token and no gateway (Task 12 once and `verify-phase5b.sh` on every run try owner, non-owner, missing booking and no token with real tokens through the gateway), so a real token without `sub` and the 401 of a `//` path through the gateway are untested. The `RequestRejectedException` handler has no test. An `Authorization` header with a bad byte was not sent, so the claim that Tomcat would log its token is inferred from the message format.
 
-- Task 9: the address was followed with a marker through the code paths of the notification module only. Not covered: booking's own logs and table, the Kafka broker's log and log segments (they hold the record), Docker and CI logs, the web DOM beyond Task 13 (its unit test feeds one unknown field, its e2e and one probe look for "@" in `main` once, nothing else was searched), a real relay (Task 12 searched the log of the service once after one mail to mailpit: no `example.test` in it). The meter scan is one look at the end of one flow.
+- Task 9: the address was followed with a marker through the code paths of the notification module only. Not covered: booking's own logs and table, the Kafka broker's log and log segments (they hold the record), Docker and CI logs, the web DOM beyond Task 13 (its unit test feeds one unknown field, its e2e and one probe look for "@" in `main` once, nothing else was searched), a real relay (Task 14 searched the whole log of a run with mailpit, three container lives, for anything shaped like an address: none). The meter scan is one look at the end of one flow.
+
+- Task 14: Ctrl-C typed in a terminal (the test signals the script alone); `kill -9` of the script (the repair by the next run was shown with a mutated script that skipped its restore, not with a real kill); the cause of the 500 of V12 and how long it lasts; a crash of the real container between send and record.
+
+- Task 15: the diagrams of the architecture pages were not rendered; memory under many mails was not measured.

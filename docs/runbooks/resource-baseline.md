@@ -198,3 +198,46 @@ What the numbers say (each one labelled):
 **Not verified.** Anything above 800 streams on the committed configuration; more than two samples of it (a6 and a7 ran the same JVM flags and the same realtime cap, a6 through the override file and with GC logging on both); streams that carry traffic (the held streams only received heartbeats: no seat changed during the holds); CPU under load beyond the `cpu=` column of the scratch log (0.3 to 0.9% in every sample); Kafka, Keycloak and the other containers while the streams were open (the sum over the ten ticketpool containers read 3001.6 to 3092.1 MiB at 0 streams and 3167.6 to 3251.0 MiB at the 1000 sample over the seven attempts; the other containers move by tens of MiB on their own); a production-like JVM or machine; the Windows working set, which says nothing about Linux hosts (the same caveat as every table in this file).
 
 **Reproduce:** `docker compose --env-file .env -f deploy/compose/compose.yaml -f <override with REALTIME_MAXSTREAMSPERUSER: "1000"> --profile core up -d --no-deps --force-recreate realtime gateway`, wait 75 s, `docker stats --no-stream`, `SSE_USER=alice SSE_PASSWORD=... node scripts/sse-connections.mjs 100 60` and `... 1000 60` with a sample 30 s after the line `holding`, and `docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}'` for both containers; then recreate from `compose.yaml` alone. If a container passes 80%, change one value of its `JAVA_OPTS` or the realtime cap per attempt and repeat the whole method; `mem_limit` is not changed without a decision (ADR 0012 D27).
+
+## notification (phase 5b)
+
+All samples are single `docker stats --no-stream` calls on the same dev machine (Docker Desktop), measured 2026-12-30 and 2026-12-31. Config: `-Xmx128m`, `-XX:MaxDirectMemorySize=64m`, limit 512m; the 80% rule is 409.6 MiB.
+
+| Moment | notification (MiB) | gateway (MiB) | booking (MiB) |
+|---|---|---|---|
+| before the first start (gateway up for 4 h, old image), 3 samples | - | 264.9, 264.9, 264.9 | 353.2, 353.3, 353.3 |
+| 94 to 119 s after the first start, no mail, 3 samples | 351.9, 354.8, 355.4 | 295.9, 295.9, 295.9 | 355.3, 355.3, 355.3 |
+| mailpit on, new container after 75 s, before the mail | 354.3 | 295.9 | - |
+| after one booking and one mail, 3 samples | 364.0, 364.0, 364.3 | 310.2, 310.2, 310.2 | - |
+| back on the logging sender, seconds after the recreate | 355.1 | 310.1 | 356.1 |
+| about 20 s after the Playwright suite of Task 13, 3 samples | 362.5, 360.5, 360.5 | 285.8, 285.8, 285.8 | 357.8, 357.8, 357.8 |
+| mailpit on, after a verify run that failed at its first request | 361.1 | - | - |
+| mailpit on, seconds after a complete verify run | 350.4 | - | - |
+| final gate, 2 min 11 s after the last recreate | 368.1 | 291.8 | 363.0 |
+
+- **Highest notification sample: 368.1 MiB (71.88%), 41.5 MiB under the rule (measured).** No setting was changed.
+- One or two mails are no load. Memory with many mails, many rows or a slow mail server was not measured.
+- Images: notification 484 920 255 bytes, gateway 479 232 048 bytes (measured, Task 12).
+
+**mailpit** (profile `mail` only, limit 64 MiB): image 36 813 742 bytes, 7.0 MiB idle in two samples (measured by the controller while planning); own samples 7.1 and 7.2 MiB before a mail, 8.6 to 9.0 MiB after one.
+
+**The whole core stack at the end of the final gate** (measured, one sample per container, 2026-12-30T20:01:10Z). By then the stack had served one Playwright suite and the 4b, 5a and 5b scripts, and a Trivy scan had just ended on the same Docker VM. The containers other than notification had been up for one hour (gateway) or five.
+
+| Container | Memory / limit | Percent |
+|---|---|---|
+| booking | 363 MiB / 512 MiB | 70.89% |
+| event-catalog | 334.1 MiB / 512 MiB | 65.25% |
+| gateway | 291.8 MiB / 512 MiB | 56.99% |
+| kafka | 554.3 MiB / 768 MiB | 72.17% |
+| keycloak | 534.2 MiB / 900 MiB | 59.35% |
+| notification | 368.1 MiB / 512 MiB | 71.88% |
+| payment | 342.6 MiB / 512 MiB | 66.92% |
+| postgres | 137.4 MiB / 384 MiB | 35.78% |
+| realtime | 294.6 MiB / 512 MiB | 57.53% |
+| redis | 10.87 MiB / 128 MiB | 8.49% |
+| seat-inventory | 387.2 MiB / 512 MiB | 75.62% |
+| **Total (computed)** | **3618.2 MiB** | |
+
+Every service of ours is under 80%. The closest is seat-inventory at 75.62%. Single sample, dev machine; not a production figure.
+
+Reproduce: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d`, `bash scripts/verify-phase5b.sh`, wait two minutes, `docker stats --no-stream`.

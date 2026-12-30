@@ -6,6 +6,7 @@
 [![payment](https://github.com/Luvannie/TicketPool/actions/workflows/payment.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/payment.yml)
 [![booking](https://github.com/Luvannie/TicketPool/actions/workflows/booking.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/booking.yml)
 [![realtime](https://github.com/Luvannie/TicketPool/actions/workflows/realtime.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/realtime.yml)
+[![notification](https://github.com/Luvannie/TicketPool/actions/workflows/notification.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/notification.yml)
 [![web](https://github.com/Luvannie/TicketPool/actions/workflows/web.yml/badge.svg)](https://github.com/Luvannie/TicketPool/actions/workflows/web.yml)
 
 A microservice ticketing system built to practise the hard parts of the problem: **never selling the same seat twice** under concurrent load, and keeping services independent behind a single authenticated entry point.
@@ -26,7 +27,8 @@ Java 25 · Spring Boot 4 · Spring Cloud Gateway · PostgreSQL · jOOQ · Flyway
 | 4b-2 | booking service and the saga with compensation, headless | done |
 | 4c | UI hold and pay flow: seat selection, payment test mode, live booking status, cancel | done |
 | 5a | realtime: seat changes pushed to the browser over Server-Sent Events from the Kafka seat facts, polling fallback | done |
-| 5b-7 | notification, waiting room and rate limit, observability, k6, Kubernetes | planned |
+| 5b | notification: ticket by e-mail with retries and a lease, ticket on the booking page | done |
+| 5c-7 | waiting room and rate limit, observability, k6, Kubernetes | planned |
 
 ## Architecture
 
@@ -43,6 +45,9 @@ flowchart LR
   gw -- /api/bookings/** --> bk[booking]
   gw -- /api/realtime/** SSE --> rt[realtime]
   inv -- Kafka facts --> rt
+  gw -- /api/notifications/** --> nt[notification]
+  bk -- Kafka booking.events --> nt
+  nt --> pgn[(Postgres: notify)]
   bk -- Kafka --> inv
   bk -- Kafka --> pay[payment]
   bk --> pgb[(Postgres: booking)]
@@ -128,6 +133,20 @@ A second browser sees a seat held, sold or released by someone else in about hal
 - Honest limits: one instance only was run; the browser limit of about 6 connections per origin (HTTP/1.1) was measured by a reviewer (six tabs of one profile: the booking POST had no answer at 20 s) and is handled by holding the stream only while the tab is visible, so about 5 visible windows of one profile still use it up; direct SQL resets emit no facts, so an open page only sees them at its next snapshot; heartbeats prove the socket, not Kafka (the 60 s check poll is the bound); the booking page still polls; a client that drops holds its server slot for about 30 s through the gateway (74 to 75 s measured on the published port 18085); the diagrams are not rendered; CI of PR 7 ran all eight workflows green on Linux, including the new `realtime.yml` with its Docker build and Trivy scan.
 - Deviations and measured numbers: [ADR 0013](docs/adr/0013-phase5a-deviations.md).
 
+## Ticket by e-mail (phase 5b)
+
+A customer whose booking is confirmed gets the ticket by e-mail and can open it from the booking page with "Xem vé". The new `notification` service reads `booking.events`, stores one row per confirmed booking, sends the mail from its own job and serves the ticket at `GET /api/notifications/{bookingId}/ticket`. By default no real mail leaves: the service logs one line per mail. An SMTP host is a setting, and the only one tried is mailpit, a fake inbox in Compose. Page with diagrams and limits: [docs/architecture/phase-5b-notification.md](docs/architecture/phase-5b-notification.md) (the diagrams have not been rendered).
+
+![The ticket on the booking page: code and seat](docs/evidence/phase5b-ticket.png)
+
+- **A failing mail server stays the mail server's problem.** The job claims one due row with a lease in a short transaction, sends with no transaction and no database connection held, and records the result in another. Six attempts, with waits of 1 s, 5 s, 30 s, 2 min and 10 min between them, then FAILED. The booking stays CONFIRMED and the ticket readable.
+- **Inside this service the address has one place and an end.** It sits in one column while the mail is pending and is deleted by the statement that ends the row; a CHECK constraint refuses it in any other state. There is no dead-letter topic, because that would be one more store of addresses (this departs from the spec on purpose, [ADR 0014](docs/adr/0014-phase5b-deviations.md) V3).
+- **The ticket of somebody else is the same 404 as no ticket**, so the endpoint does not tell which booking ids exist.
+- **Evidence on the real stack (measured).** `scripts/verify-phase5b.sh`, 7 checks with real Keycloak tokens through the gateway: one booking gives one mail, a second `BookingConfirmed` changes nothing, a recipient that always fails ends FAILED after six attempts, and with every mail failing a real booking is still CONFIRMED with a readable ticket. No address and no token in the service's log. An interrupt in the middle of the failure phase puts the container back on its defaults (`scripts/test-verify-phase5b-interrupt.sh`).
+- Tests, measured in the final gate of this phase: Java reactor 1275 tests in one run (62 + 15 + 36 + 114 + 97 + 563 + 240 + 148, the last being notification); web 31 files and 662 tests; Pact consumer 2 files and 12 tests; Playwright 14 tests against the live stack; the phase 4b, 5a and 5b scripts all pass; Trivy finds no fixable CRITICAL or HIGH in the notification image. The deliberate mutations are recorded per task in ADR 0014.
+- Honest limits: at-least-once, not exactly-once (a crash between send and record sends the same mail again, with the same `Message-ID`); bookings confirmed before the service's first start get no mail and no ticket; a permanent rejection is retried like any other failure; no TLS and no SMTP login; a FAILED mail cannot be sent again by hand; one instance was run, two only in a test; the address also stays in booking's table and in the `booking.events` topic, which this phase does not change; rows are never cleaned up; the gateway answers 500 rather than 502 while it cannot reach the service.
+- Deviations and measured numbers: [ADR 0014](docs/adr/0014-phase5b-deviations.md).
+
 ## Run it
 
 Needs Docker, JDK 25, Node 24. Create `.env` from `.env.example` first.
@@ -140,7 +159,15 @@ bash scripts/verify-phase4a.sh  # hold, conflict, release and expiry through rea
 bash scripts/verify-phase4b1.sh # payment: charge, refund, async completion and DLT through real Kafka (about 80 s)
 bash scripts/verify-phase4b.sh  # booking: happy path, declined card, idempotency, access and cancel through the gateway (about 25 s; sells one seat per run)
 bash scripts/verify-phase5a.sh  # realtime: SSE stream through the gateway with a real token, seat frames for a booking and its cancel, heartbeat, per-user cap (about 35 s; one booking, cancelled)
+bash scripts/verify-phase5b.sh  # notification: ticket, one mail, duplicates, mail failure (about 70 s; sells two seats, recreates the notification container)
 cd web && npm ci && npm run dev  # UI on http://localhost:5173 (alice / alice-dev)
+```
+
+To see the mails in a fake inbox at http://127.0.0.1:18025 (the second command goes back to logging only):
+
+```bash
+NOTIFICATION_MAIL_SMTP_HOST=mailpit docker compose --env-file .env -f deploy/compose/compose.yaml --profile core --profile mail up -d --no-deps mailpit notification
+docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps notification && docker compose --env-file .env -f deploy/compose/compose.yaml --profile mail rm -sf mailpit
 ```
 
 Dev users: `alice` (customer), `olivia` (organizer). The passwords in this repo are local development fixtures bound to 127.0.0.1.
@@ -150,14 +177,14 @@ Tests: `mvn -B test` (needs Docker for Testcontainers), `cd web && npm test && n
 ## Engineering practices
 
 - Layer rules enforced by ArchUnit; services may not depend on each other.
-- Consumer-driven contracts with Pact: HTTP between web and event-catalog (4 interactions) and seat-inventory and event-catalog (2), HTTP between web and booking (8, provider `booking-rest`), and message Pact between booking, seat-inventory and payment (four files, 16 interactions).
+- Consumer-driven contracts with Pact: HTTP between web and event-catalog (4 interactions) and seat-inventory and event-catalog (2), HTTP between web and booking (8, provider `booking-rest`), and message Pact between booking, seat-inventory and payment (four files, 16 interactions), between seat-inventory and realtime (4) and between booking and notification (3).
 - Security tests push realistic Keycloak-shaped JWTs through the real filter chain.
 - CI per service with actionlint-checked workflows, pinned action SHAs, gitleaks and a Trivy image scan.
 - Measured memory per container is tracked in [docs/runbooks/resource-baseline.md](docs/runbooks/resource-baseline.md).
 
 ## Limits and known gaps
 
-The UI is Vietnamese only, has no list of my bookings, and its booking page polls (the seat map is pushed since phase 5a, see "Realtime seat map" above; one realtime instance holds 800 streams); payment decides outcomes from test tokens and never talks to a real processor. seat-inventory, payment and booking use Kafka; Redis is unused. Deferred on purpose and written down: Redis cache, hold ownership checks (they belong to booking's REST API), `aud`/`azp` validation, outbox and inbox cleanup. The snapshot version moves when a hold lapses only from the moment the sweeper runs (up to 5 s late). Other honest limits: the relay's `ORDER BY id` and the sweeper's `SKIP LOCKED` are not proven by any test; one outbox row that can never be sent blocks all outgoing messages of that service (no DLQ for the outbox); relay throughput is unmeasured; seat-inventory sits at 78.3% of its memory limit, 8.5 MiB under the 80% target, payment at 70.6% (one sample each; payment read 76.3% at one idle moment, 18.9 MiB under the target) and booking at 73.68% after load (readings of 78.08% and 79.11% earlier on the same container, the latter 4.5 MiB under the target). See ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0012 and ADR 0013.
+The UI is Vietnamese only, has no list of my bookings, and its booking page polls (the seat map is pushed since phase 5a, see "Realtime seat map" above; one realtime instance holds 800 streams); payment decides outcomes from test tokens and never talks to a real processor. seat-inventory, payment, booking, realtime and notification use Kafka; Redis is unused. Deferred on purpose and written down: Redis cache, hold ownership checks (they belong to booking's REST API), `aud`/`azp` validation, outbox and inbox cleanup. The snapshot version moves when a hold lapses only from the moment the sweeper runs (up to 5 s late). Other honest limits: the relay's `ORDER BY id` and the sweeper's `SKIP LOCKED` are not proven by any test; one outbox row that can never be sent blocks all outgoing messages of that service (no DLQ for the outbox); relay throughput is unmeasured; seat-inventory sits at 78.3% of its memory limit, 8.5 MiB under the 80% target, payment at 70.6% (one sample each; payment read 76.3% at one idle moment, 18.9 MiB under the target) and booking at 73.68% after load (readings of 78.08% and 79.11% earlier on the same container, the latter 4.5 MiB under the target). See ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0012, ADR 0013 and ADR 0014.
 
 ---
 
@@ -165,8 +192,9 @@ The UI is Vietnamese only, has no list of my bookings, and its booking page poll
 
 TicketPool là hệ thống bán vé microservice dùng để luyện các phần khó: **chống bán trùng ghế** khi tải đồng thời, và tách service độc lập sau một cổng kiểm token.
 
-- **Hiện có:** gateway kiểm JWT, Keycloak, event-catalog, seat-inventory (nhận lệnh qua Kafka với outbox và inbox, có sweeper nhả hold hết hạn), payment (nhận lệnh thanh toán qua Kafka, idempotent theo booking, hoàn tất bất đồng bộ), booking (REST tạo, đọc, hủy; saga giữ ghế, tính tiền, xác nhận và bù trừ; job hạn), realtime (đọc fact ghế từ Kafka không cần consumer group và đẩy tới trình duyệt qua SSE; cổng thêm một route; kiểm JWT lần nữa; trần 10 luồng mỗi người và 800 luồng mỗi instance), giao diện React xem sơ đồ ghế và trạng thái ghế theo thời gian thực (SSE; quay về polling 5 giây khi luồng không dùng được), chọn tối đa 8 ghế, đặt ghế với chế độ thanh toán thử nghiệm, theo dõi booking đến trạng thái cuối (polling 1 đến 10 giây) và hủy.
+- **Hiện có:** gateway kiểm JWT, Keycloak, event-catalog, seat-inventory (nhận lệnh qua Kafka với outbox và inbox, có sweeper nhả hold hết hạn), payment (nhận lệnh thanh toán qua Kafka, idempotent theo booking, hoàn tất bất đồng bộ), booking (REST tạo, đọc, hủy; saga giữ ghế, tính tiền, xác nhận và bù trừ; job hạn), realtime (đọc fact ghế từ Kafka không cần consumer group và đẩy tới trình duyệt qua SSE; cổng thêm một route; kiểm JWT lần nữa; trần 10 luồng mỗi người và 800 luồng mỗi instance), notification (đọc `booking.events`, gửi vé qua thư với tối đa sáu lần thử và lease, trả vé cho chủ booking; mặc định chỉ ghi log chứ không gửi thư thật), giao diện React xem sơ đồ ghế và trạng thái ghế theo thời gian thực (SSE; quay về polling 5 giây khi luồng không dùng được), chọn tối đa 8 ghế, đặt ghế với chế độ thanh toán thử nghiệm, theo dõi booking đến trạng thái cuối (polling 1 đến 10 giây), hủy, và xem vé khi đã xác nhận.
 - **Chống bán trùng:** giữ ghế bằng một câu `UPDATE` có điều kiện, so số dòng với số ghế yêu cầu, thiếu thì rollback toàn bộ. Có test đồng thời trên PostgreSQL thật; thay bằng "đọc rồi ghi" thì test đỏ.
 - **Giới hạn thật:** bỏ `ORDER BY` khóa ghế, `ORDER BY id` của relay hay `SKIP LOCKED` của sweeper đều không làm test nào đỏ, nên chúng là lớp phòng thủ, chưa được chứng minh. seat-inventory dùng 78.3% và payment dùng 70.6% giới hạn bộ nhớ (mỗi service một mẫu; payment từng đọc 76.3% lúc rảnh, cách ngưỡng 80% 18.9 MiB). booking dùng 73.68% sau tải (từng đọc 78.08% và 79.11%, lần sau cách ngưỡng 4.5 MiB). Nhánh EXPIRED, timeout thanh toán và attention của booking chỉ được thử với peer giả. realtime (giai đoạn 5a): với `-Xmx128m` ban đầu nó hết heap ở khoảng 690 luồng; cấu hình được commit (`-Xmx176m`, 800 luồng mỗi instance) qua quy tắc 80% trong hai lần chạy với biên chỉ 8 đến 16 MiB, nhỏ hơn dao động 40 MiB giữa các lần chạy cùng cấu hình; muốn 1000 luồng cần sửa mã hoặc nâng giới hạn bộ nhớ (xem docs/runbooks/resource-baseline.md).
-- **Chưa có:** notification, waiting room và rate limit (giai đoạn 5b, 5c), danh sách booking của tôi, Kubernetes (xem bảng Status). Giao diện chỉ có tiếng Việt, e2e chạy tay với stack thật và chỉ trên Chromium.
+- **Giới hạn của thư vé (giai đoạn 5b):** gửi ít nhất một lần, không phải đúng một lần; booking xác nhận trước lần khởi động đầu của notification không có thư và không có vé; chưa chạy với mail server thật nào, chỉ với mailpit (hộp thư giả); địa chỉ của khách vẫn còn trong bảng của booking và trong topic `booking.events`.
+- **Chưa có:** waiting room và rate limit (giai đoạn 5c), danh sách booking của tôi, Kubernetes (xem bảng Status). Giao diện chỉ có tiếng Việt, e2e chạy tay với stack thật và chỉ trên Chromium.
 - **Chạy thử:** xem mục "Run it". Tài liệu kiến trúc theo từng giai đoạn: [docs/architecture/](docs/architecture/README.md). Quyết định thiết kế: [docs/adr/](docs/adr/).
