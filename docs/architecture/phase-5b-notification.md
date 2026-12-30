@@ -84,11 +84,11 @@ Log dùng một dấu vân tay của người nhận (SHA-256 với muối ngẫ
 
 ## 6. Chứng cứ
 
-**Số test** (measured, cổng cuối của Task 15, 2026-12-31). `mvn -B test` toàn reactor: BUILD SUCCESS trong 11 phút 25 giây; messaging 62, gateway 15, event-catalog 36, seat-inventory 114, payment 97, booking 563, realtime 240, notification 148 (tổng 1275, cộng tay); dòng log dài nhất 639 ký tự. Web: `typecheck`, `lint` và `build` exit 0; vitest 31 file, 662 test; `test:pact` 2 file, 12 test; Playwright 14 test trên stack thật trong 50,1 giây. Trivy 0.77.0 trên image notification: 0 lỗ hổng CRITICAL hoặc HIGH có bản vá. Test dùng Postgres và Kafka thật qua Testcontainers, không mock database.
+**Số test** (measured, cổng cuối sau vòng review 1, 2026-12-31, code của commit f6c857a). `mvn -B test` toàn reactor: BUILD SUCCESS trong 11 phút 31 giây; messaging 62, gateway 15, event-catalog 36, seat-inventory 114, payment 97, booking 563, realtime 240, notification 160 (tổng 1287, cộng tay); dòng log dài nhất 827 ký tự. Web: `typecheck`, `lint` và `build` exit 0; vitest 31 file, 664 test; `test:pact` 2 file, 12 test; Playwright 14 test trên stack thật trong 50,4 giây. Trivy 0.77.0 trên image notification chạy ở cổng của Task 15 và ở reviewer (commit bfb96fc): 0 lỗ hổng CRITICAL hoặc HIGH có bản vá; **không chạy lại** sau vòng review 1, vì không `pom.xml` nào đổi từ hai commit đó và CI chạy Trivy (ADR 0014, "Not verified"). Test dùng Postgres và Kafka thật qua Testcontainers, không mock database.
 
-**Sau vòng review 1** (measured, 2026-12-31): messaging 62, notification 160 test, 0 lỗi; `verify-phase5b.sh` 7/7 trong 63 giây; `docker stop` image mới giữa lúc còn hàng đợi, 3 lần: không dòng nào còn lease, không thư nào gửi hai lần (trước đó 3 trên 3 lần có một thư gửi hai lần). Các cổng khác chưa chạy lại. Bảng: ADR 0014, "Review round 1 (backend)".
+**Sau vòng review 1** (measured, 2026-12-31): `docker stop` image mới giữa lúc còn hàng đợi, 3 lần: không dòng nào còn lease, không thư nào gửi hai lần (trước đó 3 trên 3 lần có một thư gửi hai lần). Review lần hai (trang web, cách script kết thúc, tài liệu) sửa thêm sáu điểm nhỏ. Bảng: ADR 0014, "Review round 1 (backend)", "Review round 1 (edge)" và "Final gate after review round 1"; số test ở trên là của cây sau cả hai.
 
-**Trên stack thật** (measured). `scripts/verify-phase5b.sh` chạy qua gateway với token Keycloak thật; ba lần liên tiếp và lần của cổng cuối đều exit 0, mỗi lần khoảng 70 giây:
+**Trên stack thật** (measured). `scripts/verify-phase5b.sh` chạy qua gateway với token Keycloak thật; ba lần liên tiếp và lần của cổng cuối đều exit 0, mỗi lần khoảng 70 giây (74 giây ở cổng sau vòng review 1):
 
 | Mục | Kết quả |
 |---|---|
@@ -98,13 +98,13 @@ Log dùng một dấu vân tay của người nhận (SHA-256 với muối ngẫ
 | 4 | `BookingConfirmed` thứ hai với `messageId` khác: dòng không đổi, không gửi thêm |
 | 5 | người nhận luôn hỏng: 6 lần thử, FAILED, địa chỉ đã xóa |
 | 6 | mail server hỏng hoàn toàn: booking thật vẫn CONFIRMED, thư FAILED sau 6 lần, vé vẫn đọc được |
-| 7 | log của cả ba đời container: có đủ các booking của lần chạy, không địa chỉ, không token, dòng dài nhất 385 ký tự |
+| 7 | log của cả ba đời container: có đủ các booking của lần chạy, không địa chỉ, không token, dòng dài nhất 385 ký tự (con số mà mục 7 in ra mỗi lần chạy; chưa tra đó là dòng nào) |
 
-Mục 5 và 6 chạy với khoảng chờ 1 giây; lịch mặc định 1 giây đến 10 phút chỉ được kiểm trong test đơn vị. Một lần chạy với mailpit cho đúng một thư trong hộp. Script tạo lại riêng container notification và trả nó về mặc định ở mọi lối ra; `scripts/test-verify-phase5b-interrupt.sh` ngắt nó bằng TERM và INT giữa pha hỏng và kiểm điều đó.
+Mục 5 và 6 chạy với khoảng chờ 1 giây; lịch mặc định 1 giây đến 10 phút chỉ được kiểm trong test đơn vị. Một lần chạy với mailpit cho đúng một thư trong hộp. Script tạo lại riêng container notification và trả nó về mặc định ở mọi lối ra (EXIT, INT, TERM, HUP). Lần chạy trước bị `kill -9` (container tắt, hoặc còn ở backoff ngắn hay fail-mode ALWAYS) thì lần này trả lại **trước khi bán ghế**, với một dòng INFO; hai lần chạy cùng lúc thì lần thứ hai bị khóa từ chối ngay. `scripts/test-verify-phase5b-interrupt.sh` ngắt script thật bằng TERM, INT, HUP và `kill -9` rồi kiểm điều đó trên stack thật (measured); `scripts/test-verify-phase5b-stub.sh` chạy cùng script với docker giả, 9 case, kể cả hai lần chạy cùng lúc và khóa của một lần chạy đã chết (measured).
 
 **Hợp đồng.** Message pact `pacts/notification-booking-events.json` (consumer `notification`, provider `booking-events`, 3 tương tác) do `BookingEventsPactTest` sinh ra và được booking kiểm bằng outbox thật của nó.
 
-**Bộ nhớ** (measured, `docker stats`, giới hạn 512 MiB, ngưỡng của repo 80% = 409.6 MiB): notification 350.4 đến 364.3 MiB trong mọi mẫu của Task 12, 13 và 14; sau cổng cuối 368.1 MiB (71.88%); mẫu cao nhất đã đọc là 383.1 MiB (74.8%), ngay trước vòng review 1; image sau review 339.9 đến 375.5 MiB. mailpit 7.0 đến 9.0 MiB (giới hạn 64 MiB). Một thư không phải là tải: chưa đo bộ nhớ khi có nhiều thư. Bảng: [resource-baseline.md](../runbooks/resource-baseline.md), mục "notification (phase 5b)".
+**Bộ nhớ** (measured, `docker stats`, giới hạn 512 MiB, ngưỡng của repo 80% = 409.6 MiB): notification 350.4 đến 364.3 MiB trong mọi mẫu của Task 12, 13 và 14; sau cổng cuối của Task 15 368.1 MiB (71.88%), sau cổng cuối của vòng review 1 365.1 MiB (71.31%); mẫu cao nhất đã đọc là 383.1 MiB (74.8%), ngay trước vòng review 1; image sau review 339.9 đến 375.5 MiB. mailpit 7.0 đến 9.0 MiB (giới hạn 64 MiB). Một thư không phải là tải: chưa đo bộ nhớ khi có nhiều thư. Bảng: [resource-baseline.md](../runbooks/resource-baseline.md), mục "notification (phase 5b)".
 
 **Răng.** Mỗi quy tắc chính có một đột biến cố ý làm test được nêu chuyển đỏ; ADR 0014 liệt kê từng cái, kể cả những đột biến ban đầu vẫn xanh.
 
@@ -121,7 +121,7 @@ Mục 5 và 6 chạy với khoảng chờ 1 giây; lịch mặc định 1 giây 
 9. **Chưa có thời hạn lưu** cho các dòng `notification` và `processed_messages`: chúng chỉ tăng.
 10. **Role `admin`** chỉ được thử bằng token giả trong test: realm dev không có người dùng nào mang role đó.
 11. **Gateway trả 500, không phải 502 hay 503, khi không nối được tới notification**, và ghi stack trace (measured một lần: "Connection refused" ngay sau khi tạo lại container; nguyên nhân inferred: gateway còn giữ địa chỉ cũ; ADR 0014 V12). Trang đặt chỗ coi 5xx là "chưa có" và hỏi lại tới 30 giây.
-12. **`verify-phase5b.sh` bật chế độ hỏng cho cả service** trong mục 6: booking của người khác xác nhận đúng lúc đó cũng mất thư. Chỉ chạy trên stack dev.
+12. **`verify-phase5b.sh` bật chế độ hỏng cho cả service** trong mục 6: booking của người khác xác nhận đúng lúc đó cũng mất thư. Chỉ chạy trên stack dev. Một khóa theo tên container cho phép một lần chạy tại một thời điểm.
 13. **Thêm partition cho `booking.events` khi notification đang chạy làm mất vé** của các bản ghi vào partition mới trước khi consumer thấy nó (measured bởi reviewer; mặc định tới 5 phút). Topic có 3 partition và hiện không gì thêm; tăng số trong `BookingTopicsConfig` của booking thì sẽ thêm khi booking khởi động (inferred). Thứ tự an toàn (inferred, chưa chạy): [add-booking-events-partitions.md](../runbooks/add-booking-events-partitions.md).
 14. **Các service khác vẫn ghi nguyên dòng header bị từ chối vào log**, kể cả token (measured với realtime và booking; inferred với payment, seat-inventory, event-catalog và gateway). Không sửa trong PR này.
 
@@ -138,4 +138,4 @@ Mục 5 và 6 chạy với khoảng chờ 1 giây; lịch mặc định 1 giây 
 | Ai đọc được vé, và các câu trả lời lỗi | [TicketService.java](../../services/notification/src/main/java/dev/ticketpool/notification/app/TicketService.java), [ProblemAdvice.java](../../services/notification/src/main/java/dev/ticketpool/notification/web/ProblemAdvice.java) |
 | Nút "Xem vé" | [TicketPanel.tsx](../../web/src/booking/TicketPanel.tsx), [useTicket.ts](../../web/src/booking/useTicket.ts) |
 | Hợp đồng với booking | [notification-booking-events.json](../../pacts/notification-booking-events.json) |
-| Kiểm chứng trên stack thật | [verify-phase5b.sh](../../scripts/verify-phase5b.sh), [test-verify-phase5b-interrupt.sh](../../scripts/test-verify-phase5b-interrupt.sh) |
+| Kiểm chứng trên stack thật | [verify-phase5b.sh](../../scripts/verify-phase5b.sh), [test-verify-phase5b-interrupt.sh](../../scripts/test-verify-phase5b-interrupt.sh), [test-verify-phase5b-stub.sh](../../scripts/test-verify-phase5b-stub.sh) |

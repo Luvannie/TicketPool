@@ -217,6 +217,7 @@ All samples are single `docker stats --no-stream` calls on the same dev machine 
 | before review round 1, the same image 9 minutes after a recreate | 383.1 | - | - |
 | review round 1, new image, healthy | 339.9 | - | - |
 | review round 1, after a complete verify run, 3 samples and one 3 min later | 354.3, 354.5, 356.3, 375.5 | - | - |
+| final gate after review round 1, 2 min 51 s after the last recreate, 1 sample | 365.1 | 296.1 | 353.1 |
 
 - **Highest notification sample: 383.1 MiB (74.8%), 26.5 MiB under the rule (measured).** No setting was changed.
 - One or two mails are no load. Memory with many mails, many rows or a slow mail server was not measured.
@@ -242,5 +243,24 @@ All samples are single `docker stats --no-stream` calls on the same dev machine 
 | **Total (computed)** | **3618.2 MiB** | |
 
 Every service of ours is under 80%. The closest is seat-inventory at 75.62%. Single sample, dev machine; not a production figure.
+
+**The whole core stack at the end of the final gate after review round 1** (measured, one `docker stats --no-stream` call over all eleven containers, 2026-12-30T21:53:38Z; the final sample). Before it: the whole reactor (with Testcontainers on the same Docker VM), the web tests, one Playwright run, the three verify scripts, three live interrupt runs of notification (three recreates) and the stub test. The notification container was 2 min 51 s old; the others had been up for about 7 hours (gateway: about 3 hours).
+
+| Container | Memory / limit | Percent |
+|---|---|---|
+| booking | 353.1 MiB / 512 MiB | 68.96% |
+| event-catalog | 332.5 MiB / 512 MiB | 64.94% |
+| gateway | 296.1 MiB / 512 MiB | 57.83% |
+| kafka | 543.4 MiB / 768 MiB | 70.76% |
+| keycloak | 520.5 MiB / 900 MiB | 57.83% |
+| notification | 365.1 MiB / 512 MiB | 71.31% |
+| payment | 331.8 MiB / 512 MiB | 64.80% |
+| postgres | 138.9 MiB / 384 MiB | 36.18% |
+| realtime | 294 MiB / 512 MiB | 57.41% |
+| redis | 10.32 MiB / 128 MiB | 8.07% |
+| seat-inventory | 377.2 MiB / 512 MiB | 73.68% |
+| **Total (computed)** | **3562.9 MiB** | |
+
+Every container is under 80%. The closest is seat-inventory at 73.68%. **Kafka: an earlier sample read 79.8% of 768 MiB (about 612.9 MiB, inferred from the percentage)**; it was reported to this round and is in no table of this file, so it is not a measurement of mine. It was 0.2 points under the rule; this sample reads 70.76%, 9 points lower on the same machine, so one sample does not say where kafka sits, and its 768 MiB limit is the one with the least room if a run goes wrong. No setting was changed. Single sample, dev machine; not a production figure.
 
 Reproduce: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d`, `bash scripts/verify-phase5b.sh`, wait two minutes, `docker stats --no-stream`.

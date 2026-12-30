@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-event-catalog.json": {
-    "mtime": 1798660553.0481217,
-    "seen": 1798660967.3884284,
+    "mtime": 1798667056.4225278,
+    "seen": 1798667805.4229276,
     "ast_hash": "ccf2511e271a5a2e657603093761a723",
     "semantic_hash": ""
   },
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "docs/feature-map/web.md": {
-    "mtime": 1798658280.6397557,
-    "seen": 1798658297.0452375,
-    "ast_hash": "dc00dcc37fa7f53da487a958e6c87fee",
+    "mtime": 1798667684.8843985,
+    "seen": 1798667805.4822407,
+    "ast_hash": "960405ed041f282a8f550be90e0ee8e8",
     "semantic_hash": ""
   },
   "docs/runbooks/reset-catalog.md": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798664638.840217,
-    "seen": 1798664668.7365558,
-    "ast_hash": "68075c0350104e00b8c9325d6fb5f3de",
+    "mtime": 1798667775.3815813,
+    "seen": 1798667805.4825766,
+    "ast_hash": "4cfce564a6cdc28c2aad5f5764a6f7e3",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "pacts/seat-inventory-event-catalog.json": {
-    "mtime": 1798659986.9631772,
-    "seen": 1798660967.3884242,
+    "mtime": 1798666478.152298,
+    "seen": 1798667805.4229233,
     "ast_hash": "e8b1947a4ca46d78ef04a34c5e8129cd",
     "semantic_hash": ""
   },
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798664639.8552337,
-    "seen": 1798664668.733979,
-    "ast_hash": "db1cae399a00c236d539e3e3c0be1497",
+    "mtime": 1798667761.5790975,
+    "seen": 1798667805.4800415,
+    "ast_hash": "6abf3e11b745b4bfd84b045159ac4dbd",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -1980,14 +1980,14 @@
     "semantic_hash": ""
   },
   "pacts/booking-payment.json": {
-    "mtime": 1798660624.2501354,
-    "seen": 1798660967.388405,
+    "mtime": 1798667071.844991,
+    "seen": 1798667805.4229064,
     "ast_hash": "1bc4561f6121e192d7abfaaf9277f687",
     "semantic_hash": ""
   },
   "pacts/booking-seat-inventory.json": {
-    "mtime": 1798660624.2512383,
-    "seen": 1798660967.3884094,
+    "mtime": 1798667071.8459873,
+    "seen": 1798667805.4229107,
     "ast_hash": "af39169d95b72dabe7bcf18261ff2868",
     "semantic_hash": ""
   },
@@ -2022,14 +2022,14 @@
     "semantic_hash": ""
   },
   "pacts/payment-booking.json": {
-    "mtime": 1798660624.252249,
-    "seen": 1798660967.3884149,
+    "mtime": 1798667071.8474529,
+    "seen": 1798667805.422916,
     "ast_hash": "9a580b241bc2715a4c8ba7b704609eea",
     "semantic_hash": ""
   },
   "pacts/seat-inventory-booking.json": {
-    "mtime": 1798660624.253402,
-    "seen": 1798660967.3884206,
+    "mtime": 1798667071.8489275,
+    "seen": 1798667805.4229212,
     "ast_hash": "3986adc2ae0746daedc563ace73c011d",
     "semantic_hash": ""
   },
@@ -2286,8 +2286,8 @@
     "semantic_hash": ""
   },
   "pacts/ticketpool-web-booking-rest.json": {
-    "mtime": 1798660553.0864136,
-    "seen": 1798660967.3884263,
+    "mtime": 1798667056.4661126,
+    "seen": 1798667805.4229257,
     "ast_hash": "48582c15a1a6169f37a06606a2ce8839",
     "semantic_hash": ""
   },
@@ -2814,8 +2814,8 @@
     "semantic_hash": ""
   },
   "pacts/realtime-seat-inventory-facts.json": {
-    "mtime": 1798660624.253402,
-    "seen": 1798660967.388418,
+    "mtime": 1798667071.8474529,
+    "seen": 1798667805.4229188,
     "ast_hash": "fea698ecd66ca3bd02320683a0f3df86",
     "semantic_hash": ""
   },
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0014-phase5b-deviations.md": {
-    "mtime": 1798664780.961175,
-    "seen": 1798664787.8219354,
-    "ast_hash": "e4f2081a5ed546d1b9477bd1c75b1daf",
+    "mtime": 1798667791.4554393,
+    "seen": 1798667805.4812808,
+    "ast_hash": "9d58e4f2acc649c4f846fe768aac2b97",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/ConfirmedBooking.java": {
@@ -3264,8 +3264,8 @@
     "semantic_hash": ""
   },
   "pacts/notification-booking-events.json": {
-    "mtime": 1798664274.845891,
-    "seen": 1798664281.3175573,
+    "mtime": 1798667071.8459873,
+    "seen": 1798667805.4229136,
     "ast_hash": "8c6faeeb01b9e5b5d8570b19f56c86db",
     "semantic_hash": ""
   },
@@ -3336,9 +3336,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-5b-notification.md": {
-    "mtime": 1798664781.21311,
-    "seen": 1798664787.8229327,
-    "ast_hash": "f086fcf5f4faf281d1e936975b2e1be1",
+    "mtime": 1798667685.690331,
+    "seen": 1798667805.4822383,
+    "ast_hash": "e0443f0995d2fe1213d9dc51e61405b2",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/DeliveryShutdownTest.java": {
