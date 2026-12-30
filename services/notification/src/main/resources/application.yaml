@@ -66,3 +66,5 @@ logging:
     # both print addresses at DEBUG; a level of their own survives root=DEBUG
     org.eclipse.angus.mail: INFO
     org.jooq: INFO
+    # prints a rejected header line with its value, the caller's token included
+    org.apache.coyote.http11.Http11Processor: WARN
