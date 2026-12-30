@@ -16,6 +16,11 @@ public final class TestProperties {
         new NotificationProperties.Mail("no-reply@ticketpool.example.test", FailMode.NONE, 3, "", 1025, connect, read, connect));
   }
 
+  public static NotificationProperties timeouts(Duration connect, Duration read, Duration write) {
+    NotificationProperties base = defaults();
+    return new NotificationProperties(base.delivery(), new NotificationProperties.Mail(base.mail().from(), FailMode.NONE, 3, "", 1025, connect, read, write));
+  }
+
   public static NotificationProperties defaults() {
     return delivery(Duration.ofMinutes(6), Duration.ofSeconds(5), Duration.ofSeconds(30));
   }

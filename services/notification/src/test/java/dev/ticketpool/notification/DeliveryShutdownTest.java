@@ -16,18 +16,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.convert.DurationStyle;
-import org.springframework.core.env.Environment;
 
 class DeliveryShutdownTest extends NotificationIntegrationTest {
 
-  private static final int BACKLOG = 20;
+  private static final int BACKLOG = 40;
 
   @Autowired NotificationRepository repo;
   @Autowired NotificationProperties shipped;
-  @Autowired Environment environment;
 
-  /** A second application on the same database. The backlog needs 20 s, a shutdown phase lasts 2.5 s, so it ends in the middle of a mail: only a job that stops claiming leaves in time. */
+  /** A second application on the same database, with timeouts of 0.5 s, 2 s and 0.5 s (longest send 21 s) and the shortest shutdown phase that allows them, 32 s. The backlog needs 40 s, so the phase ends in the middle of a mail: only a job that stops claiming leaves in time. */
   @Test
   void aStopDuringABacklogFinishesTheMailInFlightAndClaimsNoOther() throws Exception {
     for (int i = 0; i < BACKLOG; i++) {
@@ -37,7 +34,8 @@ class DeliveryShutdownTest extends NotificationIntegrationTest {
     List<String> mailed = new ArrayList<>();
     try (var server = new FakeSmtpServer(FakeSmtpServer.Mode.ACCEPT, Duration.ofSeconds(1))) {
       var app = new SpringApplicationBuilder(NotificationApplication.class).run("--server.port=0", "--spring.kafka.listener.auto-startup=false",
-          "--spring.lifecycle.timeout-per-shutdown-phase=2500ms", "--spring.datasource.url=" + db.getJdbcUrl(), "--spring.datasource.username=" + db.getUsername(),
+          "--spring.lifecycle.timeout-per-shutdown-phase=32s", "--notification.mail.connect-timeout=500ms", "--notification.mail.read-timeout=2s",
+          "--notification.mail.write-timeout=500ms", "--spring.datasource.url=" + db.getJdbcUrl(), "--spring.datasource.username=" + db.getUsername(),
           "--spring.datasource.password=" + db.getPassword(), "--notification.mail.smtp-host=127.0.0.1", "--notification.mail.smtp-port=" + server.port());
       int before;
       try {
@@ -58,13 +56,6 @@ class DeliveryShutdownTest extends NotificationIntegrationTest {
     }, tm).runDue();
 
     assertThat(mailed).as("the next instance mails the rest, nobody twice").hasSize(BACKLOG).doesNotHaveDuplicates();
-  }
-
-  /** compose.yaml has the third number: stop_grace_period must be longer than this phase. */
-  @Test
-  void aShutdownPhaseOutlivesTheLongestSend() {
-    String phase = environment.getProperty("spring.lifecycle.timeout-per-shutdown-phase", "30s");
-    assertThat(DurationStyle.detectAndParse(phase)).isGreaterThan(shipped.mail().longestSend());
   }
 
   private int rows(String condition) {
