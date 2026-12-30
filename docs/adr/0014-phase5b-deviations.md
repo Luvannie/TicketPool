@@ -61,6 +61,7 @@ Database `notify` exists in the running Postgres. `grep -c "COPY .*pom.xml" serv
 | Task 4 (log n4full) | 62 | 63 (+ BookingEventHandler 14, BookingEventsKafka 2) | 538 |
 | Task 5 (log n5full) | 62 | 65 (+ StartOffset 2) | 538 |
 | Task 6 (log n6full) | 62 | 82 (+ TicketMail 2, NotificationProperties 1, Senders 4, DeliveryService 9, DeliveryScheduler 1) | 538 |
+| Task 7 (log n7full) | 62 | 89 (+ SmtpMailSender 7) | 538 |
 
 The limit of the plan is 100000 per line; the longest line comes from messaging's own tests, not from notification.
 
@@ -160,13 +161,49 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 - The job logs one WARN line per interval for as long as a database failure lasts (inferred: the interval is 0.5 s, so about 7 200 lines an hour; the test saw one line, it stops waiting at the first). Each line is a class name only. A "log once per outage" rule would be a change of the plan's test.
 - The job runs on Spring's default scheduler, which has one thread (inferred from the Boot default `spring.task.scheduling.pool.size=1`, not measured): one slow send delays every other mail of that instance.
 
+### Task 7: SMTP sender
+
+- **Red, measured:** the five SMTP tests (the plan's four and the QUIT test below) were red for the stated reason, log n7red: the configuration still built the logging sender, so the server saw no mail and the failure cases came back as `Delivered`.
+- **Green, measured:** the plan's `SmtpMailSender` compiled as written. Its first run left one test red, the one I added (next paragraph). Notification module 89 (log n7full; 0 hits for `zz-`, `example.test`, `alice@` and `no mailbox` in the whole log; longest line 538).
+
+**Deviation from the plan: a mail the server had accepted came back as a timeout (measured).** A server that answers 250 to the end of the data and then never answers QUIT made the plan's code return `Refused[SMTP_TIMEOUT]` while the server held the mail (test `aServerThatTookTheMailAndNeverAnswersQuitHasDeliveredIt`, red on the plan's code). `JavaMailSenderImpl.doSend` closes the transport in a `finally` and reports a failure of that close as a `MailSendException`; the plan's `codeOf` then found the `SocketTimeoutException` in its causes. A refusal is retried (inferred from `DeliveryPolicy.onResult`, not run end to end against the SMTP sender): up to six copies of a mail that was delivered at once. Fix: `closeFailedAfterSending`, 3 lines, treats a `MailSendException` without any failed message as `Delivered` (it logs a WARN with the class name). Basis, read from the bytecode of `spring-context-support` 7.1.1 (`javap -c`): `doSend` builds a `MailSendException` at five places; four carry the map of failed messages (connection failed, message failures, close failure after message failures, the final one) and only "Failed to close server connection after message sending" carries none. A closed port and a rejected recipient still come back as `SMTP_UNREACHABLE` and `SMTP_REJECTED` with the fix (their tests stay green). Tooth: the branch replaced by `return false` turns exactly that test red.
+
+**Tests added to the plan's (Task 7):** two modes of `FakeSmtpServer` (`QUIT_SILENT`, `DATA_UNCONFIRMED`); `aServerThatTookTheMailButNeverConfirms...`, which pins the limit below (the server has the mail and the sender sees `SMTP_TIMEOUT`); `eachTimeoutIsSetFromItsOwnProperty`, which sets three different values (1111, 2222, 3333 ms), because `TestProperties.smtp` uses 500 ms for all three and a swap would be invisible; a class-level `@Timeout(20 s, SEPARATE_THREAD)` so that a missing timeout is a red test and not a hang; `doesNotContain("no mailbox")` in the rejection test. The only main code written for a test is the package-private `javaMailProperties()`.
+
+**Timeouts (care point 4).** Connect, read and write are set from three separate properties (5 s each by default). What is shown, and how:
+
+| | evidence |
+|---|---|
+| read | measured: a server that never speaks gives `SMTP_TIMEOUT` in under 5 s (test); the same for a server that never confirms the end of the data (a server that never answers QUIT is `Delivered`, see the deviation). Without the property three behavioural tests and the wiring test are red |
+| connect | measured with a throwaway probe (not committed): 192.0.2.1 port 25 (documentation range, never routed) with 500 ms gives `SMTP_TIMEOUT` after 518 ms; a plain `Socket.connect` to it with no timeout fails after 21 044 ms on this machine. Only the wiring test guards it, because no portable test can make a connect hang |
+| write | inferred from the Jakarta Mail documentation (timer per write call); never exercised, no test can make a write of a small mail block. Only the wiring test guards it |
+
+**What a drip-feeding server can still do.** The read timeout is per read, not per conversation, and so is the write timeout; the connect timeout covers the connect only. A server that sends one byte just under the read timeout resets it for ever. **Measured with a throwaway probe (not committed):** a fake server answering one byte every 300 ms against a 500 ms read timeout gave `Delivered` after 17 573 ms, against 6 s for the lease formula of those settings (`connect + write + 10 x read`). With the defaults (5 s timeouts, formula 60 s, lease 2 min) a server dripping a byte every 4.9 s would hold the conversation for about 59 bytes x 4.9 s = 4.8 minutes (inferred, scaled from the measurement, not run; longer replies make it longer). Consequences (inferred): (1) the lease can expire in the middle of a send; a second instance then claims the row and sends the same mail, and the first, when it finishes, records `SENT` (a success wins whatever the attempt) or has its failure ignored by the attempt fence: at-least-once again, not a lost mail; (2) with one instance the job's single scheduler thread (Boot default, not measured) is stuck for the whole time, so no mail of any customer leaves meanwhile. Only the SMTP server named in the configuration can do it (an operator-set host, mailpit on the Compose network in this repo), not a user. The formula therefore bounds a server that goes silent, not every server. Not built: an overall deadline for a send would need the socket closed from another thread, which `JavaMailSenderImpl` does not expose; it would mean using the Jakarta Mail transport directly. DNS resolution of the host has no timeout of its own here (inferred) and is inside the connect.
+
+**Recorded as the plan asks:** a permanent 5xx (`SMTP_REJECTED`) is retried like any other failure: six attempts over 12 min 36 s (1 s + 5 s + 30 s + 2 min + 10 min), one policy for every code. No TLS and no SMTP login: the only SMTP server of this repo is mailpit on the Compose network. The sender was run against a fake server in the test only, not against mailpit (Tasks 12 and 14).
+
+**Teeth, 10 of 10 red, each restored (checked by comparing the file after the run):**
+
+| Mutation | Went red |
+|---|---|
+| `mail.smtp.timeout` removed (plan) | the silent-server test, the QUIT test, the unconfirmed-data test (each by the 20 s timeout) and the wiring test |
+| `e.getMessage()` logged (plan) | `aRejectedRecipientIsACodeAndTheAnswerOfTheServerIsNotLogged` |
+| `Message-ID` line removed (plan) | `aMailArrivesWithOneRecipient...` |
+| `codeOf` ends with `INTERNAL` (plan) | `aClosedPortIsUnreachable` |
+| `smtpHost() != null` instead of `hasText` (plan) | `anEmptyHostSelectsTheLoggingSender` |
+| the check for `SendFailedException` removed | `aRejectedRecipient...` |
+| close failure treated as a failure (the deviation) | `aServerThatTookTheMailAndNeverAnswersQuitHasDeliveredIt` |
+| connect and write timeouts swapped; write timeout removed; connect timeout removed | `eachTimeoutIsSetFromItsOwnProperty`, each of the three |
+
 ## Known limits
 
-- A crash between send and mark sends one mail twice (at-least-once). The inbox does not cover it.
+- A crash between send and mark sends one mail twice (at-least-once). The inbox does not cover it. Two more ways to the same result: a reply to the end of the data that is lost or late (measured with a server that has the mail and never answers: the sender sees `SMTP_TIMEOUT` and the next attempt sends again), and a send that outlives its lease (a drip-feeding server, Task 7: measured 17.6 s against a 6 s formula).
 - A confirmed booking can still be lost in three cases, see V2 above: the first start stopped between assignment and its callback (measured, 3 of 6 in a probe), a booking confirmed before the group's first assignment (by design, test 1), the group's offsets expired (inferred, not tested).
 
 ## Review rounds
 
 ## Not verified
+
+- Tasks 6 and 7: the write timeout was never exercised; the SMTP sender never ran against mailpit or a real relay (a fake server in the test only); the meter scan and the "no `JavaMailSender` bean, so no mail health indicator" claim (plan decision 9) have no test of their own.
 
 - Tasks 0 to 5 only: the `docker build` of the new notification image and of the six edited Dockerfiles (only `scripts/check-dockerfile-modules.sh` ran), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
