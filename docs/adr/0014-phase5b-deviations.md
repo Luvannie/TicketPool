@@ -320,6 +320,32 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 - **Green, measured (log n11g, again after the teeth in n11full):** gateway 15 tests (12 before), longest log line 358.
 - **Teeth, 2 of 2 red, each restored:** path `/api/notification/**` -> the two tests of the red step; `anyExchange().permitAll()` -> `aTicketWithoutTokenIsUnauthorized` (500 instead of 401) and the matching tests for booking, realtime and `SecurityTest`.
 
+### Task 12: Compose, the first start and mailpit
+
+All numbers measured on 2026-12-30 on the live core stack unless labelled otherwise.
+
+- **Compose:** as in the plan. No `user:` or `read_only:` on notification, because no other service of ours has one: non-root comes from `USER app` in the image (`id -u` in the container: 10001). Only mailpit needs `user:` (its image runs as root by default). `mailpit` is not in the `core` list of `config --services`.
+- **Before the first start:** `booking.events` end offsets 96, 109, 117 (sum 322, earliest offsets 0, so every old record is still there); the booking outbox holds 50 `BookingConfirmed`, all sent; the group `notification` does not exist; the database `notify` has no table.
+- **First start (D18, V2 on the real stack):** `up -d --no-deps notification gateway` at 18:51:58Z; application started after 5.5 s, "partitions assigned" for all three partitions 3.4 s later, healthy, no restart. The group shows CURRENT-OFFSET 96, 109, 117, equal to the end offsets, without having seen a record. **0 rows in `notification` and 0 in `processed_messages`**, counted after the offsets were committed and again two minutes after the start; the end offsets had not moved. None of the 50 old confirmed bookings was mailed.
+- **Only these two containers changed:** the other nine `ticketpool-` containers kept their ids and uptime.
+- **Images:** notification 484 920 255 bytes (485 MB; booking 484 MB), gateway 479 232 048 bytes. 11 GB free on C: before and after.
+
+Memory (`docker stats`, limit 512 MiB, ceiling 80 % = 409.6 MiB; every sample taken):
+
+| Moment | notification | gateway | booking |
+|---|---|---|---|
+| before (gateway up for 4 h, old image), 3 samples | - | 264.9, 264.9, 264.9 | 353.2, 353.3, 353.3 |
+| 94 to 119 s after the first start, no mail, 3 samples | 351.9, 354.8, 355.4 | 295.9, 295.9, 295.9 | 355.3, 355.3, 355.3 |
+| mailpit on, new container after 75 s, before the mail, 1 sample | 354.3 | 295.9 | - |
+| after one booking and one mail, 3 samples | 364.0, 364.0, 364.3 | 310.2, 310.2, 310.2 | - |
+| back to the default sender, seconds after the recreation, 1 sample | 355.1 | 310.1 | 356.1 |
+
+Highest: notification 364.3 MiB (71.2 %), gateway 310.2 MiB (60.6 %). Both are below 80 %, so no `-Xmx` was lowered and D27's remedies were not used. The gateway rows compare a process of 4 hours with a fresh one, so the 31 MiB between them are not the cost of the route. One mail is no load; the sample after Task 13 that the plan asks for is still open.
+
+- **mailpit, controller's measurement:** 36 813 742 bytes, 7.0 MiB idle, digest `sha256:1f1a1099...`. **Own measurement:** the tag still resolves to the digest of compose.yaml; user 65534; only `8025/tcp -> 127.0.0.1:18025` published; API 200; 7.1 MiB before the mail, 8.9 to 9.0 MiB after it (limit 64 MiB). mailpit warns at the start that its API has no login: that is acceptable only because the port is bound to 127.0.0.1.
+- **One real booking, not in the plan** (needed for the memory after a mail; it sold seat C:4:15 of the demo event for good), after the zero-row count, with real Keycloak tokens through the gateway: CONFIRMED after 2.3 s, row SENT with `attempts=1` and the address gone after 2.9 s (both as seen by a script that polls every 0.5 s or slower), 1 message in mailpit, so user 65534 can store a mail. Ticket: owner 200 without an address, no token 401, another user 404 `TICKET_NOT_FOUND`, unknown id 404 `TICKET_NOT_FOUND`. The log of the service has no WARN or ERROR except jOOQ's version notice (jOOQ 3.21 against Postgres 17), and no `example.test`.
+- **Left as the default:** notification recreated with the empty SMTP host (logging sender), healthy, lag 0; mailpit removed.
+
 ## Known limits
 
 - A crash between send and mark sends one mail twice (at-least-once). The inbox does not cover it. Two more ways to the same result: a reply to the end of the data that is lost or late (measured with a server that has the mail and never answers: the sender sees `SMTP_TIMEOUT` and the next attempt sends again), and a send that outlives its lease (a drip-feeding server, Task 7: measured 17.6 s against a 6 s formula).
@@ -331,10 +357,10 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 
 ## Not verified
 
-- Tasks 6 and 7: the write timeout was never exercised; the SMTP sender never ran against mailpit or a real relay (a fake server in the test only); the meter scan and the "no `JavaMailSender` bean, so no mail health indicator" claim (plan decision 9) have no test of their own.
+- Tasks 6 and 7: the write timeout was never exercised; the SMTP sender ran once against mailpit (one mail, Task 12), never against a real relay; the meter scan and the "no `JavaMailSender` bean, so no mail health indicator" claim (plan decision 9) have no test of their own.
 
-- Tasks 0 to 5 only: the `docker build` of the new notification image and of the six edited Dockerfiles (only `scripts/check-dockerfile-modules.sh` ran), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
+- The `docker build` of five of the six Dockerfiles edited in Task 1 (booking, event-catalog, payment, realtime, seat-inventory: only `scripts/check-dockerfile-modules.sh` ran; notification and gateway were built in Task 12), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
 
-- Task 8: stub tokens decide the caller (`alice`, `bob`, `olivia`, `admin` with sub `root`, `no-subject`); no real Keycloak token and no gateway were used, so a real token without `sub` and the 401 of a `//` path through the gateway are untested (Tasks 11 and 14). The `RequestRejectedException` handler has no test. An `Authorization` header with a bad byte was not sent, so the claim that Tomcat would log its token is inferred from the message format.
+- Task 8: stub tokens decide the caller (`alice`, `bob`, `olivia`, `admin` with sub `root`, `no-subject`); the tests use no real Keycloak token and no gateway (Task 12 tried owner, non-owner, missing booking and no token once with real tokens through the gateway), so a real token without `sub` and the 401 of a `//` path through the gateway are untested (Tasks 11 and 14). The `RequestRejectedException` handler has no test. An `Authorization` header with a bad byte was not sent, so the claim that Tomcat would log its token is inferred from the message format.
 
-- Task 9: the address was followed with a marker through the code paths of the notification module only. Not covered: booking's own logs and table, the Kafka broker's log and log segments (they hold the record), Docker and CI logs, the web DOM (Task 13), a real relay (mailpit, Tasks 12 and 14). The meter scan is one look at the end of one flow.
+- Task 9: the address was followed with a marker through the code paths of the notification module only. Not covered: booking's own logs and table, the Kafka broker's log and log segments (they hold the record), Docker and CI logs, the web DOM (Task 13), a real relay (Task 12 searched the log of the service once after one mail to mailpit: no `example.test` in it). The meter scan is one look at the end of one flow.
