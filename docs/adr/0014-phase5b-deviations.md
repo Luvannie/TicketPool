@@ -6,6 +6,24 @@ Status: in progress. Design: ADR 0012 section 4 (D17 to D22). Plan: docs/superpo
 
 V1 to V7 of the plan, each with what the implementation finally did.
 
+### V2: what a start and a restart lose (D18), result of Task 5
+
+ADR 0012 D18 called the records produced during a restart before the first commit "lost by design". The plan found in the spring-kafka 4.2.1 bytecode that `assignmentCommitOption` defaults to `LATEST_ONLY_NO_TX`, which commits `position()` of every assigned partition without a committed offset when `auto-offset-reset=latest` and auto-commit is off. The loss is then avoidable without any setting. Task 5 test 2 is the arbiter. **Result (measured):**
+
+- Test 2 `aBookingConfirmedWhileTheServiceIsDownIsMailedOnceEvenIfTheGroupNeverSawTraffic` is green: 2 of 2 runs of the committed test (logs n5 and n5full). The group has 3 committed offsets after the first start, so the second start resumes from them and takes the booking sent in between.
+- With `AssignmentCommitOption.NEVER` both tests of the class are red, in `KafkaGroup.awaitCommitted` (`ConditionTimeout`, 60 s): the group never reaches 3 committed offsets. That shows the commit comes from the default option, but not yet a lost booking, because the test stops before it sends one. A throwaway probe (not committed) with `NEVER`, a 3 s wait after the assignment and then the same restart: the booking was lost 3 of 3 times (`ConditionTimeout` after 15 s). The same probe with the default option: kept 3 of 3.
+- So the plan's claim holds: no setting is needed. The bytecode reading itself was not repeated here; what was measured is the effect (offsets present or absent, booking taken or lost).
+
+What is still lost, with its evidence:
+
+1. **A booking confirmed while the service is down, if the very first start was stopped between the partition assignment and the assignment callback (measured, 3 of 6).** A throwaway probe closed the application as soon as `getAssignedPartitions()` showed 3 partitions, with no wait for a commit, and then sent a booking and started again: 3 of 6 repetitions lost the booking, 3 of 6 kept it. In each of the 3 lost runs the log of the first start has no "partitions assigned" line (only "partitions revoked", "Consumer stopped"); in each of the 3 kept runs it has one. Cause (inferred): the consumer reports its assignment through `getAssignedPartitions()` before the rebalance callback runs, and that callback is what logs the line and commits the position; a stop in between commits nothing, and the next start has no offset and applies `latest`. The width of the window was not measured. This is why the test waits for the commit (`KafkaGroup.awaitCommitted`) and not for the assignment: the assignment alone is not proof of a commit.
+2. **Records produced before the group's first assignment ever (measured as a rule, not as a rate).** Test 1 `theFirstStartDoesNotMailBookingsOfThePast` is green and shows by design that a record sitting in the topic before the first start is passed over. On a fresh stack a booking that confirms before notification got its partitions is lost the same way. The plan quotes "booking measured 0.2 to 1.0 s for a topic that appears late" (a figure of booking, not repeated here).
+3. **The backlog, if the group's offsets expire (inferred, not tested).** The broker default is 7 days without a member; after that the group has no offset and `latest` applies again.
+
+### V3: no outbox, no relay, no dead-letter topic (Task 4)
+
+`config/MessagingWiring.java` declares `EnvelopeCodec`, `Inbox` and an own `DefaultErrorHandler` (1 s doubling to 30 s, for ever) and does not import the library's `MessagingConfiguration`. `ArchitectureTest.theOutboxHalfOfTheLibraryIsNotUsed` (Task 1) stays green with the new classes (module run n4full). Failed records are logged with coordinates only and skipped; nothing is copied to a `booking.events.DLT`.
+
 ## Measured numbers
 
 Baseline of Task 0, then test counts, memory and timings per task.
@@ -40,6 +58,8 @@ Database `notify` exists in the running Postgres. `grep -c "COPY .*pom.xml" serv
 | Task 1 (log n1b) | 62 | 5 (Architecture 2, Security 2, Drift 1) | 538 |
 | Task 2 (log n2b) | 62 | 38 (+ EmailAddress 21, Ticket 1, DeliveryPolicy 11) | 538 |
 | Task 3 (log n3b) | 62 | 47 (+ NotificationRepository 9) | 538 |
+| Task 4 (log n4full) | 62 | 63 (+ BookingEventHandler 14, BookingEventsKafka 2) | 538 |
+| Task 5 (log n5full) | 62 | 65 (+ StartOffset 2) | 538 |
 
 The limit of the plan is 100000 per line; the longest line comes from messaging's own tests, not from notification.
 
@@ -71,12 +91,40 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 - **Teeth, 8 of 8 red, each restored:** `.skipLocked()` removed -> `aLockedRowIsSkippedNotWaitedFor` (an ERROR: `TimeoutException` after 6.2 s, the 5 s `orTimeout`); `giveUp` unfenced -> `aLateFailureOfAnOlderAttemptIsIgnoredButALateSuccessWins`; lease condition removed from `lockNextDue` -> `aLeasedRowIsDueAgainOnlyAfterTheLeaseExpires`; `onConflict().doNothing()` removed -> `aSecondInsertForTheSameBookingChangesNothing` (an ERROR: `DuplicateKeyException`, `notification_pkey` violated); `CONTACT_EMAIL` no longer cleared in `end` -> four tests, `violates check constraint "notification_check"` (`aPendingRow...`, `aLateFailure...`, `theDatabaseRefuses...`, `aFailedRow...`); first check of V1 deleted -> `theDatabaseRefusesAnAddressOutsidePending`; `after(Duration.ZERO)` in `scheduleRetry` -> `aRetryIsDueOnlyAfterItsDelay`; `insert` always PENDING -> `aBookingWithoutAnAddress...` (an ERROR: `violates check constraint "notification_check"`).
 - The mutation of `insert` needs a longer anchor than the plan's text: `.set(NOTIFICATION.STATE, state.name())` occurs in `insert` and in `end`. The first try matched twice and was not run; the second used the preceding `SEATS` line.
 
+### Task 4: consumer of booking.events
+
+- **Red, measured:** compile error, package `dev.ticketpool.notification.messaging` does not exist (`BookingEventHandlerTest`). Log n4red.
+- **Green, measured:** 16 tests (`BookingEventHandlerTest` 14, `BookingEventsKafkaTest` 2) at the first run after the implementation; notification module 63.
+- **Log of the retry test, read once (measured):** one WARN `booking.events record waits for the database partition=2 offset=0 error=BadSqlGrammarException`, then spring-kafka's INFO `Record in retry and not yet recovered` with no text after it, then the rebalance lines of the container stopping. `grep -c "zz-"` and `grep -c "example.test"` over the whole log of the run: 0 and 0. The four poison records give four WARN lines with partition, offset and `MalformedMessageException` only.
+- **Teeth, 9 of 9 red, each restored byte-identical (checked by comparing the file after the run); mutation 3 needed a second form to reach the address assertion:**
+  1. first `catch` throws `EventNotProcessedException` instead of the WARN -> `poisonRecordsAre...PartitionMovesOn`: red as a `ConditionTimeout` in `awaitRow` (60 s; the partition stops on the first bad record), not as an assertion.
+  2. `DataAccessException` branch without its `throw` -> `aDatabaseFailureIsRetried...`: `ConditionTimeout` in `awaitRow` (60 s; the record is skipped, the row never appears). Differs from the plan's "swap the branch for the WARN branch": a multi-catch of `DataAccessException` with `DataIntegrityViolationException` would not be allowed by Java (inferred, not tried), so the mutation removes the `throw`.
+  3. `e.getMessage()` and `record.value()` added to the WARN (the plan's mutation) -> `poisonRecordsAre...`: assertion failure at line 48, the length check `hasSizeLessThan(400)` (the whole envelope makes the WARN longer than 400). The address assertion on line 49 was not reached, so this run does not prove it. A second mutation, a separate `log.warn("probe {}", record.value())` before the original WARN (log n4m3b), leaves lines 47 and 48 green and goes red at line 49, `doesNotContain(secret)` (measured).
+  4. `firstDelivery(...)` replaced by `true` -> `theSameMessageTwiceIsOneRow` and also `anotherMessageForTheSameBookingIsANoOp` (both on `processed_messages`, which stays empty).
+  5. `@JsonDeserialize(using = LenientTextDeserializer.class)` removed -> case [7] (`{"a":1}`) of `anUnusableAddress...`, as an error (`MalformedMessageException: Payload of BookingConfirmed does not match`), the other six cases stay green.
+  6. `.onConflict(...).doNothing()` removed -> `anotherMessageForTheSameBookingIsANoOp`, an error (`DuplicateKeyException`).
+  7. "BookingFailed" removed from the ignored case -> one case of `theOtherThreeEventsAreIgnored`, an error (`MalformedMessageException: Unknown event type`).
+  8. `isISOControl` condition removed -> `aRecordWithoutTheFieldsOfATicketIsMalformedAndLeavesNothing` (assertion, line 90: the seat `"A:1:1\r\n"` is accepted).
+  9. event id passed as booking id to `Ticket` -> 9 errors, `EmptyResultDataAccessException` in `column(...)` (`aConfirmedBookingBecomes...`, the 7 `anUnusableAddress...` cases and `anotherMessage...`): the row is stored under the wrong id, so the lookup by booking id finds none.
+- **Differences from the plan:** none in the code. The commit holds the Task 4 files and `graphify-out` only, as the plan says.
+
+### Task 5: what a start and a restart lose (D18)
+
+- **Red:** none, as the plan says: the tests describe existing behaviour and need Task 4's code.
+- **Green, measured:** 2 tests in 25 s (log n5), 13 s in the full run; notification module 65 (log n5full).
+- **Teeth, 2 of 2 red, each restored byte-identical; the first is not red at the line the plan names:**
+  1. `auto-offset-reset: earliest` -> both tests red in `KafkaGroup.awaitCommitted` (`ConditionTimeout`, 60 s), not at `containsExactly(fresh)`. Inferred: with `earliest` the container does not commit at the assignment (the option only acts for `latest`), and only the partition that held a record gets a commit, so the group never shows 3 offsets. To see the assertion itself a throwaway probe (not committed) replaced the commit wait by a 3 s sleep: red at `containsExactly(fresh)` with both `old` and `fresh` stored, as the plan says.
+  2. `AssignmentCommitOption.NEVER` (bean from the plan) -> both tests red in `awaitCommitted` (`ConditionTimeout`), as the plan says. The lost booking itself was shown with a probe, see V2 above (3 of 3 lost).
+- The probes are the source of the V2 numbers; their file was deleted and is not in the commit. They were not run against the shipped test file, only against a copy with the waits replaced.
+- **Differences from the plan:** the wording of "what is still lost" in V2 above is from measurements: the window between assignment and callback (3 of 6) is measured, the topic that appears late and the offset expiry are not re-measured.
+
 ## Known limits
 
 - A crash between send and mark sends one mail twice (at-least-once). The inbox does not cover it.
+- A confirmed booking can still be lost in three cases, see V2 above: the first start stopped between assignment and its callback (measured, 3 of 6 in a probe), a booking confirmed before the group's first assignment (by design, test 1), the group's offsets expired (inferred, not tested).
 
 ## Review rounds
 
 ## Not verified
 
-- Tasks 0 to 3 only: the `docker build` of the new notification image and of the six edited Dockerfiles (only `scripts/check-dockerfile-modules.sh` ran), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
+- Tasks 0 to 5 only: the `docker build` of the new notification image and of the six edited Dockerfiles (only `scripts/check-dockerfile-modules.sh` ran), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
