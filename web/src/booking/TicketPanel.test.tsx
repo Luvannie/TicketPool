@@ -152,6 +152,34 @@ describe('TicketPanel', () => {
       expect(screen.getByRole('heading', { name: ticketText.heading })).toHaveFocus();
     });
 
+    it('does not pull the focus back from a customer who clicked on blank page while the ticket was loading', async () => {
+      const answer = hang();
+      await open();
+      await advance(4_000);
+      (document.activeElement as HTMLElement).blur();
+      expect(document.body).toHaveFocus();
+
+      await answer();
+
+      expect(screen.getByText('TP-A04A11F9')).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+    });
+
+    it('does not pull the focus back from a customer who clicked on blank page after the give-up', async () => {
+      const answer = hang();
+      await open();
+      await advance(30_000);
+      const retry = screen.getByRole('button', { name: ticketText.retry });
+      retry.focus();
+      retry.blur();
+      expect(document.body).toHaveFocus();
+
+      await answer();
+
+      expect(screen.getByText('TP-A04A11F9')).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+    });
+
     it('leaves the focus where the customer put it', async () => {
       const answer = hang();
       render(
