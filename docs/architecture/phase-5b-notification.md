@@ -2,7 +2,7 @@
 
 Mục tiêu: khách có booking CONFIRMED nhận vé qua thư và mở được vé ngay trên trang đặt chỗ; một mail server hỏng không chạm tới booking hay consumer Kafka, và một thư bị từ chối không chặn thư của người khác (một server chậm thì có thể làm chúng chậm, mục 7). Service mới `notification` đọc `booking.events`, giữ một dòng cho mỗi booking đã xác nhận, gửi thư bằng một job riêng và trả vé qua REST. Thiết kế: [ADR 0012](../adr/0012-phase5-design.md), mục 4 (D17 đến D22). Mọi chỗ lệch kế hoạch và mọi số đo: [ADR 0014](../adr/0014-phase5b-deviations.md).
 
-Nhãn: **measured** là đã chạy và đọc số; **inferred** là suy ra từ mã, tài liệu hoặc một số đo khác; **guess** là đoán. Câu không có nhãn mô tả mã hoặc cấu hình đã đọc, không phải một lần chạy. Các sơ đồ vẽ tay từ mã đã đọc và **chưa được render thử ở đây**.
+Nhãn: **measured** là đã chạy và đọc số; **inferred** là suy ra từ mã, tài liệu hoặc một số đo khác; **guess** là đoán. Câu không có nhãn mô tả mã hoặc cấu hình đã đọc, không phải một lần chạy. Các sơ đồ vẽ tay từ mã đã đọc. Cả hai sơ đồ của trang này được `mermaid.parse` của mermaid 11.17.2 đọc được (measured, trong jsdom); chưa render ra ảnh và chưa xem trên GitHub, nên chưa biết GitHub chạy phiên bản nào.
 
 ## 1. Khách thấy gì
 
@@ -42,12 +42,12 @@ sequenceDiagram
   participant M as "MailSender (log hoặc SMTP)"
   K->>L: "BookingConfirmed"
   L->>D: "giao dịch 1: processed_messages + dòng notification"
-  Note over L,D: "commit rồi mới commit offset; trùng messageId hoặc trùng booking thì không đổi gì"
-  J->>D: "giao dịch 2: khóa một dòng đến hạn (SKIP LOCKED), attempts + 1, lease 2 phút"
+  Note over L,D: "commit rồi mới commit offset, trùng messageId hoặc trùng booking thì không đổi gì"
+  J->>D: "giao dịch 2: khóa một dòng đến hạn (SKIP LOCKED), attempts + 1, lease 6 phút"
   J->>M: "gửi, không giao dịch, không giữ kết nối DB"
   M-->>J: "Delivered hoặc Refused(mã lỗi)"
   Note over J,D: "CHẾT Ở ĐÂY: thư đã đi mà dòng vẫn PENDING. Lease hết hạn thì gửi lại cùng thư, cùng Message-ID"
-  J->>D: "giao dịch 3: SENT, hoặc hẹn lần sau, hoặc FAILED; rời PENDING thì xóa địa chỉ"
+  J->>D: "giao dịch 3: SENT, hoặc hẹn lần sau, hoặc FAILED, rời PENDING thì xóa địa chỉ"
 ```
 
 Vé đi đường khác và không chờ thư: trình duyệt gọi `GET /api/notifications/{bookingId}/ticket` qua gateway, `notification` tự kiểm JWT lần nữa rồi đọc chính dòng đó.
