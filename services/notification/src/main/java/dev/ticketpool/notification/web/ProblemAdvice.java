@@ -10,7 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -28,12 +27,6 @@ class ProblemAdvice extends ResponseEntityExceptionHandler {
   @ExceptionHandler({TicketNotFoundException.class, MethodArgumentTypeMismatchException.class})
   ResponseEntity<ProblemDetail> notFound() {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found"));
-  }
-
-  @ExceptionHandler(RequestRejectedException.class)
-  ResponseEntity<ProblemDetail> rejectedByTheFirewall() {
-    log.warn("A request was rejected by the HTTP firewall");
-    return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Malformed request"));
   }
 
   @Override
