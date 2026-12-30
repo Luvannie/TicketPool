@@ -24,7 +24,7 @@ class DeliveryShutdownTest extends NotificationIntegrationTest {
   @Autowired NotificationRepository repo;
   @Autowired NotificationProperties shipped;
 
-  /** A second application on the same database, with timeouts of 0.5 s, 2 s and 0.5 s (longest send 21 s) and the shortest shutdown phase that allows them, 32 s. The backlog needs 40 s, so the phase ends in the middle of a mail: only a job that stops claiming leaves in time. */
+  /** A second application on the same database, with timeouts of 0.5 s, 2 s and 0.5 s (longest send 21 s) and a shutdown phase of 32 s (the check needs at least 31 s). The backlog needs 40 s, so the phase ends in the middle of a mail: only a job that stops claiming leaves in time. */
   @Test
   void aStopDuringABacklogFinishesTheMailInFlightAndClaimsNoOther() throws Exception {
     for (int i = 0; i < BACKLOG; i++) {

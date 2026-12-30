@@ -186,7 +186,7 @@ book() { # bán ghế trống cuối cùng; đặt ID và SEAT
 SMTP=$(box_env NOTIFICATION_MAIL_SMTP_HOST || true)
 export NOTIFICATION_MAIL_SMTP_HOST=$SMTP # tạo lại container không được bật hay tắt thư thật, kể cả khi script thất bại ngay dòng sau
 for tool in curl node docker; do command -v "$tool" > /dev/null || fail "$tool is not installed"; done
-core_up || fail "$BOX is not healthy: start the core profile first (postgres and kafka are not running)"
+core_up || fail "$BOX is not healthy: start the core profile first (postgres or kafka is not running)"
 DEFAULT_BACKOFF=$(compose_default NOTIFICATION_DELIVERY_BACKOFF || true)
 DEFAULT_FAIL_MODE=$(compose_default NOTIFICATION_MAIL_FAIL_MODE || true)
 { [ -n "$DEFAULT_BACKOFF" ] && [ -n "$DEFAULT_FAIL_MODE" ]; } || fail "docker compose config does not say which backoff and fail mode notification starts with"
