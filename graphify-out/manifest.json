@@ -2982,9 +2982,9 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/EmailAddress.java": {
-    "mtime": 1798647733.8998528,
-    "seen": 1798647945.4817376,
-    "ast_hash": "7c3dfc8b36ccfc863cbf8d364d21ea51",
+    "mtime": 1798663970.6991026,
+    "seen": 1798663988.6148906,
+    "ast_hash": "aabf8e9ffd773e57a58bf2052e2744ad",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/FailureCode.java": {
@@ -3012,9 +3012,9 @@
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/app/EmailAddressTest.java": {
-    "mtime": 1798647601.2484894,
-    "seen": 1798647945.482871,
-    "ast_hash": "ae5a4c2aaad8ac3c6f1be41345099172",
+    "mtime": 1798663957.9685733,
+    "seen": 1798663988.6201653,
+    "ast_hash": "e32b9d144ed7cab1547d913357d8caec",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/app/TicketTest.java": {

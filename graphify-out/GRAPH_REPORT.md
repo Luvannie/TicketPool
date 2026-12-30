@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-31)
 
 ## Corpus Check
-- 558 files · ~450,228 words
+- 558 files · ~450,266 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 19 file(s) not represented in the graph (top: (none) 13, .xml 4, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b3412536`
+- Built from commit: `6e4e51bf`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -279,8 +279,8 @@
 4. `WireEdgeTest` - 45 edges
 5. `BookingRepositoryTest` - 41 edges
 6. `DeadlineServiceTest` - 40 edges
-7. `usePolling()` - 40 edges
-8. `useSessionGuard()` - 40 edges
+7. `useSessionGuard()` - 40 edges
+8. `usePolling()` - 40 edges
 9. `vitest` - 40 edges
 10. `ReplyHandlerTest` - 39 edges
 
@@ -1126,16 +1126,16 @@ Nodes (3): ADR 0004 – Thiết kế seat-inventory (giai đoạn 3), Hoãn có 
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `useSessionGuard()` connect `EventDetailPage.tsx` to `useSeatMap.ts`, `Giai đoạn 4c: giao diện giữ ghế và thanh toán`, `presentBooking.test.ts`, `booking/text.ts`, `useCreateBooking.ts`, `seatStatus.ts`, `useCreateBooking`, `BookingPage.test.tsx`, `seatStream.test.ts`, `2. Verified facts`, `Tasks`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
 - **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
   _84 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.14492753623188406 - nodes in this community are weakly interconnected._
-- **Why does `ADR 0009 – Phase 4b-1 deviations and measured results` connect `ADR 0009 – Phase 4b-1 deviations and measured results` to `.write`, `README.md`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Why does `Final gate (measured, 2026-12-27)` connect `EventDetailPage.realtime.test.tsx` to `realtime.spec.ts`, `BookingPage.test.tsx`, `au.com.dius.pact.consumer.junit5.PactTestFor`, `SmallStreams`?**
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `Task 5b – DLT de bản ghi lớn và traceId` connect `.write` to `PaymentIntegrationTest`, `.read`, `PaymentMessages`, `Giai đoạn 4b-2 – booking service Implementation Plan`, `SeatCommandKafkaTest`, `ADR 0009 – Phase 4b-1 deviations and measured results`, `MessagingConfiguration`, `.charge`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Why does `react` connect `EventDetailPage.tsx` to `useSeatMap.ts`, `EventDetailPage.realtime.test.tsx`, `presentBooking.test.ts`, `booking/text.ts`, `useCreateBooking.ts`, `seatStatus.ts`, `BookingPanel.test.tsx`, `BookingPage.test.tsx`, `package.json`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **Should `EventDetailPage.realtime.test.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.11261261261261261 - nodes in this community are weakly interconnected._

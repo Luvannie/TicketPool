@@ -20,7 +20,8 @@ class EmailAddressTest {
   @NullSource
   @ValueSource(strings = {"", "   ", "alice", "alice@", "@example.test", "alice@localhost", "alice@@example.test",
       "alice@example.test ", "al ice@example.test", "alice@example.test,bob@example.test", "Alice <alice@example.test>",
-      "alice@example.test\n", "alice@example.test\r\nBcc: bob@example.test", "alice\0@example.test", "alice@exa_mple.test"})
+      "alice@example.test\n", "alice@example.test\r\nBcc: bob@example.test", "alice\0@example.test", "alice@exa_mple.test",
+      "a..b@example.test", ".a@example.test", "a.@example.test"})
   void anythingElseIsNoRecipient(String raw) {
     assertThat(EmailAddress.parse(raw)).isEmpty();
   }
@@ -31,6 +32,7 @@ class EmailAddressTest {
     assertThat(longest).hasSize(EmailAddress.MAX_LENGTH);
     assertThat(EmailAddress.parse(longest)).isPresent();
     assertThat(EmailAddress.parse(longest + "e")).isEmpty();
+    assertThat(EmailAddress.parse("a".repeat(65) + "@example.test")).as("a local part over 64 characters").isEmpty();
   }
 
   @Test
