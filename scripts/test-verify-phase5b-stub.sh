@@ -213,8 +213,28 @@ case_interrupted_restore() { # a signal during the restore of the start still re
   on_defaults "after a signal during the restore"
 }
 
+case_notmp() { # TMPDIR does not exist: the lock directory is made, and no lock "of a run that is gone" is claimed
+  fresh notmp ''
+  export TMPDIR="$T/absent/deeper"
+  verify
+  [ "$CODE" = 0 ] || bad "exit $CODE with a TMPDIR that does not exist"
+  ! grep -q 'removing' "$OUT" || bad "the run claims to remove the lock of a run that is gone, and there was none"
+  [[ $(last_line) == "OK 7 checks, defaults restored"* ]] || bad "the last line is not OK 7 checks"
+  [ ! -e "$TMPDIR/verify-phase5b-$NOTIFICATION_CONTAINER.lock" ] || bad "the lock is still there after the run"
+}
+case_notmpbad() { # TMPDIR cannot be made (a file is in the way): one FAIL line that names it, nothing about a dead lock
+  fresh notmpbad ''
+  : > "$T/afile"
+  export TMPDIR="$T/afile/sub"
+  verify
+  [ "$CODE" = 1 ] || bad "exit $CODE with a TMPDIR that cannot be made, expected 1"
+  [ "$(grep -c '' "$OUT")" = 1 ] || bad "expected one line of output, got $(grep -c '' "$OUT")"
+  [[ $(last_line) == "FAIL "*"afile/sub"*"TMPDIR"* ]] || bad "the line is [$(last_line)]"
+  [ "$(count_events 'stop begin')" = 0 ] || bad "the container was touched"
+}
+
 CASES=("$@")
-[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid killstop killalways stackdown dotenv restorefail interrupted_restore)
+[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid killstop killalways stackdown dotenv restorefail interrupted_restore notmp notmpbad)
 FAILED=0
 for CASE in "${CASES[@]}"; do
   if (CASE=$CASE; "case_$CASE"); then echo "PASS $CASE"; else FAILED=1; fi

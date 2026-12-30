@@ -30,6 +30,7 @@ LOCK=${TMPDIR:-/tmp}/verify-phase5b-$BOX.lock # hai lần chạy cùng tạo l�
 
 lock() { # mkdir là nguyên tử; khóa của một lần chạy đã chết (kill -9) thì dọn, vì pid trong khóa không còn sống
   local holder try tick
+  mkdir -p "${LOCK%/*}" 2> /dev/null || { echo "FAIL cannot make ${LOCK%/*} for the lock: set TMPDIR to a directory that exists"; exit 1; }
   for try in 1 2 3; do
     if mkdir "$LOCK" 2> /dev/null; then
       echo $$ > "$LOCK/pid"
