@@ -29,6 +29,7 @@
     <module>services/payment</module>
     <module>services/booking</module>
     <module>services/realtime</module>
+    <module>services/notification</module>
   </modules>
 
   <dependencyManagement>

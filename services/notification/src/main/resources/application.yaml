@@ -1,0 +1,61 @@
+server:
+  port: 8086
+spring:
+  application:
+    name: notification
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notify}
+    username: ${DB_USER:notify}
+    password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: "false"
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification
+      auto-offset-reset: latest
+      enable-auto-commit: false
+      max-poll-records: 20
+      properties:
+        fetch.max.bytes: 1048576
+        max.partition.fetch.bytes: 262144
+    listener:
+      ack-mode: record
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/ticketpool}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/ticketpool/protocol/openid-connect/certs}
+notification:
+  delivery:
+    enabled: true
+    interval: PT0.5S
+    lease: PT2M
+    backoff: ${NOTIFICATION_DELIVERY_BACKOFF:1s,5s,30s,2m,10m}
+  mail:
+    from: no-reply@ticketpool.example.test
+    fail-mode: ${NOTIFICATION_MAIL_FAIL_MODE:NONE}
+    fail-every-nth: ${NOTIFICATION_MAIL_FAIL_EVERY_NTH:3}
+    smtp-host: ${NOTIFICATION_MAIL_SMTP_HOST:}
+    smtp-port: ${NOTIFICATION_MAIL_SMTP_PORT:1025}
+    connect-timeout: 5s
+    read-timeout: 5s
+    write-timeout: 5s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
