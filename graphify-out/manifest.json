@@ -2916,21 +2916,21 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/config/SecurityConfig.java": {
-    "mtime": 1798647463.3272321,
-    "seen": 1798647590.994897,
+    "mtime": 1798654585.046327,
+    "seen": 1798655023.4926414,
     "ast_hash": "f4a46a5342644bdd16a8e9455c719824",
     "semantic_hash": ""
   },
   "services/notification/src/main/resources/application.yaml": {
-    "mtime": 1798649859.679395,
-    "seen": 1798650064.6239045,
+    "mtime": 1798654698.7949853,
+    "seen": 1798655023.493584,
     "ast_hash": "80dbc5faa7c5f67126ff698dd13549a7",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/ArchitectureTest.java": {
-    "mtime": 1798647092.0411777,
-    "seen": 1798647590.9949002,
-    "ast_hash": "f890ebeb290009b66787799f530482a9",
+    "mtime": 1798653929.1186104,
+    "seen": 1798655023.4935865,
+    "ast_hash": "8c8bdd7c26c1e9e1de612407f92effd9",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/MessagingSchemaDriftTest.java": {
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0014-phase5b-deviations.md": {
-    "mtime": 1798653326.846824,
-    "seen": 1798653332.9660492,
-    "ast_hash": "1cc89678a30deb56eddd5a8e7c4b6d42",
+    "mtime": 1798655017.2065864,
+    "seen": 1798655023.5281556,
+    "ast_hash": "7ae4f4571e544a7c716f05c0f9bebc05",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/ConfirmedBooking.java": {
@@ -3024,8 +3024,8 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/persistence/NotificationRepository.java": {
-    "mtime": 1798652188.3426907,
-    "seen": 1798652617.5690656,
+    "mtime": 1798654666.8344553,
+    "seen": 1798655023.4935734,
     "ast_hash": "d40dfdf152dbf2c3150e5d190721b21b",
     "semantic_hash": ""
   },
@@ -3096,8 +3096,8 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/DeliveryService.java": {
-    "mtime": 1798652419.419026,
-    "seen": 1798652617.5678172,
+    "mtime": 1798653455.8083992,
+    "seen": 1798655023.491411,
     "ast_hash": "5e360d028853c74804ba4ba941454daf",
     "semantic_hash": ""
   },
@@ -3195,6 +3195,66 @@
     "mtime": 1798652879.1250207,
     "seen": 1798653332.9320893,
     "ast_hash": "84b23e7813bd8f30dd448e08e905508c",
+    "semantic_hash": ""
+  },
+  "services/notification/src/main/java/dev/ticketpool/notification/app/TicketNotFoundException.java": {
+    "mtime": 1798653984.6447718,
+    "seen": 1798655023.4924033,
+    "ast_hash": "8dcbfbe29d6283a6669a3b8d7f42722b",
+    "semantic_hash": ""
+  },
+  "services/notification/src/main/java/dev/ticketpool/notification/app/TicketService.java": {
+    "mtime": 1798654440.7295663,
+    "seen": 1798655023.4924057,
+    "ast_hash": "801739230642b644d330f94c158e9e1e",
+    "semantic_hash": ""
+  },
+  "services/notification/src/main/java/dev/ticketpool/notification/web/ProblemAdvice.java": {
+    "mtime": 1798654795.5594761,
+    "seen": 1798655023.4935765,
+    "ast_hash": "322224282f9411c7c6ede129607b1e64",
+    "semantic_hash": ""
+  },
+  "services/notification/src/main/java/dev/ticketpool/notification/web/TicketController.java": {
+    "mtime": 1798654731.1778593,
+    "seen": 1798655023.493579,
+    "ast_hash": "b5708e8c0963602a911bf105b0cea24c",
+    "semantic_hash": ""
+  },
+  "services/notification/src/main/java/dev/ticketpool/notification/web/TicketView.java": {
+    "mtime": 1798654521.1411471,
+    "seen": 1798655023.493581,
+    "ast_hash": "4eef59e6f3f283511180fda9249cfd97",
+    "semantic_hash": ""
+  },
+  "services/notification/src/test/java/dev/ticketpool/notification/HttpTest.java": {
+    "mtime": 1798653858.2472067,
+    "seen": 1798655023.4942374,
+    "ast_hash": "6631bfd3ed3c6d6fb21bb9f014920b94",
+    "semantic_hash": ""
+  },
+  "services/notification/src/test/java/dev/ticketpool/notification/RawHttp.java": {
+    "mtime": 1798653858.5228736,
+    "seen": 1798655023.4947278,
+    "ast_hash": "69515edbf76f54aebaaf4dfda7c56f73",
+    "semantic_hash": ""
+  },
+  "services/notification/src/test/java/dev/ticketpool/notification/TicketApiTest.java": {
+    "mtime": 1798653881.7555032,
+    "seen": 1798655023.4952166,
+    "ast_hash": "e724ab4334a31d70e5b6417e8a928705",
+    "semantic_hash": ""
+  },
+  "services/notification/src/test/java/dev/ticketpool/notification/TicketWireTest.java": {
+    "mtime": 1798654176.6483173,
+    "seen": 1798655023.4952188,
+    "ast_hash": "321e28093e28b1e11a60a4d830cec842",
+    "semantic_hash": ""
+  },
+  "services/notification/src/test/java/dev/ticketpool/notification/Tokens.java": {
+    "mtime": 1798653857.9863272,
+    "seen": 1798655023.495221,
+    "ast_hash": "d871eef0a011e77a38fe15fc8efcafee",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

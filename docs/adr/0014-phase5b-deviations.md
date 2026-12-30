@@ -66,6 +66,7 @@ Database `notify` exists in the running Postgres. `grep -c "COPY .*pom.xml" serv
 | Task 5 (log n5full) | 62 | 65 (+ StartOffset 2) | 538 |
 | Task 6 (log n6full) | 62 | 82 (+ TicketMail 2, NotificationProperties 1, Senders 4, DeliveryService 9, DeliveryScheduler 1) | 538 |
 | Task 7 (log n7full) | 62 | 89 (+ SmtpMailSender 7) | 538 |
+| Task 8 (log n8full) | 62 | 143 (+ TicketApi 12, TicketWire 40, Architecture +2) | 538 |
 
 The limit of the plan is 100000 per line; the longest line comes from messaging's own tests, not from notification.
 
@@ -112,7 +113,7 @@ The plan file was already committed in b73069d, so the commit holds only this fi
   7. "BookingFailed" removed from the ignored case -> one case of `theOtherThreeEventsAreIgnored`, an error (`MalformedMessageException: Unknown event type`).
   8. `isISOControl` condition removed -> `aRecordWithoutTheFieldsOfATicketIsMalformedAndLeavesNothing` (assertion, line 90: the seat `"A:1:1\r\n"` is accepted).
   9. event id passed as booking id to `Ticket` -> 9 errors, `EmptyResultDataAccessException` in `column(...)` (`aConfirmedBookingBecomes...`, the 7 `anUnusableAddress...` cases and `anotherMessage...`): the row is stored under the wrong id, so the lookup by booking id finds none.
-- **Differences from the plan:** none in the code. The commit holds the Task 4 files and `graphify-out` only, as the plan says.
+- **Differences from the plan:** the plan's code is transcribed as written; its tests are kept except the two changed above (`theStateOfTheMailDoesNotMatter`, `aDatabaseFailureIsA500WithoutDetail`); one comment in `ProblemAdvice` was reworded (blank id). The ADR 0013 claim "406 before any state change" holds here for media types the endpoint cannot produce, not for `q=0` (table). Admin access is shown with the stub token "admin" (sub `root`) only (V5); a real Keycloak token and the gateway are Tasks 11 and 14.
 
 ### Task 5: what a start and a restart lose (D18)
 
@@ -200,10 +201,60 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 | close failure treated as a failure (the deviation) | `aServerThatTookTheMailAndNeverAnswersQuitHasDeliveredIt` |
 | connect and write timeouts swapped; write timeout removed; connect timeout removed | `eachTimeoutIsSetFromItsOwnProperty`, each of the three |
 
+### Task 8: GET /api/notifications/{bookingId}/ticket
+
+- **Red, measured (log n8red):** everything compiles (the tests use only classes of Tasks 1 to 7). 31 of 37 red: TicketApiTest 11 of 12, TicketWireTest 20 of 21; green at baseline: the two 401 tests and the 4 ArchUnit rules (no class of the domain touches a transport and nothing outside persistence touches jOOQ, so the two new rules are pins, not reds). The reason is the plan's: no controller, so Spring Boot's own 404 (a JSON with `timestamp`, `status`, `error` and the request `path`) and no `code`.
+- **Green, measured:** the plan's six main classes and the two ArchUnit rules compiled as written and were green on the first run (log n8a, 37 of 37 with my additions at that point). After the measured pins below: TicketApiTest 12, TicketWireTest 40, ArchitectureTest 4; notification module 143, messaging 62 (log n8full), 0 hits for `example.test`, `alice@` and `no mailbox`, longest line 538.
+- **Tests added to the plan's (controller's brief: prove it on a real port).** `RawHttp` (a raw socket, copied from realtime and trimmed) gives the exact head, so the plan's JDK client (which normalises) is kept for the plan's tests only. `TicketWireTest` (new class, 40 cases): (1) the 404 of someone else's ticket, an unknown booking, a token without `sub`, a booking the service heard of but never stored (a `BookingFailed` event, row count read back as 0), not an id, an id of 4000 characters and an e-mail address as id is **one answer, compared over the status line, every header but Date, and the body**, for GET and for HEAD (different ids in one comparison also catch an echo of the path; the body of GET holds neither id nor `zz-`); (2) five Accept values the endpoint cannot serve give the same 406 for own, foreign, missing, not-an-id and admin, with no ticket; (3) OPTIONS and an OPTIONS preflight are identical for every id and need a token; (4) the 401 does not depend on the id; (5) 406, 404 (not an id) and 405 are answered while the table is renamed away, a valid id is then a 500 (shows the controller is never reached by the first three); (6) multipart (3 content types), a form POST with a bad escape (0, 100 000, 1 500 000 bytes, and a 1.5 MB parameter name) and the same body on PUT, PATCH and DELETE: 405, no stack trace, no ERROR line, no line over 1000 characters, no echo of the parameter in the log; (7) paths refused before the application (below). `TicketApiTest` keeps the plan's tests with these changes: `theStateOfTheMailDoesNotMatter` now covers PENDING, PENDING with a lease, SENT, FAILED and NO_RECIPIENT, reads `state` back before each GET (so a failed `giveUp` cannot pass) and compares the 200 body of the same row before and after each change; `aDatabaseFailureIsA500WithoutDetail` also refuses `zz-`, `alice` in the body and `zz-` in the log; new `noAnswerShowsTheAddressTheOwnerOrTheSubject` scans status line, headers and body of 6 tokens times 4 requests, plus no token and an address as id, for the address, `example.test`, `alice`, `bob`, `olivia` and `root`, and requires that 200, 401, 404, 405 and 406 all occur (so it cannot pass on one kind of answer).
+- **Measured on the wire and pinned (RawHttp, real Tomcat). First measured with a throwaway probe test (not committed; logs n8probe and n8probe2), then pinned in `TicketWireTest` (log n8b):**
+
+| Request (valid token of the owner unless noted) | Answer |
+|---|---|
+| `/api/notifications/%20/ticket`, `%20%20` | **400** problem+json `INVALID_REQUEST` (the converter turns a blank id into null, a missing path variable). Same as booking; the plan comment said "a path id that is not a UUID is a 404", so the comment now says "text that is not a UUID". Not changed: a blank id is no booking, so it is no oracle |
+| `abc`, `1-1-1-1-1`, 7000 characters | 404 `TICKET_NOT_FOUND` (the same answer as a missing ticket) |
+| the owner's id with a trailing space (`%20`), or in upper case | **200**: the UUID converter trims and ignores case. Harmless (it is still the owner's ticket) |
+| `%2F`, `%2f`, `%2Fticket`, `%5C`, `%00`, `%zz` in the path; a `DEL` or a bad `Content-Length` in a header | **400** `text/html` from Tomcat (fixed 435 bytes), not problem+json, nothing echoed |
+| `//`, `;`, `/../`, `%2e%2e` in the path | **401** with no body and only `WWW-Authenticate`, **even with a valid token** (measured). Cause inferred, not shown: StrictHttpFirewall rejects the request and the error dispatch answers 401. Same for every caller |
+| a request line of 9000 or 100 000 characters | **414** `text/html`, fixed 437 bytes, with or without a token, no echo |
+| `Accept` with the C1 character U+0091 | **400**, empty body, from the filter chain (no `Content-Type`: it is not `ProblemAdvice`) |
+| `Accept-Language`, `Content-Type`, `Origin`, `If-None-Match`, `X-Custom`, `Cookie`, `User-Agent` with the same character | not rejected: 200, 404, 405 or 406 as without it |
+| `Accept: garbage` | 406, empty body (like realtime, ADR 0013), same for every id |
+| `Accept: application/json;q=0`, `*/*;q=0` | **200**: `q=0` is not honoured (same limit as realtime, ADR 0013 item (a)) |
+| `Accept: application/problem+json` only, owner | **200** with the ticket labelled `application/problem+json` (the controller lists that type so that errors can reach such a client); a foreign id gets the usual 404. Not changed (the plan's design) |
+| HEAD, owner | 200, `Content-Length: 154`, no body; HEAD of a missing ticket: 404, no `Content-Length` |
+| OPTIONS | 200 `Allow: GET,HEAD,OPTIONS`; with an `Origin` and `Access-Control-Request-Method` the `Allow` is `GET, HEAD, PATCH, POST, PUT, DELETE, OPTIONS, TRACE` (no CORS is configured; not explained, measured); both are identical for every id |
+| `GET /error` with a token | **500** `{"timestamp":...,"status":999,"error":"None"}` from Boot's `BasicErrorController`: no stack trace, no echo, reachable by any authenticated caller. Not changed (not part of the ticket endpoint; I did not check the other services) |
+
+- **`RequestRejectedException` handler of the plan is not reached by anything I could send.** It exists in booking because the controller reads `Idempotency-Key`; this controller reads no header, and the one header the application does read, `Accept`, is read first by the filter chain, which answers 400 itself (row above). It is kept as the plan has it and it is **not tested**. A test controller that reads a header would reach it; deleting it is the alternative (the controller decides).
+- **A log line that echoes a client header (measured, not fixed).** Tomcat logs the first rejected header line of each process at INFO with its name and value: `Http11Processor -- Error parsing HTTP request header` and `IllegalArgumentException: The HTTP header line [Accept:zz-wire<DEL>] does not conform to RFC 9112` (the single `zz-` hit in log n8full), then DEBUG for later ones. A client that puts a bad byte into its own `Authorization` header would put its own token into the log once per process (inferred from the message format; a bad `Authorization` was not sent). Up to about 8 KB per line (the header limit). One option, not done: `logging.level.org.apache.coyote.http11.Http11Processor: WARN`.
+- **Teeth, 16 of 16 red at the intended assertion, each restored (checked by comparing the file after the run; logs n8m1 to n8m16; each run is the three classes, 56 tests):**
+
+| Mutation | Went red |
+|---|---|
+| 1 the owner `filter` dropped in `TicketService` (plan) | 4: the plan's 404 test, `noTicketForAnyReason...` for GET and HEAD (at "bob, someone else's ticket"), the produces pin (foreign gets 200) |
+| 2 `spring.servlet.multipart.enabled` removed (plan) | 4: the plan's multipart test (line 136) and the three content types of `aMultipartContentType...` (health answers 500) |
+| 3 `e.getMessage()` added to the ERROR line of `unexpected` (plan) | `aDatabaseFailureIsA500WithoutDetail` at the log assertion (line 154), not at the body |
+| 4 a `DSLContext` field in `TicketService` (plan) | `theDomainKnowsNoTransport` and `onlyPersistenceTouchesJooq` |
+| 5 `state <> 'FAILED'` in `findTicket` (plan) | `theStateOfTheMailDoesNotMatter` at the FAILED step (line 84) |
+| 6 `admin ||` dropped (plan) | `anAdminReadsAnyTicket` and `theOwnerAndAnAdmin...` |
+| 7 the `handleExceptionInternal` override off (plan) | 5: `anotherMethodIs405` x3 (errors: no `code` in the body) and `aBlankIdIs400...` x2; the other 405 tests stay green because they check the status only |
+| 8 a `state` field in `TicketView` (plan) | `theOwnerReadsExactlyFourFields` |
+| 9 406 mapped to 200 in the override (plan) | 8: both 406 tests, the five Accept values, the database-down test and the leak scan |
+| 10 `anyRequest().permitAll()` (plan) | 12, among them `noTokenAndABadTokenAre401` |
+| 11 a response header only for the not-an-id 404 (not in the plan) | `noTicketForAnyReason...` GET and HEAD at "alice, not an id": **the plan's own 404 test compares status and body and stays green** |
+| 12 `state <> 'SENT'` in `findTicket` (not in the plan) | `theStateOfTheMailDoesNotMatter` at the SENT step (line 74) |
+| 13 `spring.mvc.formcontent.filter.enabled` removed (not in the plan) | the PUT, PATCH and DELETE cases (the answer is 401, as in realtime) |
+| 14 `produces` removed from the controller (not in the plan) | 7: the five Accept values (an owner now gets 406 and everybody else 404, because the lookup runs first: the existence oracle), the database-down test (500, not 406) and the produces pin. **The plan's `anAcceptHeaderWeCannotServeIs406WithoutATicket` stays green**: Spring still answers 406 when the converter cannot write the ticket |
+| 15 the request path in `ProblemDetail.instance` (not in the plan) | the plan's 404 test, the byte-for-byte test (GET only: HEAD has no body to differ) and the leak scan |
+| 16 a header `X-Owner: alice` on the 404 (not in the plan) | `noAnswerShowsTheAddressTheOwnerOrTheSubject` only (the byte-for-byte test cannot see it: it is the same for every id, which is why the scan exists) |
+
+- **Differences from the plan:** the 405 test of the plan checks the code; the wire cases of the plan's multipart test run on the real port with the 3 content types; the ADR 0013 claim "406 before any state change" holds here for media types the endpoint cannot produce, not for `q=0` (table). Admin access is shown with the stub token "admin" (sub `root`) only (V5); a real Keycloak token and the gateway are Tasks 11 and 14.
+
 ## Known limits
 
 - A crash between send and mark sends one mail twice (at-least-once). The inbox does not cover it. Two more ways to the same result: a reply to the end of the data that is lost or late (measured with a server that has the mail and never answers: the sender sees `SMTP_TIMEOUT` and the next attempt sends again), and a send that outlives its lease (a drip-feeding server, Task 7: measured 17.6 s against a 6 s formula).
 - A confirmed booking can still be lost in three cases, see V2 above: the first start stopped between assignment and its callback (measured, 3 of 6 in a probe), a booking confirmed before the group's first assignment (by design, test 1), the group's offsets expired (inferred, not tested).
+- Task 8, each in the table of its section: a blank path id is a 400 and any other non-id a 404; `//`, `;` and dot segments answer a bare 401 even with a valid token and Tomcat answers its own HTML 400 or 414 for an encoded slash and a long request line (nothing is echoed, and the answer does not depend on the caller); `Accept` with `q=0`, or only `application/problem+json`, still gets the ticket; Tomcat logs the first rejected header line of a process, value included; `GET /error` with a token is a 500 from Boot's own controller. The `RequestRejectedException` handler is not reached by any request I could build.
 
 ## Review rounds
 
@@ -212,3 +263,5 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 - Tasks 6 and 7: the write timeout was never exercised; the SMTP sender never ran against mailpit or a real relay (a fake server in the test only); the meter scan and the "no `JavaMailSender` bean, so no mail health indicator" claim (plan decision 9) have no test of their own.
 
 - Tasks 0 to 5 only: the `docker build` of the new notification image and of the six edited Dockerfiles (only `scripts/check-dockerfile-modules.sh` ran), and the new workflow `.github/workflows/notification.yml` with its trivy step (a `sed` copy of realtime's, never run on GitHub).
+
+- Task 8: stub tokens decide the caller (`alice`, `bob`, `olivia`, `admin` with sub `root`, `no-subject`); no real Keycloak token and no gateway were used, so a real token without `sub` and the 401 of a `//` path through the gateway are untested (Tasks 11 and 14). The `RequestRejectedException` handler has no test. A `Authorization` header with a bad byte was not sent, so the claim that Tomcat would log its token is inferred from the message format.

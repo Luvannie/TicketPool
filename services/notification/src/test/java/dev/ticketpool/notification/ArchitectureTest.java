@@ -23,4 +23,16 @@ class ArchitectureTest {
       .that().resideInAPackage("dev.ticketpool.notification..")
       .should().dependOnClassesThat().haveNameMatching(
           "dev\\.ticketpool\\.messaging\\.(MessagingConfiguration|Outbox.*|KafkaOutboxPublisher|DegradingDeadLetterRecoverer)");
+
+  @ArchTest
+  static final ArchRule theDomainKnowsNoTransport = noClasses()
+      .that().resideInAPackage("dev.ticketpool.notification.app..")
+      .should().dependOnClassesThat().resideInAnyPackage(
+          "org.springframework.kafka..", "org.apache.kafka..", "org.springframework.mail..", "jakarta..", "tools.jackson..", "org.jooq..",
+          "dev.ticketpool.notification.web..", "dev.ticketpool.notification.messaging..", "dev.ticketpool.notification.mail..");
+
+  @ArchTest
+  static final ArchRule onlyPersistenceTouchesJooq = noClasses()
+      .that().resideOutsideOfPackages("dev.ticketpool.notification.persistence..", "dev.ticketpool.notification.jooq..")
+      .should().dependOnClassesThat().resideInAnyPackage("org.jooq..", "dev.ticketpool.notification.jooq..");
 }
