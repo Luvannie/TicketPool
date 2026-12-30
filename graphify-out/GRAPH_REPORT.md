@@ -1,7 +1,7 @@
 # Graph Report - TicketPool  (2026-12-31)
 
 ## Corpus Check
-- 564 files · ~460,375 words
+- 564 files · ~460,784 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 19 file(s) not represented in the graph (top: (none) 13, .xml 4, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6a0cf2d7`
+- Built from commit: `01712dc9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -295,16 +295,16 @@
 10. `ReplyHandlerTest` - 39 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `The interesting part: no double sale` --references--> `HoldConcurrencyTest`  [INFERRED]
+  README.md → services/seat-inventory/src/test/java/dev/ticketpool/inventory/HoldConcurrencyTest.java
+- `Realtime seat map (phase 5a)` --references--> `useSeatMap()`  [INFERRED]
+  README.md → web/src/realtime/useSeatMap.ts
 - `V3: no outbox, no relay, no dead-letter topic (Task 4)` --references--> `MessagingConfiguration`  [INFERRED]
   docs/adr/0014-phase5b-deviations.md → libs/messaging/src/main/java/dev/ticketpool/messaging/MessagingConfiguration.java
 - `V8: an accepted mail was reported as a timeout (found in Task 7)` --references--> `Delivered`  [INFERRED]
   docs/adr/0014-phase5b-deviations.md → services/notification/src/main/java/dev/ticketpool/notification/app/SendResult.java
 - `V10: the plan's dead-letter check could not go red (Task 9)` --references--> `BookingEventsKafkaTest`  [INFERRED]
   docs/adr/0014-phase5b-deviations.md → services/notification/src/test/java/dev/ticketpool/notification/BookingEventsKafkaTest.java
-- `Task 13: "Xem vé" on the booking page` --references--> `useSessionGuard()`  [INFERRED]
-  docs/adr/0014-phase5b-deviations.md → web/src/hooks/useSessionGuard.ts
-- `Known limits` --references--> `BookingTopicsConfig`  [INFERRED]
-  docs/adr/0014-phase5b-deviations.md → services/booking/src/main/java/dev/ticketpool/booking/messaging/BookingTopicsConfig.java
 
 ## Import Cycles
 - None detected.
@@ -1172,16 +1172,16 @@ Nodes (3): Task 4: FACTOR_BEARER authority, SecurityConfig, RealmRoleConverterTe
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `useSessionGuard()` connect `useSessionGuard` to `useSeatMap.ts`, `Giai đoạn 4c: giao diện giữ ghế và thanh toán`, `Tasks`, `booking/text.ts`, `ADR 0011 – Phase 4c deviations and measured results`, `types.ts`, `BookingPage.test.tsx`, `openSeatStream`, `MessagingConfiguration`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
 - **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
   _88 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.14492753623188406 - nodes in this community are weakly interconnected._
-- **Why does `Final gate (measured, 2026-12-27)` connect `EventDetailPage.realtime.test.tsx` to `dev.ticketpool.messaging.EnvelopeCodec`, `BookingPage.test.tsx`, `realtime.spec.ts`, `StreamIT`?**
+- **Why does `Envelope` connect `.read` to `Giai đoạn 4b-2 – booking service Implementation Plan`, `SeatCommandHandlerTest`, `autowired`, `FactConsumerKafkaTest`, `StreamAuthTest`, `.write`, `PaymentReplyPactVerificationTest`, `au.com.dius.pact.provider.MessageAndMetadata`, `Tasks`, `autowired`, `MessagingConfiguration`?**
   _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `Verified facts` connect `useSessionGuard` to `BookingRepository`, `au.com.dius.pact.provider.MessageAndMetadata`, `Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy)`, `BookingIntegrationTest`, `WireEdgeTest`, `Booking`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **Why does `Verified facts` connect `MessagingConfiguration` to `useSeatMap.ts`, `org.apache.kafka.clients.admin.NewTopic`, `WireEdgeTest`, `useSessionGuard`, `SagaInput`, `RoutesTest`, `package.json`, `.read`, `AcceptNegotiationTest`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `EventDetailPage.realtime.test.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.07337526205450734 - nodes in this community are weakly interconnected._
