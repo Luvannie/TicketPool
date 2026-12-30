@@ -127,6 +127,52 @@ describe('TicketPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  describe('an answer that lands after the give-up', () => {
+    function hang() {
+      const replies: ((reply: Response) => void)[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise<Response>((resolve) => replies.push(resolve))),
+      );
+      return () => act(async () => replies.at(-1)!(new Response(TICKET, { status: 200 })));
+    }
+
+    it('moves the focus to the ticket when the retry button that had it is gone', async () => {
+      const answer = hang();
+      await open();
+      await advance(30_000);
+      const retry = screen.getByRole('button', { name: ticketText.retry });
+      retry.focus();
+      expect(retry).toHaveFocus();
+
+      await answer();
+
+      expect(screen.getByText('TP-A04A11F9')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: ticketText.retry })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: ticketText.heading })).toHaveFocus();
+    });
+
+    it('leaves the focus where the customer put it', async () => {
+      const answer = hang();
+      render(
+        <>
+          <input aria-label="elsewhere" />
+          <TicketPanel bookingId={BOOKING_ID} />
+        </>,
+        { wrapper: createSession().Wrapper },
+      );
+      fireEvent.click(screen.getByRole('button', { name: ticketText.open }));
+      await advance(30_000);
+      const elsewhere = screen.getByLabelText('elsewhere');
+      elsewhere.focus();
+
+      await answer();
+
+      expect(screen.getByText('TP-A04A11F9')).toBeInTheDocument();
+      expect(elsewhere).toHaveFocus();
+    });
+  });
+
   it('sends one request for a double click on the retry button', async () => {
     const fetchMock = serve({ status: 404, body: NOT_YET });
     await open();

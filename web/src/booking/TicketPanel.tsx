@@ -20,6 +20,10 @@ function TicketDetails({ bookingId, onRetry }: { bookingId: string; onRetry: () 
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
+  const arrived = ticket !== undefined;
+  useEffect(() => {
+    if (arrived && document.activeElement === document.body) headingRef.current?.focus();
+  }, [arrived]);
 
   return (
     <section>

@@ -3294,15 +3294,15 @@
     "semantic_hash": ""
   },
   "web/src/booking/TicketPanel.test.tsx": {
-    "mtime": 1798657556.52778,
-    "seen": 1798658297.0358918,
-    "ast_hash": "e53f3d35a49be6afe19469985a388c7e",
+    "mtime": 1798665092.6646442,
+    "seen": 1798665131.901786,
+    "ast_hash": "94c6ca6e843b4921f16e9758bac216a7",
     "semantic_hash": ""
   },
   "web/src/booking/TicketPanel.tsx": {
-    "mtime": 1798657685.3065786,
-    "seen": 1798658297.035894,
-    "ast_hash": "b5b12250f3b08fb7ca5d58ed6271a542",
+    "mtime": 1798665117.6053648,
+    "seen": 1798665131.9017897,
+    "ast_hash": "287498cfa0c1400b8ca6c01c5bf6e9a5",
     "semantic_hash": ""
   },
   "web/src/booking/useTicket.ts": {
