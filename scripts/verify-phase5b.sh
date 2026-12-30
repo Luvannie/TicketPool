@@ -8,7 +8,7 @@
 #   6. mail server hỏng hoàn toàn (fail-mode ALWAYS): booking thật vẫn CONFIRMED, thư FAILED sau 6 lần, vé vẫn đọc được
 #   7. log của notification qua cả ba đời container: có đủ booking của lần chạy, không địa chỉ, không token, không dòng nào dài từ 2000 ký tự
 # Mỗi lần chạy BÁN HAI ghế (mục 2 và 6). Mục 5 và 6 tạo lại RIÊNG container notification với backoff 1 giây; mọi lối ra (EXIT, INT, TERM, HUP) trả nó
-# về cấu hình mặc định rồi kiểm lại; lần chạy trước bị kill -9 thì lần này trả lại. Dòng tổng hợp của script (owner verify-5b) bị xóa ở cuối.
+# về cấu hình mặc định rồi kiểm lại; lần chạy trước bị kill -9 (container tắt, hoặc còn ở backoff ngắn hay fail-mode ALWAYS) thì lần này trả lại TRƯỚC khi bán ghế, và nói một dòng INFO. Dòng tổng hợp của script (owner verify-5b) bị xóa ở cuối.
 # Một lần chạy một lúc: khóa mkdir trong $TMPDIR mang tên container; lần thứ hai thoát ngay với FAIL và không chạm container. Khóa của lần chạy bị kill -9 tự được dọn.
 # Trong lúc mục 6 chạy, booking thật của người khác cũng mất thư: chỉ chạy trên stack dev. Còn thư PENDING thì script dừng trước mục 5.
 # Không chứng minh: gửi trùng khi tiến trình chết giữa gửi và đánh dấu (DeliveryServiceTest), lần khởi động đầu của group (ADR 0014, Task 12).
@@ -83,6 +83,7 @@ token() {
 box_env() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$BOX" 2> /dev/null | tr -d '\r' | sed -n "s/^$1=//p"; }
 exists() { docker inspect -f x "$BOX" > /dev/null 2>&1; }
 healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$BOX" 2> /dev/null)" = healthy ]; }
+is_running() { [ "$(docker inspect -f '{{.State.Running}}' "$BOX" 2> /dev/null | tr -d '\r')" = true ]; }
 on_defaults() { [ "$(box_env NOTIFICATION_DELIVERY_BACKOFF)" = "$DEFAULT_BACKOFF" ] && [ "$(box_env NOTIFICATION_MAIL_FAIL_MODE)" = "$DEFAULT_FAIL_MODE" ]; }
 collect_logs() { [ -z "$START" ] || docker logs --since "$START" "$BOX" >> "$LOGS" 2>&1 || true; }
 answers() { call "$GW/api/notifications/$NONE/ticket"; [ "$CODE" = 401 ] && ticket "$ALICE" "$NONE" && [ "$CODE" = 404 ]; }
@@ -96,6 +97,7 @@ restore() {
   unset NOTIFICATION_DELIVERY_BACKOFF NOTIFICATION_MAIL_FAIL_MODE
   recreate && on_defaults
 }
+needs_restore() { exists && { ! is_running || ! on_defaults; }; } # một lần chạy bị kill -9 để lại container tắt, hoặc đang ở backoff ngắn hay fail-mode ALWAYS
 row() { sql "select state || ':' || attempts || ':' || coalesce(last_error, '-') || ':' || (contact_email is null) from notification where booking_id = '$1'"; }
 row_is() { [ "$(row "$1")" = "$2" ]; }
 row_exists() { [ -n "$(row "$1")" ]; }
@@ -105,7 +107,7 @@ cleanup() {
   trap - EXIT ERR
   trap '' INT TERM HUP
   set +eu
-  if [ "$RECREATED" = 1 ] || { exists && ! on_defaults; }; then
+  if [ "$RECREATED" = 1 ] || needs_restore; then
     [ "$code" = 0 ] || echo "INFO restoring the default configuration of $BOX"
     if ! restore && ! restore; then
       code=1
@@ -168,6 +170,13 @@ book() { # bán ghế trống cuối cùng; đặt ID và SEAT
 SMTP=$(box_env NOTIFICATION_MAIL_SMTP_HOST || true)
 export NOTIFICATION_MAIL_SMTP_HOST=$SMTP # tạo lại container không được bật hay tắt thư thật, kể cả khi script thất bại ngay dòng sau
 for tool in curl node docker; do command -v "$tool" > /dev/null || fail "$tool is not installed"; done
+if needs_restore; then
+  RECREATED=1 # một tín hiệu giữa lúc trả lại cũng phải trả lại tiếp
+  if is_running; then WHY="off its defaults (backoff $(box_env NOTIFICATION_DELIVERY_BACKOFF), fail mode $(box_env NOTIFICATION_MAIL_FAIL_MODE))"; else WHY="not running"; fi
+  echo "INFO $BOX is $WHY: restoring it on its defaults before this run (an earlier run was killed?)"
+  restore || fail "$BOX could not be restored on its defaults: run docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps notification"
+  RECREATED=0
+fi
 healthy || fail "$BOX is not healthy: start the core profile first"
 START=$(docker exec "$BOX" date -u +%Y-%m-%dT%H:%M:%SZ | tr -d '\r')
 ALICE=$(token alice); [ -n "$ALICE" ] || fail "no token for alice"

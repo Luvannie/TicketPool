@@ -3318,15 +3318,15 @@
     "semantic_hash": ""
   },
   "scripts/test-verify-phase5b-interrupt.sh": {
-    "mtime": 1798665362.1286197,
-    "seen": 1798665436.9359362,
-    "ast_hash": "30cd43dfc2922da551ff8d634a979d92",
+    "mtime": 1798666236.9889672,
+    "seen": 1798666250.4970088,
+    "ast_hash": "7fa7e94b0bd10666b313ecfc43fc3902",
     "semantic_hash": ""
   },
   "scripts/verify-phase5b.sh": {
-    "mtime": 1798665808.7526455,
-    "seen": 1798665822.4500334,
-    "ast_hash": "32bb1614097c3ead9bae2f2d2519f4a9",
+    "mtime": 1798665929.8793182,
+    "seen": 1798666250.4977303,
+    "ast_hash": "2f8146133dbc437d88122bc43b4213da",
     "semantic_hash": ""
   },
   "docs/evidence/phase5b-mail.png": {
@@ -3366,9 +3366,9 @@
     "semantic_hash": ""
   },
   "scripts/test-verify-phase5b-stub.sh": {
-    "mtime": 1798665596.8860056,
-    "seen": 1798665822.4487932,
-    "ast_hash": "9bf33a4c46841e6fe4d8bd4e2b69e0a3",
+    "mtime": 1798665860.2455847,
+    "seen": 1798666250.4970124,
+    "ast_hash": "b2923b47cdb4a021c36eaf5a89859ce3",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

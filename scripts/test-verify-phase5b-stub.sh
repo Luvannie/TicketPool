@@ -66,6 +66,7 @@ case_smtp() { # E-3: un container ngoài mặc định khi script thất bại s
   fresh smtp mailpit
   node -e 'const f=process.argv[1],fs=require("fs"),s=JSON.parse(fs.readFileSync(f));s.mode="ALWAYS";s.health="starting";fs.writeFileSync(f,JSON.stringify(s))' "$FAKE_STATE"
   verify
+  [ "$CODE" = 0 ] || bad "exit $CODE for a run that found the container off its defaults"
   [ "$(st smtp)" = mailpit ] || bad "the container lost its SMTP host: [$(st smtp)] after a run that started on mode ALWAYS"
   on_defaults "after a run that started off its defaults"
 }
@@ -121,8 +122,46 @@ case_nopid() { # bị giết giữa mkdir và lúc ghi pid: khóa không có pid
   [ ! -e "$LOCK" ] || bad "the lock is still there after the run"
 }
 
+repaired_first() { # BOOKINGS_BEFORE EVENTS_BEFORE: lần chạy sau tạo lại container trên mặc định TRƯỚC khi bán ghế nào, và nói một dòng
+  grep -q '^INFO .*restoring it on its defaults before this run' "$OUT" || bad "no INFO line that the container is restored first"
+  [ "$(grep 'up end' "$FAKE_STATE.events" | sed -n "$(($2 + 1))p")" = "up end mode=NONE smtp=[] bookings=$1" ] || bad "the first recreate of the next run is [$(grep 'up end' "$FAKE_STATE.events" | sed -n "$(($2 + 1))p")], expected mode NONE with $1 bookings: the repair came after a sale"
+}
+case_killstop() { # E-2: kill -9 trong lúc dừng container ở check 5: container tắt, lần sau phải trả lại
+  fresh killstop ''
+  export FAKE_SLOW=3000
+  verify_bg "$T/first.txt"
+  first=$PID
+  until_event 'stop begin' "$first" || bad "the first run never reached its first recreate"
+  kill -9 "$first"
+  { wait "$first"; } 2> /dev/null
+  until_event 'stop end' || bad "the stop of the killed run never ended"
+  [ "$(st running)" = false ] || bad "the case did not leave the container stopped"
+  FAKE_SLOW=0
+  sold=$(st bookings); recreated=$(count_events 'up end')
+  verify
+  [ "$CODE" = 0 ] || bad "the run after the kill exits $CODE"
+  repaired_first "$sold" "$recreated"
+  [[ $(last_line) == "OK 7 checks, defaults restored"* ]] || bad "the last line is not OK 7 checks"
+  on_defaults "after the run that followed the kill"
+}
+case_killalways() { # E-2: kill -9 khi container đang ở fail-mode ALWAYS: lần sau không được bán ghế trên cấu hình hỏng
+  fresh killalways ''
+  verify_bg "$T/first.txt"
+  first=$PID
+  until_event 'up end mode=ALWAYS' "$first" || bad "the first run never reached the failure phase"
+  kill -9 "$first"
+  { wait "$first"; } 2> /dev/null
+  [ "$(st mode)" = ALWAYS ] || bad "the case did not leave the container on ALWAYS"
+  sold=$(st bookings); recreated=$(count_events 'up end')
+  verify
+  [ "$CODE" = 0 ] || bad "the run after the kill exits $CODE"
+  repaired_first "$sold" "$recreated"
+  [[ $(last_line) == "OK 7 checks, defaults restored"* ]] || bad "the last line is not OK 7 checks"
+  on_defaults "after the run that followed the kill"
+}
+
 CASES=("$@")
-[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid)
+[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid killstop killalways)
 FAILED=0
 for CASE in "${CASES[@]}"; do
   if (CASE=$CASE; "case_$CASE"); then echo "PASS $CASE"; else FAILED=1; fi
