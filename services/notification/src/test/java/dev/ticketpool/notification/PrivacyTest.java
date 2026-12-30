@@ -24,6 +24,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
@@ -95,6 +97,22 @@ class PrivacyTest extends HttpTest {
 
     assertThat(meters.getMeters().stream().map(meter -> meter.getId().toString()).collect(Collectors.joining())).isNotEmpty().doesNotContain(SECRET);
     assertThat(output.getAll()).as("the log of the whole flow").contains(mailed.toString()).doesNotContain(SECRET);
+  }
+
+  /** What an operator does to find a fault. The libraries that know the address have a level of their own in application.yaml, which root does not change. */
+  @Test
+  void anOperatorWhoRaisesTheRootLoggerToDebugStillSeesNoAddress(CapturedOutput output) throws Exception {
+    LoggingSystem logging = LoggingSystem.get(getClass().getClassLoader());
+    logging.setLogLevel(LoggingSystem.ROOT_LOGGER_NAME, LogLevel.DEBUG);
+    try (var server = new FakeSmtpServer(FakeSmtpServer.Mode.ACCEPT)) {
+      confirmed();
+      deliverTo(server);
+      assertThat(server.mails).hasSize(1);
+    } finally {
+      logging.setLogLevel(LoggingSystem.ROOT_LOGGER_NAME, LogLevel.INFO);
+    }
+    assertThat(output.getAll().lines().filter(line -> line.contains(" DEBUG "))).as("root is at DEBUG").isNotEmpty();
+    assertThat(output.getAll().lines().filter(line -> line.contains(SECRET))).isEmpty();
   }
 
   /** Postgres quotes the whole row in the detail of a failed check; pgjdbc must not put it into the exception. */

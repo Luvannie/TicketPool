@@ -61,3 +61,8 @@ management:
     health:
       probes:
         enabled: true
+logging:
+  level:
+    # both print addresses at DEBUG; a level of their own survives root=DEBUG
+    org.eclipse.angus.mail: INFO
+    org.jooq: INFO
