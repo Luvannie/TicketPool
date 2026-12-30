@@ -3318,15 +3318,15 @@
     "semantic_hash": ""
   },
   "scripts/test-verify-phase5b-interrupt.sh": {
-    "mtime": 1798658665.066723,
-    "seen": 1798659834.3853097,
-    "ast_hash": "2291c320e8f0fa4a9856cdab5aaefff6",
+    "mtime": 1798665362.1286197,
+    "seen": 1798665436.9359362,
+    "ast_hash": "30cd43dfc2922da551ff8d634a979d92",
     "semantic_hash": ""
   },
   "scripts/verify-phase5b.sh": {
-    "mtime": 1798659349.9250329,
-    "seen": 1798659834.385999,
-    "ast_hash": "8e8629efac49c02ccb22920794a1e76f",
+    "mtime": 1798665351.8050485,
+    "seen": 1798665436.9366503,
+    "ast_hash": "74e5bba9950abfde391ac62825680fa8",
     "semantic_hash": ""
   },
   "docs/evidence/phase5b-mail.png": {
@@ -3357,6 +3357,18 @@
     "mtime": 1798664779.3356197,
     "seen": 1798664787.8230438,
     "ast_hash": "14a3ac6c88afc959869c3d883409f869",
+    "semantic_hash": ""
+  },
+  "scripts/stub/fake.mjs": {
+    "mtime": 1798665253.7615218,
+    "seen": 1798665436.9359324,
+    "ast_hash": "1e8a0de47c76db9a00a7f4bd11eb709f",
+    "semantic_hash": ""
+  },
+  "scripts/test-verify-phase5b-stub.sh": {
+    "mtime": 1798665300.6486528,
+    "seen": 1798665436.9359386,
+    "ast_hash": "c5d2ef910c259f13f5a7d1c662c306f3",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

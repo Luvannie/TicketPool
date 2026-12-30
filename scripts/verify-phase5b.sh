@@ -7,7 +7,7 @@
 #   5. người nhận ở tên miền luôn hỏng: 6 lần thử rồi FAILED INJECTED, địa chỉ đã xóa
 #   6. mail server hỏng hoàn toàn (fail-mode ALWAYS): booking thật vẫn CONFIRMED, thư FAILED sau 6 lần, vé vẫn đọc được
 #   7. log của notification qua cả ba đời container: có đủ booking của lần chạy, không địa chỉ, không token, không dòng nào dài từ 2000 ký tự
-# Mỗi lần chạy BÁN HAI ghế (mục 2 và 6). Mục 5 và 6 tạo lại RIÊNG container notification với backoff 1 giây; mọi lối ra (EXIT, INT, TERM) trả nó
+# Mỗi lần chạy BÁN HAI ghế (mục 2 và 6). Mục 5 và 6 tạo lại RIÊNG container notification với backoff 1 giây; mọi lối ra (EXIT, INT, TERM, HUP) trả nó
 # về cấu hình mặc định rồi kiểm lại; lần chạy trước bị kill -9 thì lần này trả lại. Dòng tổng hợp của script (owner verify-5b) bị xóa ở cuối.
 # Trong lúc mục 6 chạy, booking thật của người khác cũng mất thư: chỉ chạy trên stack dev. Còn thư PENDING thì script dừng trước mục 5.
 # Không chứng minh: gửi trùng khi tiến trình chết giữa gửi và đánh dấu (DeliveryServiceTest), lần khởi động đầu của group (ADR 0014, Task 12).
@@ -75,7 +75,7 @@ row_exists() { [ -n "$(row "$1")" ]; }
 cleanup() {
   local code=$? id
   trap - EXIT ERR
-  trap '' INT TERM
+  trap '' INT TERM HUP
   set +eu
   if [ "$RECREATED" = 1 ] || { exists && ! on_defaults; }; then
     [ "$code" = 0 ] || echo "INFO restoring the default configuration of $BOX"
@@ -101,6 +101,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'FAIL_MSG="unexpected error at line $LINENO"' ERR
 trap 'FAIL_MSG="interrupted"; exit 130' INT TERM
+trap 'FAIL_MSG="interrupted"; exit 129' HUP
 
 produce() { # RECORD_KEY JSON
   printf '%s#%s\n' "$1" "$2" | $COMPOSE exec -T -e KAFKA_HEAP_OPTS=-Xmx64m kafka /opt/kafka/bin/kafka-console-producer.sh \
