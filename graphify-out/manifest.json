@@ -3324,9 +3324,9 @@
     "semantic_hash": ""
   },
   "scripts/verify-phase5b.sh": {
-    "mtime": 1798665465.748958,
-    "seen": 1798665478.4578419,
-    "ast_hash": "2938df961e9c6e35c9fb60739d63e62a",
+    "mtime": 1798665808.7526455,
+    "seen": 1798665822.4500334,
+    "ast_hash": "32bb1614097c3ead9bae2f2d2519f4a9",
     "semantic_hash": ""
   },
   "docs/evidence/phase5b-mail.png": {
@@ -3366,9 +3366,9 @@
     "semantic_hash": ""
   },
   "scripts/test-verify-phase5b-stub.sh": {
-    "mtime": 1798665445.6078606,
-    "seen": 1798665478.4568796,
-    "ast_hash": "2b9ffc9abbdaf5593cfefc53c6f2c63b",
+    "mtime": 1798665596.8860056,
+    "seen": 1798665822.4487932,
+    "ast_hash": "9bf33a4c46841e6fe4d8bd4e2b69e0a3",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

@@ -9,6 +9,7 @@
 #   7. log của notification qua cả ba đời container: có đủ booking của lần chạy, không địa chỉ, không token, không dòng nào dài từ 2000 ký tự
 # Mỗi lần chạy BÁN HAI ghế (mục 2 và 6). Mục 5 và 6 tạo lại RIÊNG container notification với backoff 1 giây; mọi lối ra (EXIT, INT, TERM, HUP) trả nó
 # về cấu hình mặc định rồi kiểm lại; lần chạy trước bị kill -9 thì lần này trả lại. Dòng tổng hợp của script (owner verify-5b) bị xóa ở cuối.
+# Một lần chạy một lúc: khóa mkdir trong $TMPDIR mang tên container; lần thứ hai thoát ngay với FAIL và không chạm container. Khóa của lần chạy bị kill -9 tự được dọn.
 # Trong lúc mục 6 chạy, booking thật của người khác cũng mất thư: chỉ chạy trên stack dev. Còn thư PENDING thì script dừng trước mục 5.
 # Không chứng minh: gửi trùng khi tiến trình chết giữa gửi và đánh dấu (DeliveryServiceTest), lần khởi động đầu của group (ADR 0014, Task 12).
 # Đổi container bằng NOTIFICATION_CONTAINER, gateway bằng GATEWAY. Test của lối ra: scripts/test-verify-phase5b-interrupt.sh.
@@ -23,6 +24,33 @@ BOX=${NOTIFICATION_CONTAINER:-ticketpool-notification-1}
 DEFAULT_BACKOFF=1s,5s,30s,2m,10m
 DEFAULT_FAIL_MODE=NONE
 unset NOTIFICATION_DELIVERY_BACKOFF NOTIFICATION_MAIL_FAIL_MODE
+LOCK=${TMPDIR:-/tmp}/verify-phase5b-$BOX.lock # hai lần chạy cùng tạo lại một container, nên khóa mang tên container
+
+lock() { # mkdir là nguyên tử; khóa của một lần chạy đã chết (kill -9) thì dọn, vì pid trong khóa không còn sống
+  local holder try tick
+  for try in 1 2 3; do
+    if mkdir "$LOCK" 2> /dev/null; then
+      echo $$ > "$LOCK/pid"
+      return 0
+    fi
+    holder=""
+    for tick in 1 2 3 4 5; do # lần chạy giữ khóa ghi pid ngay sau mkdir
+      holder=$(cat "$LOCK/pid" 2> /dev/null || true)
+      [ -z "$holder" ] || break
+      sleep 0.2
+    done
+    if [ -n "$holder" ] && kill -0 "$holder" 2> /dev/null; then
+      echo "FAIL another run of this script (pid $holder) holds $LOCK: two runs would recreate $BOX under each other. Delete that directory only if the pid is not a run of this script"
+      exit 1
+    fi
+    echo "INFO removing $LOCK, the lock of a run that is gone (pid ${holder:-unknown})"
+    rm -rf "$LOCK"
+  done
+  echo "FAIL could not take $LOCK"
+  exit 1
+}
+release_lock() { [ "$(cat "$LOCK/pid" 2> /dev/null)" != "$$" ] || rm -rf "$LOCK"; }
+lock
 
 LOGS=$(mktemp)
 START=""
@@ -91,6 +119,7 @@ cleanup() {
     FAIL_MSG="${FAIL_MSG:+$FAIL_MSG; }the synthetic rows (owner verify-5b) were not deleted"
   fi
   rm -f "$LOGS"
+  release_lock
   if [ "$code" = 0 ]; then
     echo "OK $CHECKS checks, defaults restored, ${SECONDS}s"
   else

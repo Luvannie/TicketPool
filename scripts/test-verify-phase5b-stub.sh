@@ -15,13 +15,14 @@ for tool in docker curl; do
 done
 export PATH="$T/bin:$PATH" TMPDIR="$T" NOTIFICATION_CONTAINER=stub-notification MSYS_NO_PATHCONV=1
 OUT="$T/out.txt"
+LOCK="$T/verify-phase5b-$NOTIFICATION_CONTAINER.lock"
 DEFAULT_BACKOFF=1s,5s,30s,2m,10m
 
 bad() { echo "FAIL $CASE: $1"; [ ! -s "$OUT" ] || tail -n 4 "$OUT" | sed 's/^/     | /'; kill $(jobs -p) 2> /dev/null; exit 1; }
 fresh() { # NAME SMTP: một container chạy khỏe, trên mặc định
   FAKE_STATE=$(cygpath -m "$T/state-$1.json" 2> /dev/null || echo "$T/state-$1.json")
   export FAKE_STATE
-  rm -f "$FAKE_STATE" "$FAKE_STATE.events"
+  rm -rf "$FAKE_STATE" "$FAKE_STATE.events" "$LOCK"
   echo '{"exists":true,"running":true,"health":"healthy","backoff":"'$DEFAULT_BACKOFF'","mode":"NONE","smtp":"'"$2"'","rows":{},"log":[],"bookings":[]}' > "$FAKE_STATE"
 }
 st() { node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1])),k=process.argv[2];console.log(k==="synthetic"?Object.values(s.rows).filter((r)=>r.owner==="verify-5b").length:k==="bookings"?s.bookings.length:s[k])' "$FAKE_STATE" "$1"; }
@@ -34,7 +35,7 @@ until_event() { # PATTERN [PID]: chờ dòng event, hoặc bỏ cuộc khi scrip
   done
   return 1
 }
-count_events() { grep -c "$1" "$FAKE_STATE.events" 2> /dev/null || true; }
+count_events() { local n; n=$(grep -c "$1" "$FAKE_STATE.events" 2> /dev/null) || true; echo "${n:-0}"; }
 verify() { bash scripts/verify-phase5b.sh > "$OUT" 2>&1; CODE=$?; }
 verify_bg() { bash scripts/verify-phase5b.sh > "${1:-$OUT}" 2>&1 & PID=$!; }
 last_line() { tail -n 1 "${1:-$OUT}"; }
@@ -48,6 +49,7 @@ case_clean() {
   [ "$CODE" = 0 ] || bad "a clean run exits $CODE"
   [[ $(last_line) == "OK 7 checks, defaults restored"* ]] || bad "the last line is not OK"
   on_defaults "after a clean run"
+  [ ! -e "$LOCK" ] || bad "the lock is still there after the run"
 }
 case_hup() { # E-4: un hangup in check 6 must not end with an OK line
   fresh hup ''
@@ -67,9 +69,60 @@ case_smtp() { # E-3: un container ngoài mặc định khi script thất bại s
   [ "$(st smtp)" = mailpit ] || bad "the container lost its SMTP host: [$(st smtp)] after a run that started on mode ALWAYS"
   on_defaults "after a run that started off its defaults"
 }
+case_twice() { # E-5: lần chạy thứ hai bị từ chối, lần thứ nhất không bị động tới
+  fresh twice ''
+  export FAKE_SLOW=500
+  verify_bg "$T/first.txt"
+  first=$PID
+  until_event 'stop begin' "$first" || bad "the first run never reached its first recreate"
+  bash scripts/verify-phase5b.sh > "$OUT" 2>&1; second=$?
+  [ "$second" != 0 ] || bad "the second run exits 0 while the first one is running"
+  grep -q 'FAIL.*another run.*pid '"$first" "$OUT" || bad "the second run does not say that run $first holds the lock"
+  { wait "$first"; CODE=$?; } 2> /dev/null
+  [ "$CODE" = 0 ] || { cp "$T/first.txt" "$OUT"; bad "the first run exits $CODE"; }
+  [[ $(last_line "$T/first.txt") == "OK 7 checks, defaults restored"* ]] || { cp "$T/first.txt" "$OUT"; bad "the first run does not end with OK 7 checks"; }
+  [ "$(count_events 'up end')" = 3 ] || bad "the container was recreated $(count_events 'up end') times, expected 3 (checks 5 and 6, then the restore)"
+  on_defaults "after both runs"
+  [ ! -e "$LOCK" ] || bad "the lock is still there after both runs"
+}
+case_held() { # một tiến trình còn sống giữ khóa: từ chối rõ ràng, không đụng gì, khóa còn nguyên
+  fresh held ''
+  sleep 60 &
+  holder=$!
+  mkdir "$LOCK"
+  echo "$holder" > "$LOCK/pid"
+  verify
+  [ "$CODE" = 1 ] || bad "exit $CODE with the lock held, expected 1"
+  grep -q 'FAIL.*pid '"$holder" "$OUT" || bad "the refusal does not name pid $holder"
+  [ "$(count_events 'stop begin')" = 0 ] && [ "$(count_events 'up begin')" = 0 ] || bad "a refused run touched the container"
+  [ "$(cat "$LOCK/pid")" = "$holder" ] || bad "a refused run removed or changed the lock of another run"
+  [ "$(st bookings)" = 0 ] || bad "a refused run sold a seat"
+  kill "$holder"
+}
+case_stale() { # khóa còn lại sau kill -9: pid đã chết, lần chạy sau nhận lại khóa
+  fresh stale ''
+  sleep 0 &
+  dead=$!
+  wait "$dead"
+  kill -0 "$dead" 2> /dev/null && bad "pid $dead is still alive: the case cannot prove anything"
+  mkdir "$LOCK"
+  echo "$dead" > "$LOCK/pid"
+  verify
+  [ "$CODE" = 0 ] || bad "exit $CODE with a stale lock"
+  grep -q "^INFO .*lock.*pid $dead" "$OUT" || bad "no INFO line about the stale lock of pid $dead"
+  [ ! -e "$LOCK" ] || bad "the lock is still there after the run"
+}
+case_nopid() { # bị giết giữa mkdir và lúc ghi pid: khóa không có pid là khóa chết
+  fresh nopid ''
+  mkdir "$LOCK"
+  verify
+  [ "$CODE" = 0 ] || bad "exit $CODE with a lock that has no pid"
+  grep -q '^INFO .*lock' "$OUT" || bad "no INFO line about the lock without a pid"
+  [ ! -e "$LOCK" ] || bad "the lock is still there after the run"
+}
 
 CASES=("$@")
-[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp)
+[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid)
 FAILED=0
 for CASE in "${CASES[@]}"; do
   if (CASE=$CASE; "case_$CASE"); then echo "PASS $CASE"; else FAILED=1; fi
