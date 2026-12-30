@@ -45,4 +45,16 @@ class RoutesTest {
     assertThat(realtime.getUri()).hasPort(8085);
     assertThat(realtime.getFilters()).isEmpty();
   }
+
+  @Test
+  void routesIncludeNotificationBehindTheApiPrefix() {
+    RouteDefinition notification = locator.getRouteDefinitions().collectList().block().stream()
+        .filter(r -> r.getId().equals("notification")).findFirst().orElseThrow();
+    assertThat(notification.getPredicates()).singleElement().satisfies(p -> {
+      assertThat(p.getName()).isEqualTo("Path");
+      assertThat(p.getArgs().values()).containsExactly("/api/notifications/**");
+    });
+    assertThat(notification.getUri()).hasPort(8086);
+    assertThat(notification.getFilters()).isEmpty();
+  }
 }

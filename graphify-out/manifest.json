@@ -276,15 +276,15 @@
     "semantic_hash": ""
   },
   "services/gateway/src/main/java/dev/ticketpool/gateway/SecurityConfig.java": {
-    "mtime": 1797610990.0495195,
-    "seen": 1797731660.838516,
+    "mtime": 1798656551.4292037,
+    "seen": 1798656603.3111377,
     "ast_hash": "19aa4b765ae1359af63001123fe2a440",
     "semantic_hash": ""
   },
   "services/gateway/src/main/resources/application.yaml": {
-    "mtime": 1798403003.2928023,
-    "seen": 1798646986.1210914,
-    "ast_hash": "71abdb4b9b8465cdae1fab7741ec8704",
+    "mtime": 1798656514.0532248,
+    "seen": 1798656603.311141,
+    "ast_hash": "6238da5384bb28da2168a64c69d6624b",
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/ArchitectureTest.java": {
@@ -2058,9 +2058,9 @@
     "semantic_hash": ""
   },
   "services/gateway/src/test/java/dev/ticketpool/gateway/RoutesTest.java": {
-    "mtime": 1798403003.2950182,
-    "seen": 1798646986.121365,
-    "ast_hash": "b97a797ddb82b89825e3eaf325916487",
+    "mtime": 1798656401.4736116,
+    "seen": 1798656603.3116121,
+    "ast_hash": "d209894d1699eb39540e1f20d1dadec7",
     "semantic_hash": ""
   },
   "scripts/verify-phase4b.sh": {
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0014-phase5b-deviations.md": {
-    "mtime": 1798656386.8939939,
-    "seen": 1798656393.3743637,
-    "ast_hash": "28d2e21adbc8c684952158468082c4ef",
+    "mtime": 1798656597.0809543,
+    "seen": 1798656603.3502269,
+    "ast_hash": "2d43f9e50de447ebc7d3c115423ddaf3",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/ConfirmedBooking.java": {
@@ -3279,6 +3279,12 @@
     "mtime": 1798655957.4090009,
     "seen": 1798656393.3421428,
     "ast_hash": "b669b619d04dbb2c42f381f93c5497cd",
+    "semantic_hash": ""
+  },
+  "services/gateway/src/test/java/dev/ticketpool/gateway/NotificationRouteSecurityTest.java": {
+    "mtime": 1798656401.7310553,
+    "seen": 1798656603.3113852,
+    "ast_hash": "d81a0dc1af5f791390f662e5b08b3923",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

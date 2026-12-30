@@ -314,6 +314,12 @@ The plan file was already committed in b73069d, so the commit holds only this fi
   5. "BookingFailed" removed from the ignored case -> the third consumer test only.
 - **Limit:** the provider test calls the real `BookingOutbox` with a hand-made booking; that the saga emits the event at the right moment is booking's own `ReplyHandlerTest`.
 
+### Task 11: gateway route
+
+- **Red, measured (log n11):** `routesIncludeNotificationBehindTheApiPrefix` (`NoSuchElementException`) and `aTicketWithAValidJwtIsForwardedToTheUpstream` (404 instead of 5xx). `aTicketWithoutTokenIsUnauthorized` is green before the route exists: the security rule covers every path.
+- **Green, measured (log n11g, again after the teeth in n11full):** gateway 15 tests (12 before), longest log line 358.
+- **Teeth, 2 of 2 red, each restored:** path `/api/notification/**` -> the two tests of the red step; `anyExchange().permitAll()` -> `aTicketWithoutTokenIsUnauthorized` (500 instead of 401) and the matching tests for booking, realtime and `SecurityTest`.
+
 ## Known limits
 
 - A crash between send and mark sends one mail twice (at-least-once). The inbox does not cover it. Two more ways to the same result: a reply to the end of the data that is lost or late (measured with a server that has the mail and never answers: the sender sees `SMTP_TIMEOUT` and the next attempt sends again), and a send that outlives its lease (a drip-feeding server, Task 7: measured 17.6 s against a 6 s formula).
