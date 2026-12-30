@@ -51,6 +51,10 @@ The plan renders `TicketPanel` above `presentation.next` (the link "Về danh s�
 Fix, test first: the panel is rendered after the link, so no control follows it and none can move under a click on its buttons. `keeps the ticket panel last on the page, so no link can move under a double click on its buttons` (BookingPage.test.tsx) was red on the plan's placement (`expected <a href="/"> to be <button>`) and is green after the move. The probe after the move: the page stayed, "Đang lấy vé…" showed, 1 live request plus 1 aborted. The test checks the DOM order only, not pixels; a later layout that puts a control after the panel, or inside it below the retry button, is what it forbids.
 
 
+### V12: a 500 of the gateway right after notification moved to another IP (Task 14)
+
+Seen once while the script was run against a freshly recreated container; the script waits for the route now, the gateway is unchanged. Task 14 below.
+
 ## Measured numbers
 
 Baseline of Task 0, then test counts, memory and timings per task.
@@ -381,6 +385,35 @@ Highest: notification 364.3 MiB (71.2 %), gateway 310.2 MiB (60.6 %). Both are b
 - **The page holds no address (measured):** the response type has no e-mail field, the unit test feeds a response that has one and the DOM shows none, the e2e checks that `main` has no "@" once the ticket is shown (and the probe: false). The notification log of the last 20 minutes holds 1 WARN or ERROR line (jOOQ's version notice) and no `example.test`.
 - **Memory after Task 13 (measured, the sample that Task 12 left open):** `docker stats`, three samples 4 s apart, about 20 s after the last test of run 3: notification 362.5, 360.5, 360.5 MiB (70.8, 70.4, 70.4 % of 512), gateway 285.8 (55.8 %) three times, booking 357.8 (69.9 %) three times. Under the 80 % rule (409.6 MiB).
 - **Not verified:** a 401 in a real browser (vitest only; the existing events e2e covers the guard for another page); a narrow screen; a screen reader on the `aria-live` region; the container-stop tooth.
+
+### Task 14: scripts/verify-phase5b.sh on the real stack
+
+All numbers measured on 2026-12-31 (local time) on the live core stack, unless labelled otherwise.
+
+- **Result:** the committed script passed four times on the default configuration, 7 of 7 checks and exit 0 each: once, then (after `verify-phase4b.sh` and `verify-phase5a.sh`) three runs in a row (70, 69 and 66 s). Before the last edit of the script (a readiness wait at the start, below) four more complete runs were green as well (three of them in a row). `verify-phase4b.sh` (5 cases) and `verify-phase5a.sh` (10 checks) still pass after it, exit 0. Each default run lasts 64 to 76 s and sells two seats.
+- **With mailpit:** one complete run, 7 checks, "one mail in mailpit". mailpit held exactly one mail, from `ticketpool.example.test` to `example.test` (`docs/evidence/phase5b-mail.png`, 22 999 bytes). mailpit 8.6 MiB and notification 350.4 MiB (one sample) right after the run. Afterwards notification was put back on the logging sender and mailpit removed.
+- **What differs from the plan's script:**
+  1. INT and TERM are trapped, not only EXIT; cleanup ignores a second signal, tries the restore twice, and reads the environment of the container back before it says OK. A failed restore is exit 1.
+  2. The restore also runs when the container is found off its defaults although this run did not change it, so a run that was killed with `kill -9` is repaired by the next one.
+  3. The synthetic rows are deleted after the restore, once every record this run produced has been stored. The plan deleted them first, so a record still unread would have come back as a row.
+  4. The script refuses checks 5 and 6 while any mail is PENDING: with a 1 s backoff and `ALWAYS` it would drive other people's mails to FAILED for good. The table does not have to be empty.
+  5. No body of an answer is printed, only the status and the problem code. The start time comes from the clock of the container. The demo event is opened first, as in the 5a script.
+  6. The log check requires the booking ids of all three container lives in the collected log. The container is stopped before its log is read, so the lines of the shutdown are in it.
+  7. Checks 5 and 6 also count six attempts in the log.
+  8. The container name can be overridden (`NOTIFICATION_CONTAINER`).
+- **Interrupted in the failure phase** (`scripts/test-verify-phase5b-interrupt.sh`, a file the plan does not list): the test waits until the container runs with `ALWAYS`, sends the signal, and requires exit 130, a healthy container on its defaults and no synthetic row. TERM and INT both pass. It sends INT to the script alone; Ctrl-C in a terminal, which also reaches the docker client, was not tried.
+- **Teeth, 4 of 4 red, each restored:**
+
+| Mutation or state | Result |
+|---|---|
+| restore branch replaced by `if false` | the interrupt test: "TERM: backoff is not the default", exit 1 |
+| container left on `ALWAYS` by that mutation, not yet healthy | FAIL "is not healthy", exit 1; the container was back on its defaults afterwards (point 2) |
+| container recreated with `NOTIFICATION_MAIL_FAIL_MODE=ALWAYS`, healthy | check 2: "mail row of ... is [PENDING:3:INJECTED:false], expected SENT:1:-:true", exit 1 |
+| `NOTIFICATION_CONTAINER` naming a container that does not exist | FAIL "is not healthy", exit 1 |
+
+  The last one replaces the plan's "stop `ticketpool-notification-1`". The address, token and line-length checks of the log have no tooth of their own here; the address checks of the module do (Task 9).
+- **V12, found here: the gateway answered 500 right after a recreate that moved notification to another IP.** Measured once: mailpit and notification were started together, notification was healthy, and the first ticket request got a 500 with `Connection refused: notification/172.25.0.10:8086` in the gateway log. Inferred: the gateway still held the old address of the name, which no longer belonged to notification. How long it lasts was not measured; the same request answered within the script's 30 s limit in every later run. The script now waits for the route. Two things are not changed: an upstream that refuses connections is a 500 of the gateway, not a 502 or 503, and it is logged at ERROR with a stack trace. The booking page asks again after a 404 and after a 5xx as well (read in `useTicket.ts`: only a client error other than 404 is final), every 2 s for up to 30 s, so a customer who clicks in that window waits for the ticket and does not see an error.
+- **Side effects of a run:** two real bookings of the demo user, three synthetic records in `booking.events` (they stay in the topic; their addresses end in `example.test`), and their ids in `processed_messages`.
 
 ## Known limits
 

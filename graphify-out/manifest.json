@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0014-phase5b-deviations.md": {
-    "mtime": 1798658288.3252022,
-    "seen": 1798658297.0442173,
-    "ast_hash": "5e62d0c4aef5170d570deb1aacd8097f",
+    "mtime": 1798659827.9744716,
+    "seen": 1798659834.4461505,
+    "ast_hash": "313deef6d26a28ae37ad9ce6ec3364df",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/ConfirmedBooking.java": {
@@ -3315,6 +3315,24 @@
     "mtime": 1798658145.2568326,
     "seen": 1798658297.047115,
     "ast_hash": "50aed0bb27fbfcbaefde10d851430c99",
+    "semantic_hash": ""
+  },
+  "scripts/test-verify-phase5b-interrupt.sh": {
+    "mtime": 1798658665.066723,
+    "seen": 1798659834.3853097,
+    "ast_hash": "2291c320e8f0fa4a9856cdab5aaefff6",
+    "semantic_hash": ""
+  },
+  "scripts/verify-phase5b.sh": {
+    "mtime": 1798659349.9250329,
+    "seen": 1798659834.385999,
+    "ast_hash": "8e8629efac49c02ccb22920794a1e76f",
+    "semantic_hash": ""
+  },
+  "docs/evidence/phase5b-mail.png": {
+    "mtime": 1798659335.2967913,
+    "seen": 1798659834.4496064,
+    "ast_hash": "87f53a36ec925c0ee36f7b1e4deedb1b",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
