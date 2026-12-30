@@ -1,0 +1,274 @@
+{
+  "consumer": {
+    "name": "notification"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "dev.ticketpool.notification.messaging.BookingEventsPactTest.aConfirmedBookingWithAnAddressHasARecipient(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "contactEmail": "alice@example.test",
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "owner": "alice",
+            "seats": [
+              "A:1:1"
+            ]
+          },
+          "type": "BookingConfirmed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a BookingConfirmed event with a contact address",
+      "key": "a8c537c3",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.contactEmail": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.owner": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.seats": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.payload.seats[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "booking.events"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.notification.messaging.BookingEventsPactTest.aConfirmedBookingWithoutAnAddressHasNone(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001",
+            "contactEmail": null,
+            "eventId": "e0000000-0000-4000-8000-000000000001",
+            "owner": "alice",
+            "seats": [
+              "A:1:1"
+            ]
+          },
+          "type": "BookingConfirmed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a BookingConfirmed event without a contact address",
+      "key": "5f5c2ca3",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.owner": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.payload.seats": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.payload.seats[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "booking.events"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "dev.ticketpool.notification.messaging.BookingEventsPactTest.aFailedBookingIsIgnored(List)"
+      },
+      "contents": {
+        "content": {
+          "key": "b0000000-0000-4000-8000-000000000001",
+          "messageId": "c0000000-0000-4000-8000-000000000001",
+          "payload": {
+            "bookingId": "b0000000-0000-4000-8000-000000000001"
+          },
+          "type": "BookingFailed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a BookingFailed event",
+      "key": "42607278",
+      "matchingRules": {
+        "body": {
+          "$.key": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.messageId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.payload.bookingId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "topic": "booking.events"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "booking-events"
+  }
+}

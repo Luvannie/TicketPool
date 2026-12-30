@@ -135,3 +135,13 @@ export const countdownText = {
   remaining: (clock: string) => `Thời gian còn lại để hoàn tất thanh toán: ${clock}`,
   timeUp: 'Đã hết thời gian thanh toán. Đang chờ máy chủ xác nhận kết quả.',
 } as const;
+
+export const ticketText = {
+  open: 'Xem vé',
+  heading: 'Vé của bạn',
+  loading: 'Đang lấy vé…',
+  code: 'Mã vé:',
+  seats: 'Ghế:',
+  unavailable: 'Chưa lấy được vé. Đơn đặt chỗ của bạn vẫn được giữ nguyên, hãy thử lại sau ít phút.',
+  retry: 'Thử lấy lại vé',
+} as const;

@@ -24,6 +24,10 @@ spring:
               uri: ${REALTIME_URI:http://localhost:8085}
               predicates:
                 - Path=/api/realtime/**
+            - id: notification
+              uri: ${NOTIFICATION_URI:http://localhost:8086}
+              predicates:
+                - Path=/api/notifications/**
   security:
     oauth2:
       resourceserver:

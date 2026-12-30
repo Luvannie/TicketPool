@@ -8,6 +8,7 @@ COPY services/seat-inventory/pom.xml services/seat-inventory/pom.xml
 COPY services/payment/pom.xml services/payment/pom.xml
 COPY services/booking/pom.xml services/booking/pom.xml
 COPY services/realtime/pom.xml services/realtime/pom.xml
+COPY services/notification/pom.xml services/notification/pom.xml
 COPY services/event-catalog services/event-catalog
 RUN mvn -q -B -pl services/event-catalog -am package -DskipTests
 

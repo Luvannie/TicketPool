@@ -7,6 +7,7 @@ import { idempotencyStore } from '../booking/idempotencyKeys';
 import { PaymentCountdown } from '../booking/PaymentCountdown';
 import { isTerminal, presentBooking } from '../booking/presentBooking';
 import { bookingPageText, nextText, sessionText, stateText } from '../booking/text';
+import { TicketPanel } from '../booking/TicketPanel';
 import { useBookingFeed } from '../booking/useBookingFeed';
 import { useCancelBooking } from '../booking/useCancelBooking';
 
@@ -112,6 +113,7 @@ function BookingScreen({ id }: { id: string }) {
             {presentation.next.label}
           </Link>
         )}
+        {current.state === 'CONFIRMED' && <TicketPanel bookingId={current.id} />}
       </>
     );
   }

@@ -175,6 +175,50 @@ services:
       retries: 6
       start_period: 40s
 
+  notification:
+    build:
+      context: ../..
+      dockerfile: services/notification/Dockerfile
+    profiles: [core, full]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/notify
+      DB_USER: notify
+      DB_PASSWORD: notify-dev
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/ticketpool
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/ticketpool/protocol/openid-connect/certs
+      NOTIFICATION_DELIVERY_BACKOFF: ${NOTIFICATION_DELIVERY_BACKOFF:-1s,5s,30s,2m,10m}
+      NOTIFICATION_MAIL_FAIL_MODE: ${NOTIFICATION_MAIL_FAIL_MODE:-NONE}
+      NOTIFICATION_MAIL_SMTP_HOST: ${NOTIFICATION_MAIL_SMTP_HOST:-}
+      JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
+    restart: on-failure
+    # a budget, not a ceiling: longest send 310 s (connect 5 + write 5 + 10 reads x 30) + 10 s to record it = the shutdown phase of 320 s (application.yaml, checked at start), + 10 s Kafka listener + 15 s spare.
+    # Each phase waits up to 320 s on a stalled database: with the phase scaled to 15 s, a blocked listener took 15.0 s and job + listener + one request blocked took 50.2 s (ADR 0014, FX-3); Docker kills at 345 s
+    stop_grace_period: 345s
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      booking: { condition: service_started }
+    ports: ["127.0.0.1:${NOTIFICATION_HOST_PORT:-8086}:8086"]
+    mem_limit: 512m
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/8086 && printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    profiles: [mail]
+    user: "65534:65534"
+    ports: ["127.0.0.1:${MAILPIT_HOST_PORT:-18025}:8025"]
+    mem_limit: 64m
+
   gateway:
     build:
       context: ../..
@@ -187,6 +231,7 @@ services:
       INVENTORY_URI: http://seat-inventory:8082
       BOOKING_URI: http://booking:8084
       REALTIME_URI: http://realtime:8085
+      NOTIFICATION_URI: http://notification:8086
       JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx176m -XX:SoftMaxHeapSize=128m -XX:MaxDirectMemorySize=64m
     depends_on:
       keycloak: { condition: service_started }
@@ -194,6 +239,7 @@ services:
       seat-inventory: { condition: service_started }
       booking: { condition: service_started }
       realtime: { condition: service_started }
+      notification: { condition: service_started }
     ports: ["127.0.0.1:8080:8080"]
     mem_limit: 512m
 

@@ -85,3 +85,10 @@ export interface CreateBookingBody {
   seats: string[];
   paymentToken: PaymentTestToken;
 }
+
+export interface TicketView {
+  bookingId: string;
+  eventId: string;
+  ticketCode: string;
+  seats: string[];
+}

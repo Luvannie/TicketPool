@@ -12,6 +12,7 @@ import {
   problemText,
   selectionText,
   stateText,
+  ticketText,
 } from '../src/booking/text';
 import { loginAs, pickLastAvailableSeat } from './support';
 
@@ -98,6 +99,11 @@ test('a gateway timeout after the booking was created cannot lead to a second bo
   });
   await expect(page.getByText(stateText.CONFIRMED.detail(seat, '$25.00', bookingId))).toBeVisible();
   await saveEvidence(page, 'phase4c-confirmed.png');
+  await page.getByRole('button', { name: ticketText.open, exact: true }).click();
+  await expect(page.getByText('TP-' + bookingId.slice(0, 8).toUpperCase(), { exact: true })).toBeVisible({ timeout: OUTCOME_TIMEOUT_MS });
+  await expect(page.locator('main').getByRole('listitem')).toHaveText([seat]);
+  await expect(page.locator('main')).not.toContainText('@');
+  await saveEvidence(page, 'phase5b-ticket.png');
 
   await page.getByRole('link', { name: nextText.backToEvents, exact: true }).click();
   await openConcert(page);
