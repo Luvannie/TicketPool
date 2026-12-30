@@ -192,6 +192,8 @@ services:
       NOTIFICATION_MAIL_SMTP_HOST: ${NOTIFICATION_MAIL_SMTP_HOST:-}
       JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
     restart: on-failure
+    # longest send 310 s (connect 5 + write 5 + 10 reads x 30) < shutdown phase 320 s (application.yaml) + Kafka listener stop 10 s + 15 s spare
+    stop_grace_period: 345s
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }

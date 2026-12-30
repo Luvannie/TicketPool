@@ -3,6 +3,8 @@ server:
 spring:
   application:
     name: notification
+  lifecycle:
+    timeout-per-shutdown-phase: 320s
   servlet:
     multipart:
       enabled: false

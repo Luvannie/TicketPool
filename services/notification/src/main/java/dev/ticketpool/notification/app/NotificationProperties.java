@@ -15,12 +15,17 @@ public record NotificationProperties(Delivery delivery, Mail mail) {
   public record Delivery(boolean enabled, Duration interval, Duration lease, List<Duration> backoff) {}
 
   public record Mail(String from, FailMode failMode, int failEveryNth, String smtpHost, int smtpPort,
-      Duration connectTimeout, Duration readTimeout, Duration writeTimeout) {}
+      Duration connectTimeout, Duration readTimeout, Duration writeTimeout) {
+
+    /** For a server that goes silent; one that drips bytes is not bounded. */
+    public Duration longestSend() {
+      return connectTimeout.plus(writeTimeout).plus(readTimeout.multipliedBy(READS_PER_MAIL));
+    }
+  }
 
   public NotificationProperties {
-    Duration longestSend = mail.connectTimeout().plus(mail.writeTimeout()).plus(mail.readTimeout().multipliedBy(READS_PER_MAIL));
-    if (delivery.lease().compareTo(longestSend) <= 0) {
-      throw new IllegalArgumentException("notification.delivery.lease must be longer than one SMTP conversation: " + longestSend);
+    if (delivery.lease().compareTo(mail.longestSend()) <= 0) {
+      throw new IllegalArgumentException("notification.delivery.lease must be longer than one SMTP conversation: " + mail.longestSend());
     }
     if (mail.failEveryNth() < 1) {
       throw new IllegalArgumentException("notification.mail.fail-every-nth must be at least 1");

@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +30,7 @@ public class DeliveryService {
   private final Duration lease;
   private final MailSender sender;
   private final TransactionTemplate tx;
+  private volatile boolean closing;
 
   public DeliveryService(NotificationRepository repo, NotificationProperties properties, MailSender sender, PlatformTransactionManager tm) {
     this.repo = repo;
@@ -38,9 +41,15 @@ public class DeliveryService {
   }
 
   public void runDue() {
-    while (deliverNext()) {
+    while (!closing && deliverNext()) {
       // one row per turn
     }
+  }
+
+  /** Comes before the scheduler waits for its running job, so that the job ends after the mail in flight and not after the whole backlog. */
+  @EventListener(ContextClosedEvent.class)
+  void stopClaiming() {
+    closing = true;
   }
 
   /** false when nothing is due. */

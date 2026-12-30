@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy/compose/compose.yaml": {
-    "mtime": 1798656616.7151585,
-    "seen": 1798657106.395561,
-    "ast_hash": "78d39c6e13b13de150fcfa88976670f1",
+    "mtime": 1798663353.271739,
+    "seen": 1798663537.2002149,
+    "ast_hash": "42e969d348dc111ff990b898c355182f",
     "semantic_hash": ""
   },
   "deploy/compose/keycloak/ticketpool-realm.json": {
@@ -2922,9 +2922,9 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/resources/application.yaml": {
-    "mtime": 1798663276.1776774,
-    "seen": 1798663303.7975495,
-    "ast_hash": "c61607d5a3572a0618d4a5ee88256faa",
+    "mtime": 1798663352.9491,
+    "seen": 1798663537.2304673,
+    "ast_hash": "76d5a2249e0a4a5d5978daf2e9298145",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/ArchitectureTest.java": {
@@ -3096,9 +3096,9 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/DeliveryService.java": {
-    "mtime": 1798655289.337186,
-    "seen": 1798655599.7657955,
-    "ast_hash": "5e360d028853c74804ba4ba941454daf",
+    "mtime": 1798663493.0433285,
+    "seen": 1798663537.2275553,
+    "ast_hash": "afb1708ed2383b901c38b26744b087ac",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/MailSender.java": {
@@ -3108,9 +3108,9 @@
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/NotificationProperties.java": {
-    "mtime": 1798652266.3877735,
-    "seen": 1798652617.5681643,
-    "ast_hash": "b4881bd5b9bfca9dddac52d665f66eaa",
+    "mtime": 1798663306.3101213,
+    "seen": 1798663537.2280374,
+    "ast_hash": "624213349c0d093a601acd42f48229e2",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/TicketMail.java": {
@@ -3339,6 +3339,12 @@
     "mtime": 1798661049.190606,
     "seen": 1798661057.1895585,
     "ast_hash": "f0db944de5d0712625b9a7e5d6f5af0f",
+    "semantic_hash": ""
+  },
+  "services/notification/src/test/java/dev/ticketpool/notification/DeliveryShutdownTest.java": {
+    "mtime": 1798663462.3118753,
+    "seen": 1798663537.2310638,
+    "ast_hash": "6d4fc8f7361534ff8d80c7585dcbba61",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
