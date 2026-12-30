@@ -8,6 +8,7 @@ import dev.ticketpool.notification.app.DeliveryState;
 import dev.ticketpool.notification.app.EmailAddress;
 import dev.ticketpool.notification.app.FailureCode;
 import dev.ticketpool.notification.app.Ticket;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -16,8 +17,10 @@ import java.util.UUID;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SQLDataType;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,20 +41,30 @@ public class NotificationRepository {
     this.dsl = dsl;
   }
 
-  /** false when the booking already has a row: another message for it is a no-op, not an error. */
+  /**
+   * false when the booking already has a row: another message for it is a no-op, not an error. A state Spring has no translation for (25006, XX000)
+   * leaves jOOQ as its own exception; the listener knows database failures only by Spring's type.
+   */
   public boolean insert(ConfirmedBooking booking) {
     Ticket ticket = booking.ticket();
     DeliveryState state = DeliveryPolicy.initial(booking.recipient());
-    return dsl.insertInto(NOTIFICATION)
-        .set(NOTIFICATION.BOOKING_ID, ticket.bookingId())
-        .set(NOTIFICATION.EVENT_ID, ticket.eventId())
-        .set(NOTIFICATION.OWNER, booking.owner())
-        .set(NOTIFICATION.SEATS, ticket.seats().toArray(String[]::new))
-        .set(NOTIFICATION.STATE, state.name())
-        .set(NOTIFICATION.CONTACT_EMAIL, booking.recipient().map(EmailAddress::value).orElse(null))
-        .set(NOTIFICATION.NEXT_ATTEMPT_AT, state == DeliveryState.PENDING ? DSL.currentOffsetDateTime() : NO_TIME)
-        .onConflict(NOTIFICATION.BOOKING_ID).doNothing()
-        .execute() == 1;
+    try {
+      return dsl.insertInto(NOTIFICATION)
+          .set(NOTIFICATION.BOOKING_ID, ticket.bookingId())
+          .set(NOTIFICATION.EVENT_ID, ticket.eventId())
+          .set(NOTIFICATION.OWNER, booking.owner())
+          .set(NOTIFICATION.SEATS, ticket.seats().toArray(String[]::new))
+          .set(NOTIFICATION.STATE, state.name())
+          .set(NOTIFICATION.CONTACT_EMAIL, booking.recipient().map(EmailAddress::value).orElse(null))
+          .set(NOTIFICATION.NEXT_ATTEMPT_AT, state == DeliveryState.PENDING ? DSL.currentOffsetDateTime() : NO_TIME)
+          .onConflict(NOTIFICATION.BOOKING_ID).doNothing()
+          .execute() == 1;
+    } catch (DataAccessException e) {
+      if (e.getCause() instanceof SQLException cause) {
+        throw new UncategorizedSQLException("insert notification", null, cause);
+      }
+      throw e;
+    }
   }
 
   /** The oldest due row that nobody else has locked. The caller's transaction must also lease it or end it. */

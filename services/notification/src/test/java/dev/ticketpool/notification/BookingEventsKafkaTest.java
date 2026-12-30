@@ -17,6 +17,8 @@ import org.apache.kafka.common.errors.TopicExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.annotation.DirtiesContext;
@@ -82,6 +84,25 @@ class BookingEventsKafkaTest extends NotificationIntegrationTest {
     assertThat(output.getOut().lines().filter(line -> line.contains("booking.events record skipped"))).hasSize(4)
         .allSatisfy(line -> assertThat(line).hasSizeLessThan(400).contains("partition=", "offset="));
     assertThat(output.getAll()).doesNotContain(secret);
+  }
+
+  /** States Spring has no translation for: jOOQ's own exception comes out of the insert, and it is a database failure all the same. */
+  @ParameterizedTest
+  @ValueSource(strings = {"25006", "25P03", "XX000", "XX001"})
+  void aDatabaseFailureSpringCannotNameIsRetriedToo(String sqlState, CapturedOutput output) {
+    UUID id = UUID.randomUUID();
+    jdbc.execute("create or replace function zz_fail() returns trigger language plpgsql as $$ begin raise exception 'row %', new.contact_email using errcode = '"
+        + sqlState + "'; end $$");
+    jdbc.execute("create trigger zz_fail before insert on notification for each row execute function zz_fail()");
+    try {
+      KafkaTestSupport.send(EventJson.TOPIC, id.toString(), EventJson.confirmed(UUID.randomUUID(), id, "\"zz-state@example.test\""));
+      await().atMost(Duration.ofSeconds(30)).until(() -> output.getAll().contains("booking.events record "));
+      assertThat(output.getAll()).contains("record waits for the database").doesNotContain("record skipped");
+    } finally {
+      jdbc.execute("drop trigger zz_fail on notification");
+    }
+    awaitRow(id);
+    assertThat(output.getAll()).doesNotContain("zz-state");
   }
 
   /** A missing table stands for any database outage: the record must wait, not be skipped. */
