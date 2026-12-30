@@ -261,6 +261,6 @@ Every service of ours is under 80%. The closest is seat-inventory at 75.62%. Sin
 | seat-inventory | 377.2 MiB / 512 MiB | 73.68% |
 | **Total (computed)** | **3562.9 MiB** | |
 
-Every container is under 80%. The closest is seat-inventory at 73.68%. **Kafka: an earlier sample read 79.8% of 768 MiB (about 612.9 MiB, inferred from the percentage)**; it was reported to this round and is in no table of this file, so it is not a measurement of mine. It was 0.2 points under the rule; this sample reads 70.76%, 9 points lower on the same machine, so one sample does not say where kafka sits, and its 768 MiB limit is the one with the least room if a run goes wrong. No setting was changed. Single sample, dev machine; not a production figure.
+Every container is under 80%. The closest is seat-inventory at 73.68%. **Kafka: an earlier sample read 79.8% of 768 MiB (about 612.9 MiB, inferred from the percentage)**; it was reported to this round and is in no table of this file, so it is not a measurement of mine. It was 0.2 points under the rule; this sample reads 70.76%, 9 points lower on the same machine, so one sample does not say where kafka sits. No setting was changed. Single sample, dev machine; not a production figure.
 
 Reproduce: `docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d`, `bash scripts/verify-phase5b.sh`, wait two minutes, `docker stats --no-stream`.
