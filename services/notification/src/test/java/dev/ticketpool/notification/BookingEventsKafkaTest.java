@@ -5,7 +5,15 @@ import static org.awaitility.Awaitility.await;
 
 import dev.ticketpool.messaging.KafkaTestSupport;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.TopicExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +33,31 @@ class BookingEventsKafkaTest extends NotificationIntegrationTest {
     KafkaGroup.awaitCommitted(KafkaTestSupport.bootstrapServers());
   }
 
+  private static final String DEAD_LETTER_TOPIC = EventJson.TOPIC + ".DLT";
+  private static final int PARTITIONS = 3;
+
+  /** The test broker does not create topics by itself: a dead-letter copy could only be seen if the topic exists, so the test makes it. */
+  private static void createDeadLetterTopic() throws Exception {
+    try (var admin = KafkaTestSupport.admin()) {
+      admin.createTopics(List.of(new NewTopic(DEAD_LETTER_TOPIC, PARTITIONS, (short) 1))).all().get();
+    } catch (ExecutionException e) {
+      if (!(e.getCause() instanceof TopicExistsException)) {
+        throw e;
+      }
+    }
+  }
+
+  /** The records ever written to the dead-letter topic. An unknown topic is an exception here, so zero cannot mean "no such topic". */
+  private static long deadLetters() throws Exception {
+    Map<TopicPartition, OffsetSpec> latest = new HashMap<>();
+    for (int partition = 0; partition < PARTITIONS; partition++) {
+      latest.put(new TopicPartition(DEAD_LETTER_TOPIC, partition), OffsetSpec.latest());
+    }
+    try (var admin = KafkaTestSupport.admin()) {
+      return admin.listOffsets(latest).all().get().values().stream().mapToLong(info -> info.offset()).sum();
+    }
+  }
+
   private void awaitRow(UUID id) {
     await().atMost(Duration.ofSeconds(60)).until(() ->
         jdbc.queryForObject("select count(*) from notification where booking_id = ?", Integer.class, id) == 1);
@@ -32,7 +65,8 @@ class BookingEventsKafkaTest extends NotificationIntegrationTest {
 
   /** All records share one key, so one partition: the good one arrives only if every bad one before it was passed. */
   @Test
-  void poisonRecordsAreLoggedShortAndSkippedAndThePartitionMovesOn(CapturedOutput output) {
+  void poisonRecordsAreLoggedShortAndSkippedAndThePartitionMovesOn(CapturedOutput output) throws Exception {
+    createDeadLetterTopic();
     UUID good = UUID.randomUUID();
     String key = good.toString();
     String secret = "zz-poison@example.test";
@@ -44,6 +78,7 @@ class BookingEventsKafkaTest extends NotificationIntegrationTest {
 
     awaitRow(good);
 
+    assertThat(deadLetters()).as("poison records are skipped, not copied to a dead-letter topic").isZero();
     assertThat(output.getOut().lines().filter(line -> line.contains("booking.events record skipped"))).hasSize(4)
         .allSatisfy(line -> assertThat(line).hasSizeLessThan(400).contains("partition=", "offset="));
     assertThat(output.getAll()).doesNotContain(secret);
