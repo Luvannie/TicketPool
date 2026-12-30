@@ -6,6 +6,12 @@ import fs from 'node:fs';
 const STATE = process.env.FAKE_STATE;
 const SLOW_MS = Number(process.env.FAKE_SLOW || 0);
 const DEFAULT_BACKOFF = '1s,5s,30s,2m,10m';
+const DEFAULT_MODE = 'NONE';
+// What compose resolves for the notification service: an exported value first, then the fake .env, then the default of compose.yaml.
+const resolved = {
+  NOTIFICATION_DELIVERY_BACKOFF: () => process.env.NOTIFICATION_DELIVERY_BACKOFF || process.env.FAKE_DOTENV_BACKOFF || DEFAULT_BACKOFF,
+  NOTIFICATION_MAIL_FAIL_MODE: () => process.env.NOTIFICATION_MAIL_FAIL_MODE || process.env.FAKE_DOTENV_MODE || DEFAULT_MODE,
+};
 const [tool, ...args] = process.argv.slice(2);
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -64,7 +70,16 @@ function docker() {
   if (args[0] === 'exec') finish(new Date().toISOString().slice(0, 19) + 'Z\n');
   if (args[0] === 'logs') finish(read().log.join('\n') + '\n');
   if (args[0] === 'compose') {
+    if (line.includes(' config ')) {
+      const environment = Object.fromEntries(Object.entries(resolved).map(([name, value]) => [name, value()]));
+      finish(JSON.stringify({ name: 'ticketpool', services: { notification: { environment } } }) + '\n');
+    }
+    if (line.includes(' ps ')) {
+      const state = read();
+      finish(state.core === false ? '' : 'postgres\nkafka\nredis\n' + (state.running ? 'notification\n' : ''));
+    }
     if (line.includes('psql')) {
+      if (read().core === false) finish('', 1);
       const query = args.at(-1);
       finish(
         transact((state) => {
@@ -96,16 +111,17 @@ function docker() {
       finish('');
     }
     if (line.includes(' up ')) {
-      const mode = process.env.NOTIFICATION_MAIL_FAIL_MODE || 'NONE';
+      const mode = resolved.NOTIFICATION_MAIL_FAIL_MODE();
       note('up begin mode=' + mode);
       sleep(SLOW_MS);
+      if (process.env.FAKE_UP_FAIL) finish('', 1);
       const bookings = transact((state) => {
         Object.assign(state, {
           exists: true,
           running: true,
-          health: 'healthy',
+          health: state.core === false ? 'starting' : 'healthy',
           log: [],
-          backoff: process.env.NOTIFICATION_DELIVERY_BACKOFF || DEFAULT_BACKOFF,
+          backoff: resolved.NOTIFICATION_DELIVERY_BACKOFF(),
           mode,
           smtp: process.env.NOTIFICATION_MAIL_SMTP_HOST || '',
         });

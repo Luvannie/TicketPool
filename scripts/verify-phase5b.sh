@@ -9,6 +9,8 @@
 #   7. log của notification qua cả ba đời container: có đủ booking của lần chạy, không địa chỉ, không token, không dòng nào dài từ 2000 ký tự
 # Mỗi lần chạy BÁN HAI ghế (mục 2 và 6). Mục 5 và 6 tạo lại RIÊNG container notification với backoff 1 giây; mọi lối ra (EXIT, INT, TERM, HUP) trả nó
 # về cấu hình mặc định rồi kiểm lại; lần chạy trước bị kill -9 (container tắt, hoặc còn ở backoff ngắn hay fail-mode ALWAYS) thì lần này trả lại TRƯỚC khi bán ghế, và nói một dòng INFO. Dòng tổng hợp của script (owner verify-5b) bị xóa ở cuối.
+# "Mặc định" là giá trị compose tự phân giải cho hai biến đó khi shell không export gì (.env rồi compose.yaml): backoff đặt trong .env là mặc định, không phải lệch.
+# Postgres hoặc kafka không chạy thì script dừng ngay với một dòng FAIL và không đụng container nào: tạo lại notification khi không có chúng chỉ chờ 120 giây rồi thất bại.
 # Một lần chạy một lúc: khóa mkdir trong $TMPDIR mang tên container; lần thứ hai thoát ngay với FAIL và không chạm container. Khóa của lần chạy bị kill -9 tự được dọn.
 # Trong lúc mục 6 chạy, booking thật của người khác cũng mất thư: chỉ chạy trên stack dev. Còn thư PENDING thì script dừng trước mục 5.
 # Không chứng minh: gửi trùng khi tiến trình chết giữa gửi và đánh dấu (DeliveryServiceTest), lần khởi động đầu của group (ADR 0014, Task 12).
@@ -21,8 +23,8 @@ MAILPIT=http://127.0.0.1:${MAILPIT_HOST_PORT:-18025}
 EVENT=e0000000-0000-4000-8000-000000000001
 COMPOSE="env MSYS_NO_PATHCONV=1 docker compose --env-file .env -f deploy/compose/compose.yaml"
 BOX=${NOTIFICATION_CONTAINER:-ticketpool-notification-1}
-DEFAULT_BACKOFF=1s,5s,30s,2m,10m
-DEFAULT_FAIL_MODE=NONE
+DEFAULT_BACKOFF="" # đọc từ compose khi stack đã chạy, sau khi unset hai biến dưới đây
+DEFAULT_FAIL_MODE=""
 unset NOTIFICATION_DELIVERY_BACKOFF NOTIFICATION_MAIL_FAIL_MODE
 LOCK=${TMPDIR:-/tmp}/verify-phase5b-$BOX.lock # hai lần chạy cùng tạo lại một container, nên khóa mang tên container
 
@@ -57,6 +59,8 @@ START=""
 FAIL_MSG=""
 CHECKS=0
 RECREATED=0
+ARMED=0 # 1 từ lúc stack chạy và mặc định đã biết: chỉ từ đó cleanup mới được trả container và xóa dòng tổng hợp
+RESTORE_FAILED=0 # 1 khi lần trả lại ở đầu script đã thất bại: cleanup không lặp lại điều đã thất bại
 PRODUCED=()
 
 fail() { FAIL_MSG=$1; exit 1; }
@@ -80,6 +84,14 @@ token() {
   curl -s --connect-timeout 5 --max-time 20 -d "client_id=ticketpool-cli&grant_type=password&username=$1&password=$1-dev" "$KC" | json 'j.access_token||""'
 }
 
+core_up() { # postgres và kafka đang chạy; không có chúng container notification không bao giờ khỏe
+  local running
+  running=$($COMPOSE --profile core ps --status running --services 2> /dev/null | tr -d '\r') || return 1
+  grep -qx postgres <<< "$running" && grep -qx kafka <<< "$running"
+}
+compose_default() { # NAME: giá trị compose cho container notification khi shell không export gì; không bao giờ in cả cấu hình (nó có mật khẩu)
+  $COMPOSE --profile core config --format json 2> /dev/null | json 'j.services.notification.environment[a[0]]||""' "$1"
+}
 box_env() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$BOX" 2> /dev/null | tr -d '\r' | sed -n "s/^$1=//p"; }
 exists() { docker inspect -f x "$BOX" > /dev/null 2>&1; }
 healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$BOX" 2> /dev/null)" = healthy ]; }
@@ -93,6 +105,7 @@ recreate() { # dừng trước rồi mới đọc log: log của một container
   $COMPOSE --profile core up -d --no-deps --no-build --force-recreate notification > /dev/null 2>&1 || return 1
   poll 120 healthy
 }
+RESTORE_HINT="read docker logs --tail 50 $BOX, then run docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps --force-recreate notification"
 restore() {
   unset NOTIFICATION_DELIVERY_BACKOFF NOTIFICATION_MAIL_FAIL_MODE
   recreate && on_defaults
@@ -107,18 +120,20 @@ cleanup() {
   trap - EXIT ERR
   trap '' INT TERM HUP
   set +eu
-  if [ "$RECREATED" = 1 ] || needs_restore; then
-    [ "$code" = 0 ] || echo "INFO restoring the default configuration of $BOX"
-    if ! restore && ! restore; then
-      code=1
-      FAIL_MSG="${FAIL_MSG:+$FAIL_MSG; }$BOX was NOT restored to its defaults: run docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps notification"
+  if [ "$ARMED" = 1 ]; then
+    if [ "$RESTORE_FAILED" != 1 ] && { [ "$RECREATED" = 1 ] || needs_restore; }; then
+      [ "$code" = 0 ] || echo "INFO restoring the default configuration of $BOX"
+      if ! restore && ! restore; then
+        code=1
+        FAIL_MSG="${FAIL_MSG:+$FAIL_MSG; }$BOX was NOT restored to its defaults: $RESTORE_HINT"
+      fi
     fi
-  fi
-  # một bản ghi đã gửi mà chưa được đọc sẽ tạo lại dòng sau khi xóa, nên chờ nó trước
-  for id in "${PRODUCED[@]}"; do poll 20 row_exists "$id"; done
-  if exists && ! sql "delete from notification where owner = 'verify-5b'" > /dev/null 2>&1; then
-    code=1
-    FAIL_MSG="${FAIL_MSG:+$FAIL_MSG; }the synthetic rows (owner verify-5b) were not deleted"
+    # một bản ghi đã gửi mà chưa được đọc sẽ tạo lại dòng sau khi xóa, nên chờ nó trước
+    for id in "${PRODUCED[@]}"; do poll 20 row_exists "$id"; done
+    if exists && ! sql "delete from notification where owner = 'verify-5b'" > /dev/null 2>&1; then
+      code=1
+      FAIL_MSG="${FAIL_MSG:+$FAIL_MSG; }the synthetic rows (owner verify-5b) were not deleted"
+    fi
   fi
   rm -f "$LOGS"
   release_lock
@@ -170,11 +185,16 @@ book() { # bán ghế trống cuối cùng; đặt ID và SEAT
 SMTP=$(box_env NOTIFICATION_MAIL_SMTP_HOST || true)
 export NOTIFICATION_MAIL_SMTP_HOST=$SMTP # tạo lại container không được bật hay tắt thư thật, kể cả khi script thất bại ngay dòng sau
 for tool in curl node docker; do command -v "$tool" > /dev/null || fail "$tool is not installed"; done
+core_up || fail "$BOX is not healthy: start the core profile first (postgres and kafka are not running)"
+DEFAULT_BACKOFF=$(compose_default NOTIFICATION_DELIVERY_BACKOFF || true)
+DEFAULT_FAIL_MODE=$(compose_default NOTIFICATION_MAIL_FAIL_MODE || true)
+{ [ -n "$DEFAULT_BACKOFF" ] && [ -n "$DEFAULT_FAIL_MODE" ]; } || fail "docker compose config does not say which backoff and fail mode notification starts with"
+ARMED=1
 if needs_restore; then
   RECREATED=1 # một tín hiệu giữa lúc trả lại cũng phải trả lại tiếp
   if is_running; then WHY="off its defaults (backoff $(box_env NOTIFICATION_DELIVERY_BACKOFF), fail mode $(box_env NOTIFICATION_MAIL_FAIL_MODE))"; else WHY="not running"; fi
   echo "INFO $BOX is $WHY: restoring it on its defaults before this run (an earlier run was killed?)"
-  restore || fail "$BOX could not be restored on its defaults: run docker compose --env-file .env -f deploy/compose/compose.yaml --profile core up -d --no-deps notification"
+  restore || { RESTORE_FAILED=1; fail "$BOX could not be restored on its defaults: $RESTORE_HINT"; }
   RECREATED=0
 fi
 healthy || fail "$BOX is not healthy: start the core profile first"

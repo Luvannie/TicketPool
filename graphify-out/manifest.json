@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/resource-baseline.md": {
-    "mtime": 1798667775.3815813,
-    "seen": 1798667805.4825766,
-    "ast_hash": "4cfce564a6cdc28c2aad5f5764a6f7e3",
+    "mtime": 1798668137.697982,
+    "seen": 1798670398.5758483,
+    "ast_hash": "9cbe6c2b9237e8704f519bd1831969ec",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-18-phase1-foundation.md": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798667761.5790975,
-    "seen": 1798667805.4800415,
-    "ast_hash": "6abf3e11b745b4bfd84b045159ac4dbd",
+    "mtime": 1798668136.9521656,
+    "seen": 1798670398.572868,
+    "ast_hash": "e3e9f575b5e0b2886deee9b09ba6ef22",
     "semantic_hash": ""
   },
   "docs/adr/0006-messaging-and-saga-contract.md": {
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "docs/adr/0014-phase5b-deviations.md": {
-    "mtime": 1798667791.4554393,
-    "seen": 1798667805.4812808,
-    "ast_hash": "9d58e4f2acc649c4f846fe768aac2b97",
+    "mtime": 1798668135.609524,
+    "seen": 1798670398.574376,
+    "ast_hash": "7733f0c4a5b431a48bb8c5d580599c9d",
     "semantic_hash": ""
   },
   "services/notification/src/main/java/dev/ticketpool/notification/app/ConfirmedBooking.java": {
@@ -3324,9 +3324,9 @@
     "semantic_hash": ""
   },
   "scripts/verify-phase5b.sh": {
-    "mtime": 1798665929.8793182,
-    "seen": 1798666250.4977303,
-    "ast_hash": "2f8146133dbc437d88122bc43b4213da",
+    "mtime": 1798670387.260645,
+    "seen": 1798670398.5032854,
+    "ast_hash": "ee6748c9bf8a66a5c27255027d7cc3de",
     "semantic_hash": ""
   },
   "docs/evidence/phase5b-mail.png": {
@@ -3336,9 +3336,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/phase-5b-notification.md": {
-    "mtime": 1798667685.690331,
-    "seen": 1798667805.4822383,
-    "ast_hash": "e0443f0995d2fe1213d9dc51e61405b2",
+    "mtime": 1798668136.2996957,
+    "seen": 1798670398.575424,
+    "ast_hash": "beb6bfef02b21345dd4945a42de7f7a2",
     "semantic_hash": ""
   },
   "services/notification/src/test/java/dev/ticketpool/notification/DeliveryShutdownTest.java": {
@@ -3360,15 +3360,15 @@
     "semantic_hash": ""
   },
   "scripts/stub/fake.mjs": {
-    "mtime": 1798665253.7615218,
-    "seen": 1798665436.9359324,
-    "ast_hash": "1e8a0de47c76db9a00a7f4bd11eb709f",
+    "mtime": 1798670094.1295135,
+    "seen": 1798670398.5020816,
+    "ast_hash": "0b7c6be7f136942c8fb0b282d58ee50a",
     "semantic_hash": ""
   },
   "scripts/test-verify-phase5b-stub.sh": {
-    "mtime": 1798665860.2455847,
-    "seen": 1798666250.4970124,
-    "ast_hash": "b2923b47cdb4a021c36eaf5a89859ce3",
+    "mtime": 1798670110.0891006,
+    "seen": 1798670398.5022287,
+    "ast_hash": "391f4842b14b205afd611a911a94db75",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

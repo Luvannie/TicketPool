@@ -19,12 +19,13 @@ LOCK="$T/verify-phase5b-$NOTIFICATION_CONTAINER.lock"
 DEFAULT_BACKOFF=1s,5s,30s,2m,10m
 
 bad() { echo "FAIL $CASE: $1"; [ ! -s "$OUT" ] || tail -n 4 "$OUT" | sed 's/^/     | /'; kill $(jobs -p) 2> /dev/null; exit 1; }
-fresh() { # NAME SMTP: một container chạy khỏe, trên mặc định
+fresh() { # NAME SMTP [BACKOFF]: một container chạy khỏe, trên mặc định (hoặc trên backoff đã cho, khi .env giả đặt nó)
   FAKE_STATE=$(cygpath -m "$T/state-$1.json" 2> /dev/null || echo "$T/state-$1.json")
   export FAKE_STATE
   rm -rf "$FAKE_STATE" "$FAKE_STATE.events" "$LOCK"
-  echo '{"exists":true,"running":true,"health":"healthy","backoff":"'$DEFAULT_BACKOFF'","mode":"NONE","smtp":"'"$2"'","rows":{},"log":[],"bookings":[]}' > "$FAKE_STATE"
+  echo '{"exists":true,"running":true,"core":true,"health":"healthy","backoff":"'"${3:-$DEFAULT_BACKOFF}"'","mode":"NONE","smtp":"'"$2"'","rows":{},"log":[],"bookings":[]}' > "$FAKE_STATE"
 }
+set_state() { node -e 'const f=process.argv[1],fs=require("fs"),s=JSON.parse(fs.readFileSync(f));Object.assign(s,JSON.parse(process.argv[2]));fs.writeFileSync(f,JSON.stringify(s))' "$FAKE_STATE" "$1"; }
 st() { node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1])),k=process.argv[2];console.log(k==="synthetic"?Object.values(s.rows).filter((r)=>r.owner==="verify-5b").length:k==="bookings"?s.bookings.length:s[k])' "$FAKE_STATE" "$1"; }
 until_event() { # PATTERN [PID]: chờ dòng event, hoặc bỏ cuộc khi script đã chết
   local _
@@ -40,7 +41,7 @@ verify() { bash scripts/verify-phase5b.sh > "$OUT" 2>&1; CODE=$?; }
 verify_bg() { bash scripts/verify-phase5b.sh > "${1:-$OUT}" 2>&1 & PID=$!; }
 last_line() { tail -n 1 "${1:-$OUT}"; }
 on_defaults() {
-  [ "$(st backoff)" = "$DEFAULT_BACKOFF" ] && [ "$(st mode)" = NONE ] && [ "$(st running)" = true ] && [ "$(st synthetic)" = 0 ] || bad "$1: the container is not running on its defaults (backoff $(st backoff), mode $(st mode), running $(st running), $(st synthetic) synthetic rows)"
+  [ "$(st backoff)" = "${WANT_BACKOFF:-$DEFAULT_BACKOFF}" ] && [ "$(st mode)" = NONE ] && [ "$(st running)" = true ] && [ "$(st synthetic)" = 0 ] || bad "$1: the container is not running on its defaults (backoff $(st backoff), mode $(st mode), running $(st running), $(st synthetic) synthetic rows)"
 }
 
 case_clean() {
@@ -160,8 +161,60 @@ case_killalways() { # E-2: kill -9 khi container đang ở fail-mode ALWAYS: l�
   on_defaults "after the run that followed the kill"
 }
 
+case_stackdown() { # FX-1: postgres and kafka are not running: nothing to repair, no wait, one clear line
+  fresh stackdown ''
+  set_state '{"running":false,"core":false,"health":"starting"}'
+  local began=$SECONDS _
+  verify_bg
+  for _ in $(seq 150); do
+    kill -0 "$PID" 2> /dev/null || break
+    [ ! -s "$FAKE_STATE.events" ] || { kill -9 "$PID"; bad "the script stopped or recreated the container although postgres and kafka are down"; }
+    sleep 0.1
+  done
+  kill -0 "$PID" 2> /dev/null && { kill -9 "$PID"; bad "still running after 15 s"; }
+  { wait "$PID"; CODE=$?; } 2> /dev/null
+  [ "$CODE" = 1 ] || bad "exit $CODE, expected 1"
+  [[ $(last_line) == "FAIL "*"start the core profile first"* ]] || bad "the last line is [$(last_line)]"
+  ! grep -q 'NOT restored\|synthetic rows' "$OUT" || bad "the run reports a repair or a cleanup that did not happen"
+  [ $((SECONDS - began)) -lt 10 ] || bad "took $((SECONDS - began)) s to say so"
+  [ ! -e "$LOCK" ] || bad "the lock is still there"
+}
+case_dotenv() { # FX-1: a backoff in .env is the default, not a deviation: no repair, the checks run, the container ends on it
+  export FAKE_DOTENV_BACKOFF=2s,2s
+  WANT_BACKOFF=2s,2s
+  fresh dotenv '' 2s,2s
+  verify
+  [ "$CODE" = 0 ] || bad "exit $CODE with a backoff set in .env"
+  [[ $(last_line) == "OK 7 checks, defaults restored"* ]] || bad "the last line is not OK 7 checks"
+  ! grep -q 'restoring it on its defaults' "$OUT" || bad "the run took the .env backoff for a deviation and recreated the container first"
+  [ "$(count_events 'up end')" = 3 ] || bad "the container was recreated $(count_events 'up end') times, expected 3 (checks 5 and 6, then the restore)"
+  on_defaults "after a run with a backoff in .env"
+}
+case_restorefail() { # FX-1: a restore that fails at the start is not tried again by the cleanup
+  fresh restorefail ''
+  set_state '{"running":false}'
+  export FAKE_UP_FAIL=1
+  verify
+  [ "$CODE" = 1 ] || bad "exit $CODE, expected 1"
+  [ "$(count_events 'up begin')" = 1 ] || bad "the restore was tried $(count_events 'up begin') times, expected 1"
+  [[ $(last_line) == "FAIL "*"could not be restored"* ]] || bad "the last line is [$(last_line)]"
+  [ ! -e "$LOCK" ] || bad "the lock is still there"
+}
+case_interrupted_restore() { # a signal during the restore of the start still restores in the cleanup
+  fresh interrupted_restore ''
+  set_state '{"running":false}'
+  export FAKE_SLOW=1500
+  verify_bg
+  until_event 'up begin' "$PID" || bad "the script never began the restore"
+  kill -TERM "$PID"
+  { wait "$PID"; CODE=$?; } 2> /dev/null
+  [ "$CODE" = 130 ] || bad "exit $CODE, expected 130"
+  [ "$(count_events 'up end')" = 2 ] || bad "the container was recreated $(count_events 'up end') times, expected 2 (the interrupted one and the cleanup's)"
+  on_defaults "after a signal during the restore"
+}
+
 CASES=("$@")
-[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid killstop killalways)
+[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp twice held stale nopid killstop killalways stackdown dotenv restorefail interrupted_restore)
 FAILED=0
 for CASE in "${CASES[@]}"; do
   if (CASE=$CASE; "case_$CASE"); then echo "PASS $CASE"; else FAILED=1; fi
