@@ -84,6 +84,7 @@ Database `notify` exists in the running Postgres. `grep -c "COPY .*pom.xml" serv
 | Task 7 (log n7full) | 62 | 89 (+ SmtpMailSender 7) | 538 |
 | Task 8 (log n8full) | 62 | 143 (+ TicketApi 12, TicketWire 40, Architecture +2) | 538 |
 | Task 9 (log n9full) | 62 | 145 (+ Privacy 2) | 538 |
+| Task 10 (log n10full, booking in the same run: 563) | 62 | 148 (+ BookingEventsPact 3) | 639 |
 
 The limit of the plan is 100000 per line; the longest line comes from messaging's own tests, not from notification.
 
@@ -299,6 +300,19 @@ The plan file was already committed in b73069d, so the commit holds only this fi
 | 4 `<logger name="org.jooq" level="DEBUG"/>` in `logback-test.xml` (not in the plan) | the first test at the log assertion (line 97): **jOOQ writes the address into the log at DEBUG (measured)**, which is the limit recorded below |
 
 - **Timing of the dead-letter check.** The default `DeadLetterPublishingRecoverer` of spring-kafka 4.2.1 sets `failIfSendResultIsError` to `true` in its constructor (`javap -c -p`: `iconst_1; putfield`). Inferred, not read: that flag makes it wait for the send result, so a copy is written before the next record is consumed and the offsets check is not a race for this recoverer. A recoverer configured not to wait could be missed. Mutation 3 was red in the one run made.
+
+### Task 10: message pact booking -> notification
+
+- **Red:** no red step on the consumer side: the test describes code that exists since Task 4. The provider test without the generated file is red with `NoPactsFound` (tooth 2), which is why the consumer test runs first.
+- **Green, measured:** 3 consumer tests, 3 verified events (new provider name `booking-events`), the 6 command interactions as before (log n10b). A second run (n10b2) leaves `git diff --stat pacts` empty. On Windows the pact library writes CRLF, which git normalises, so "byte for byte" means after normalisation; `git status` shows the files as modified until they are checked out again.
+- Full run of both modules (n10full): messaging 62, booking 563, notification 148. The rows the provider test leaves in `outbox` disturb no other booking test.
+- **Teeth, 5 of 5 red, each restored (`git diff` empty afterwards; logs n10m1 to n10m5):**
+  1. `owner` -> `ownerId` in booking's `BookingConfirmed` -> the provider test, both BookingConfirmed interactions: "$.payload Actual map is missing the following keys: owner".
+  2. pact file deleted, provider test alone -> `NoPactsFound` (error).
+  3. `seats` renamed in `BookingEvents.BookingConfirmed` -> the first consumer test, and also the second (errors, `MalformedMessageException`).
+  4. `EmailAddress.parse("x@example.test")` -> the second consumer test, and also the first (it compares the address).
+  5. "BookingFailed" removed from the ignored case -> the third consumer test only.
+- **Limit:** the provider test calls the real `BookingOutbox` with a hand-made booking; that the saga emits the event at the right moment is booking's own `ReplyHandlerTest`.
 
 ## Known limits
 
