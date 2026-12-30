@@ -192,7 +192,8 @@ services:
       NOTIFICATION_MAIL_SMTP_HOST: ${NOTIFICATION_MAIL_SMTP_HOST:-}
       JAVA_OPTS: -XX:+UseZGC -XX:+UseCompactObjectHeaders -Xmx128m -XX:MaxDirectMemorySize=64m
     restart: on-failure
-    # longest send 310 s (connect 5 + write 5 + 10 reads x 30) < shutdown phase 320 s (application.yaml) + Kafka listener stop 10 s + 15 s spare
+    # a budget, not a ceiling: longest send 310 s (connect 5 + write 5 + 10 reads x 30) + 10 s to record it = the shutdown phase of 320 s (application.yaml, checked at start), + 10 s Kafka listener + 15 s spare.
+    # Each phase waits up to 320 s on a stalled database: with the phase scaled to 15 s, a blocked listener took 15.0 s and job + listener + one request blocked took 50.2 s (ADR 0014, FX-3); Docker kills at 345 s
     stop_grace_period: 345s
     depends_on:
       postgres: { condition: service_healthy }
