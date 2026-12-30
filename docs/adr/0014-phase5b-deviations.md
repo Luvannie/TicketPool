@@ -44,6 +44,13 @@ The plan's V6 holds and is now compared where a client sees it: a token of someo
 
 The plan lists the topics of the test broker for a name ending in `.DLT` in a class that starts no listener, on a broker that does not create topics: the list is empty whatever the code does. Replaced by a check in `BookingEventsKafkaTest` that creates the topic and requires its end offsets to stay at 0 through the poison records (mutation shown red). Task 9 below.
 
+### V11: the ticket panel sits after the "back" link, not before it (found in Task 13)
+
+The plan renders `TicketPanel` above `presentation.next` (the link "Về danh sách sự kiện"). In a real browser a double click on "Thử lấy lại vé" then left the booking page. **Measured** with a throwaway Playwright probe on the dev server (scratchpad, not committed; 1 of 1 run): the text of `main` after the double click was the event list. **Inferred** cause (the pointer position was not recorded): the first click replaces the panel by a new one with the loading text and no retry button, the link below moves up under the pointer, and the second click follows it to `/`. The same probe on "Xem vé" stayed on the page (the section that replaces that button is taller, so the link moves down). jsdom has no layout, so no test of the plan could see this.
+
+Fix, test first: the panel is rendered after the link, so no control follows it and none can move under a click on its buttons. `keeps the ticket panel last on the page, so no link can move under a double click on its buttons` (BookingPage.test.tsx) was red on the plan's placement (`expected <a href="/"> to be <button>`) and is green after the move. The probe after the move: the page stayed, "Đang lấy vé…" showed, 1 live request plus 1 aborted. The test checks the DOM order only, not pixels; a later layout that puts a control after the panel, or inside it below the retry button, is what it forbids.
+
+
 ## Measured numbers
 
 Baseline of Task 0, then test counts, memory and timings per task.
@@ -87,6 +94,8 @@ Database `notify` exists in the running Postgres. `grep -c "COPY .*pom.xml" serv
 | Task 10 (log n10full, booking in the same run: 563) | 62 | 148 (+ BookingEventsPact 3) | 639 |
 
 The limit of the plan is 100000 per line; the longest line comes from messaging's own tests, not from notification.
+
+Web, Task 13 (vitest, measured): 662 tests in 31 files, 649 before; longest line of the log 131. Typecheck, lint and build exit 0.
 
 ## Tasks
 
@@ -340,11 +349,38 @@ Memory (`docker stats`, limit 512 MiB, ceiling 80 % = 409.6 MiB; every sample ta
 | after one booking and one mail, 3 samples | 364.0, 364.0, 364.3 | 310.2, 310.2, 310.2 | - |
 | back to the default sender, seconds after the recreation, 1 sample | 355.1 | 310.1 | 356.1 |
 
-Highest: notification 364.3 MiB (71.2 %), gateway 310.2 MiB (60.6 %). Both are below 80 %, so no `-Xmx` was lowered and D27's remedies were not used. The gateway rows compare a process of 4 hours with a fresh one, so the 31 MiB between them are not the cost of the route. One mail is no load; the sample after Task 13 that the plan asks for is still open.
+Highest: notification 364.3 MiB (71.2 %), gateway 310.2 MiB (60.6 %). Both are below 80 %, so no `-Xmx` was lowered and D27's remedies were not used. The gateway rows compare a process of 4 hours with a fresh one, so the 31 MiB between them are not the cost of the route. One mail is no load; the sample after Task 13 is in Task 13 below.
 
 - **mailpit, controller's measurement:** 36 813 742 bytes, 7.0 MiB idle, digest `sha256:1f1a1099...`. **Own measurement:** the tag still resolves to the digest of compose.yaml; user 65534; only `8025/tcp -> 127.0.0.1:18025` published; API 200; 7.1 MiB before the mail, 8.9 to 9.0 MiB after it (limit 64 MiB). mailpit warns at the start that its API has no login: that is acceptable only because the port is bound to 127.0.0.1.
 - **One real booking, not in the plan** (needed for the memory after a mail; it sold seat C:4:15 of the demo event for good), after the zero-row count, with real Keycloak tokens through the gateway: CONFIRMED after 2.3 s, row SENT with `attempts=1` and the address gone after 2.9 s (both as seen by a script that polls every 0.5 s or slower), 1 message in mailpit, so user 65534 can store a mail. Ticket: owner 200 without an address, no token 401, another user 404 `TICKET_NOT_FOUND`, unknown id 404 `TICKET_NOT_FOUND`. The log of the service has no WARN or ERROR except jOOQ's version notice (jOOQ 3.21 against Postgres 17), and no `example.test`.
 - **Left as the default:** notification recreated with the empty SMTP host (logging sender), healthy, lag 0; mailpit removed.
+
+### Task 13: "Xem vé" on the booking page
+
+- **Red, measured:** `TicketPanel.test.tsx` did not resolve `./TicketPanel`; 3 tests of `BookingPage.test.tsx` red with `TypeError ... (reading 'open')`, because `ticketText` did not exist. That includes "offers no ticket on a failed booking", so that red proves nothing about the failed-booking rule: its tooth (3 below) does.
+- **Green, measured (logs t13-*.log in the scratchpad):** typecheck, lint, build exit 0; vitest **662 tests in 31 files** (649 before). The plan counted 657 (+8). Mine is +13: the plan's 6 panel and 2 page tests, plus 3 panel tests (unmount cancels and stops, double click on "Xem vé", double click on retry) and 2 page tests (the ticket of *this* booking is asked on click and nothing before it, no live region added; the panel is last on the page, V11). A test run writes no line over 131 characters; the Playwright log's longest line is 564.
+- **No older test said "no button on a confirmed booking"**: nothing was adjusted. `has no cancel control in CONFIRMED` looks for the cancel button only.
+- **Teeth, 13 of 13 red, each restored (`git diff --exit-code` of the file after the restore, from the staged green version):**
+  1. `timedOut` removed from `stopWhen` -> "stops after 30 seconds..."
+  2. a 404 made final -> "waits for a ticket that is not there yet" and "stops after 30 seconds..."
+  3. panel for every state -> "offers no ticket on a failed booking"
+  4. panel for no state -> "offers the ticket on a confirmed booking only" and the click test
+  5. `useState(1)` -> "asks for nothing before the click" (and 10 more, the panel is open from the start)
+  6. focus effect removed -> "shows the code and every seat, moves the focus..."
+  7. `useSessionGuard` removed -> "hands a 401 to the session guard..."
+  8. `JSON.stringify(ticket)` rendered -> "never renders a field it does not know..."
+  9. (mine) `signal` dropped in `notifications.ts` -> "cancels the request and stops asking when the panel goes away"
+  10. (mine) "Xem vé" always rendered and counting up -> "sends one request for a double click on "Xem vé"". (Inferred, not run:) `setAttempt((n) => n + 1)` in the plan's structure would stay green, because the button is gone after the first click.
+  11. (mine) the retry button always rendered -> "sends one request for a double click on the retry button" (the test clicks whichever button of that name is on screen for the second click)
+  12. (mine) the panel gets `current.eventId` -> "opens the ticket of this booking on click..."
+  13. (mine) the panel before the link -> the "last on the page" test (the red step of V11)
+- **Playwright against the live stack (notification in core, logging sender).** Run 1, `booking.spec.ts` with `E2E_SCREENSHOTS=1`: 3 of 3. Run 2, the tooth: 1 test, red after 33 s. Run 3, the whole suite on the final code: **14 of 14 in 50.2 s**. Three runs in all, no reset needed: `booking.spec.ts` runs `demo-inventory.sh` before each run, and the seats of the demo event read AVAILABLE 203, HELD 3, SOLD 2 before run 3 and AVAILABLE 204, HELD 3, SOLD 1 after it (inferred: the later specs of run 3 call `demo-inventory.sh` again, which sets the seat of the run-3 booking, C:4:16, back to AVAILABLE). `docs/evidence/phase5b-ticket.png` is 13 226 bytes, taken by run 3; the other pictures that the run rewrote were restored with `git checkout docs/evidence`.
+- **Tooth 14, e2e, not as in the plan.** The plan stops `ticketpool-notification-1`. I did not: this session may stop only programs it started unless the user asks for another to be stopped, and a step of the plan is not the user asking. The controller needs the user's approval to run the original. Instead the ticket URL was pointed at `/ticket-missing` for one run of the first test: red after 33 s on `getByText('TP-0D7E8367')`. The page at the failure still said "Đang lấy vé…", not "Chưa lấy được vé": the assertion's 30 s and the panel's 30 s cap both start at the click, so the e2e can never show the final message. The container-stop variant was not run.
+- **The final message in a real browser, measured once with the same probe (dev server, mutated URL):** 33 s after the double click: 16 requests started, 15 answered 404, 1 aborted; "Chưa lấy được vé" and "Thử lấy lại vé" visible; 10 s later still 16. A double click on retry started 2 requests (1 answered, 1 aborted) and the page stayed (after V11).
+- **One click, two requests in dev (measured):** with the real URL one double click on "Xem vé" started 2 GETs: 1 answered 200, 1 aborted (`net::ERR_ABORTED`). The aborted one is React StrictMode in `main.tsx` running the effect twice in dev, as for every hook of the app (inferred). **Measured on `vite preview` (the production build, same probe, same booking, 1 run): one double click on "Xem vé" started 1 GET, answered 200, 0 aborted.** The e2e runs on the dev server and therefore does not count requests; the vitest tests do, without StrictMode.
+- **The page holds no address (measured):** the response type has no e-mail field, the unit test feeds a response that has one and the DOM shows none, the e2e checks that `main` has no "@" once the ticket is shown (and the probe: false). The notification log of the last 20 minutes holds 1 WARN or ERROR line (jOOQ's version notice) and no `example.test`.
+- **Memory after Task 13 (measured, the sample that Task 12 left open):** `docker stats`, three samples 4 s apart, about 20 s after the last test of run 3: notification 362.5, 360.5, 360.5 MiB (70.8, 70.4, 70.4 % of 512), gateway 285.8 (55.8 %) three times, booking 357.8 (69.9 %) three times. Under the 80 % rule (409.6 MiB).
+- **Not verified:** a 401 in a real browser (vitest only; the existing events e2e covers the guard for another page); a narrow screen; a screen reader on the `aria-live` region; the container-stop tooth.
 
 ## Known limits
 
@@ -363,4 +399,4 @@ Highest: notification 364.3 MiB (71.2 %), gateway 310.2 MiB (60.6 %). Both are b
 
 - Task 8: stub tokens decide the caller (`alice`, `bob`, `olivia`, `admin` with sub `root`, `no-subject`); the tests use no real Keycloak token and no gateway (Task 12 tried owner, non-owner, missing booking and no token once with real tokens through the gateway), so a real token without `sub` and the 401 of a `//` path through the gateway are untested (Tasks 11 and 14). The `RequestRejectedException` handler has no test. An `Authorization` header with a bad byte was not sent, so the claim that Tomcat would log its token is inferred from the message format.
 
-- Task 9: the address was followed with a marker through the code paths of the notification module only. Not covered: booking's own logs and table, the Kafka broker's log and log segments (they hold the record), Docker and CI logs, the web DOM (Task 13), a real relay (Task 12 searched the log of the service once after one mail to mailpit: no `example.test` in it). The meter scan is one look at the end of one flow.
+- Task 9: the address was followed with a marker through the code paths of the notification module only. Not covered: booking's own logs and table, the Kafka broker's log and log segments (they hold the record), Docker and CI logs, the web DOM beyond Task 13 (its unit test feeds one unknown field, its e2e and one probe look for "@" in `main` once, nothing else was searched), a real relay (Task 12 searched the log of the service once after one mail to mailpit: no `example.test` in it). The meter scan is one look at the end of one flow.

@@ -1,17 +1,17 @@
 # Graph Report - TicketPool  (2026-12-31)
 
 ## Corpus Check
-- 550 files · ~439,506 words
+- 554 files · ~442,130 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 19 file(s) not represented in the graph (top: (none) 13, .xml 4, .example 1)
 
 ## Summary
-- 5825 nodes · 17506 edges · 263 communities (205 shown, 58 thin omitted)
+- 5843 nodes · 17567 edges · 261 communities (200 shown, 61 thin omitted)
 - Extraction: 82% EXTRACTED · 18% INFERRED · 0% AMBIGUOUS · INFERRED: 3086 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `28ea5b23`
+- Built from commit: `f177c355`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -28,20 +28,20 @@
 - with
 - steps
 - TicketPool – Thiết kế hệ thống đặt vé sự kiện (microservice)
-- BookingPanel.tsx
+- vitest
 - File structure
 - WireEdgeTest
-- SimulatedPeerTestBase
+- ReplyKafkaTest
 - BookingPage.test.tsx
 - compilerOptions
-- org.springframework.http.ResponseEntity
-- org.junit.jupiter.api.AfterEach
+- org.springframework.http.ProblemDetail
+- ProblemAdviceLoggingTest
 - compilerOptions
 - File structure
 - KafkaErrorHandlingTest
 - TicketPool – memo thiết kế (cập nhật 2026-12-18)
 - booking/config/SecurityConfig.java
-- java.util.regex.Pattern
+- StreamController.java
 - spring
 - verify-phase2.sh
 - .oxlintrc.json
@@ -58,7 +58,7 @@
 - File structure
 - .openEvent
 - realtime
-- PrivacyTest.java
+- SmtpMailSenderTest.java
 - dev.ticketpool:messaging
 - environment
 - environment
@@ -81,17 +81,17 @@
 - verify-phase5a.sh
 - verify-phase4b1.sh
 - PaymentCompleterIsolationTest
-- Tokens
+- Sau Task 5: danh tính của người gọi bị chặn ở biên, và hai quyết định của người điều phối (commit `fix(booking): bound the caller identity taken from the token`)
 - verify-phase3.sh
 - types.ts
 - sse-connections.mjs
 - duration
-- SagaTableTest
+- org.junit.jupiter.params.ParameterizedTest
 - File structure
-- ADR 0007 – Phase 4a deviations and measured results
+- .write
 - Giai đoạn 3: seat-inventory
 - PeerSimulator
-- useBookingFeed.ts
+- ADR 0011 – Phase 4c deviations and measured results
 - properties
 - SeatCommandKafkaTest
 - RealtimeStreamingTest
@@ -104,7 +104,7 @@
 - FactConsumerKafkaTest
 - ADR 0010 – Phase 4b-2 deviations and measured results
 - .run
-- types.ts
+- presentBooking.test.ts
 - instant
 - inventory
 - Tasks
@@ -116,13 +116,13 @@
 - OutboxRelayTest
 - org.junit.jupiter.params.provider.ValueSource
 - payment/src/main/resources/application.yaml
-- org.junit.jupiter.api.BeforeEach
+- JwtRoleWiringTest
 - consumer
 - kafka
 - BookingOutboxTest
 - spring
 - steps
-- autowired
+- au.com.dius.pact.provider.junit5.PactVerificationContext
 - org.springframework.boot.autoconfigure.SpringBootApplication
 - InventoryException
 - payment
@@ -132,26 +132,27 @@
 - package.json
 - .create
 - StreamIT
+- autowired
 - Event
 - MailSender
 - EventDetailPage.test.tsx
 - SagaRunnerLoggingTest
 - Conventions for every task
 - SmtpMailSender.java
-- org.junit.jupiter.params.ParameterizedTest
+- ReplyHandlerTest
 - PaymentCommandHandlerTest
 - realtime.spec.ts
 - .await
 - spring
 - TicketWireTest
-- Reason
+- com.tngtech.archunit.lang.ArchRule
 - SeatCommandHandlerTest
-- booking/ArchitectureTest.java
 - .body
 - booking
 - SagaInput
 - org.testcontainers.postgresql.PostgreSQLContainer
-- inventory/web/ProblemAdvice.java
+- openSeatStream
+- .create
 - properties
 - HoldConcurrencyTest
 - DeadlineService
@@ -166,61 +167,62 @@
 - deadline
 - org.springframework.web.bind.annotation.GetMapping
 - Task 4
-- StreamHub
+- StreamConfig
 - StreamAuthTest
 - BookingEventHandlerTest
+- README.md
 - DeliveryServiceTest
 - .json
 - NotificationRepository.java
 - useSeatMap.ts
 - EventApiTest
-- ADR 0013 – Phase 5a deviations and measured results
+- Task 0
 - ADR 0003: Phase 2 deviations from the plan
 - Mode
-- BookingEventsPactVerificationTest
+- BookingEventsPactVerificationTest.java
 - dev.ticketpool.realtime.app.StreamHub
-- org.springframework.http.ProblemDetail
+- PaymentMessages
 - au.com.dius.pact.provider.PactVerifyProvider
 - TicketPool
 - .send
 - Giai đoạn 4a: nền thông điệp và seat-inventory qua Kafka
-- .send
+- PaymentRepository
 - BookingException
 - org.springframework.context.annotation.Bean
 - Task 6
 - notification.yml
-- MessagingSchemaDriftTest
+- PaymentIntegrationTest
 - au.com.dius.pact.consumer.junit5.PactTestFor
 - org.springframework.context.ApplicationContext
-- TestInfra
+- .sweepOnce
 - EmailAddress
 - MessagingConfiguration
 - EventService
-- PaymentService.java
+- SagaTableTest.java
 - Tự rà soát
 - services
-- PaymentRepository
+- .charge
 - Resource baseline (phase 1)
 - PaymentFailure
 - RoutesTest
-- SeatFactsTest
+- FactConsumerPartitionCountTest
 - Giai đoạn 4c: giao diện giữ ghế và thanh toán
 - ProblemEdgeTest
 - org.apache.kafka.clients.consumer.ConsumerRecord
 - BookingViewTest
-- JwtRoleWiringTest
+- payment/ArchitectureTest.java
 - SagaInvariantsTest
 - Event
 - .outboxRows
 - CapacityExceededException
-- Tasks
+- ADR 0007 – Phase 4a deviations and measured results
 - BookingIntegrationTest
-- SmallStreams
+- ADR 0008 – Giai đoạn 4b: payment và booking saga (thiết kế chi tiết)
 - Giai đoạn 4b-2 – booking service Implementation Plan
-- .layout
-- Subscription
-- PactVerificationTest
-- Giai đoạn 5a: ghế đổi theo thời gian thực qua SSE
+- JwtRoleWiringTest
+- au.com.dius.pact.provider.MessageAndMetadata
+- SeatFactsPactVerificationTest
+- .completeDue
 - SeatStatus
 - Sau Task 5: danh tính của người gọi bị chặn ở biên, và hai quyết định của người điều phối (commit `fix(booking): bound the caller identity taken from the token`)
 - TicketApiTest
@@ -228,13 +230,13 @@
 - SseFramesTest
 - .json
 - Tasks
-- org.springframework.context.annotation.Configuration
-- StreamHubStressTest
+- notification/config/MessagingWiring.java
+- LenientTextDeserializer.java
 - .listPublished
 - seat-inventory
 - Cấu trúc file
-- Sau review đối kháng 4b-1
-- .unusableToken
+- ReplyPublisherTest
+- Task 10
 - Phase 5b – Notification Service Implementation Plan
 - .open
 - Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy)
@@ -245,30 +247,29 @@
 - ADR 0006 – Hợp đồng thông điệp và saga (giai đoạn 4)
 - consumer
 - PaymentStatus
-- OutboxRelayLoop
+- Giai đoạn 4b-1: payment service
 - .stream
 - Giai đoạn 1: nền tảng
 - spring
-- DeadlineSchedulerLoopTest
+- EmailAddressTest.java
 - Tasks
-- MutableClock
+- PactVerificationTest
 - delivery
 - management
 - mail
 - datasource
-- .oneLine
-- usePolling
+- Text.java
+- useCreateBooking.test.tsx
 - jwt
-- SecurityTest
+- Kết luận phase 4b-1 (2026-12-26)
 - ADR 0004 – Thiết kế seat-inventory (giai đoạn 3)
-- MessagingSchemaDriftTest
-- TicketNotFoundException
+- payment/config/SecurityConfig.java
+- RandomGenerator
+- SmallSendBuffer
 - HoldStatus
 - EventNotProcessedException
 - .realmRoleConverter
-- uuid
 - MessagingSchemaDriftTest
-- InvalidEventIdException
 - scripts
 - PaymentReplyPactVerificationTest
 
@@ -279,10 +280,10 @@
 4. `WireEdgeTest` - 45 edges
 5. `BookingRepositoryTest` - 41 edges
 6. `DeadlineServiceTest` - 40 edges
-7. `ReplyHandlerTest` - 39 edges
-8. `vitest` - 39 edges
-9. `usePolling()` - 38 edges
-10. `useSessionGuard()` - 37 edges
+7. `usePolling()` - 40 edges
+8. `useSessionGuard()` - 40 edges
+9. `vitest` - 40 edges
+10. `ReplyHandlerTest` - 39 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `V3: no outbox, no relay, no dead-letter topic (Task 4)` --references--> `MessagingConfiguration`  [INFERRED]
@@ -291,15 +292,15 @@
   docs/adr/0014-phase5b-deviations.md → services/notification/src/main/java/dev/ticketpool/notification/app/SendResult.java
 - `V10: the plan's dead-letter check could not go red (Task 9)` --references--> `BookingEventsKafkaTest`  [INFERRED]
   docs/adr/0014-phase5b-deviations.md → services/notification/src/test/java/dev/ticketpool/notification/BookingEventsKafkaTest.java
-- `Số đo (measured)` --references--> `BookingCommandPactVerificationTest`  [INFERRED]
-  docs/adr/0010-phase4b2-deviations.md → services/booking/src/test/java/dev/ticketpool/booking/BookingCommandPactVerificationTest.java
-- `Đo trước: hai bài kiểm cùng tên provider "booking" (measured, `t4c6-coex`)` --references--> `BookingCommandPactVerificationTest`  [INFERRED]
-  docs/adr/0011-phase4c-deviations.md → services/booking/src/test/java/dev/ticketpool/booking/BookingCommandPactVerificationTest.java
+- `Task 13: "Xem vé" on the booking page` --references--> `useSessionGuard()`  [INFERRED]
+  docs/adr/0014-phase5b-deviations.md → web/src/hooks/useSessionGuard.ts
+- `J5: documentation (B-F6, B-F7, B-F8)` --references--> `useSeatMap()`  [INFERRED]
+  docs/adr/0013-phase5a-deviations.md → web/src/realtime/useSeatMap.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (263 total, 58 thin omitted)
+## Communities (261 total, 61 thin omitted)
 
 ### Community 0 - "PaymentServiceTest"
 Cohesion: 0.14
@@ -314,8 +315,8 @@ Cohesion: 0.12
 Nodes (19): condition, depends_on, booking, event-catalog, kafka, postgres, condition, condition (+11 more)
 
 ### Community 3 - "EventDetailPage.realtime.test.tsx"
-Cohesion: 0.06
-Nodes (43): Gates (measured, final tree, 2026-12-28), @testing-library/react, vitest, controlled(), elapse(), event, flush(), json() (+35 more)
+Cohesion: 0.07
+Nodes (40): Final gate (measured, 2026-12-27), elapse(), event, flush(), json(), layout, removeUser, renderLive() (+32 more)
 
 ### Community 4 - "environment"
 Cohesion: 0.11
@@ -349,33 +350,33 @@ Nodes (23): defaults, runs-on, steps, run, jobs, build, name, on (+15 more)
 Cohesion: 0.09
 Nodes (22): 10. Ngân sách tài nguyên (máy 16 GB, ước lượng chưa đo), 11. Cấu trúc repo (monorepo), 12. Thứ tự triển khai, 13. Câu hỏi còn mở, 1. Mục tiêu và phạm vi, 2. Quyết định công nghệ, 3. Kiến trúc, 4.1 Trạng thái ghế (+14 more)
 
-### Community 14 - "BookingPanel.tsx"
-Cohesion: 0.15
-Nodes (16): Task 3: Seat selection (M), BookingPanel(), BookingPanelProps, renderPanel(), emptySelection, MAX_SEATS, SeatSelection, SelectionAction (+8 more)
+### Community 14 - "vitest"
+Cohesion: 0.06
+Nodes (37): Task 3: Seat selection (M), @testing-library/react, vitest, [beforeClock = '', afterClock = ''], COUNTDOWN, COUNTDOWN_NEAR_TWO_MINUTES, countdownShowing(), escapeRegExp() (+29 more)
 
 ### Community 15 - "File structure"
 Cohesion: 0.09
 Nodes (21): File structure, Self-review, Task 0: Chuẩn bị, Task 10: SeatMap và seatKey (TDD, thuần giao diện), Task 11: Đăng nhập OIDC (Authorization Code + PKCE), Task 12: Client API, danh sách sự kiện, trang chi tiết (TDD phần hiển thị), Task 13: Nối App, định tuyến, đăng nhập; chạy thật trên trình duyệt, Task 14: E2E Playwright và Feature Map (+13 more)
 
 ### Community 16 - "WireEdgeTest"
-Cohesion: 0.11
-Nodes (19): Bộ test và verify, Chưa kiểm hoặc đã biết nhưng không sửa, Kết luận phase 4b-2 (2026-12-27), Lệch so với ADR 0008 (đã ghi ở từng Task, tóm tắt; khối `## Errata 4b-2` của ADR 0008 là bản đầy đủ), Phát hiện, việc đã làm, việc còn mở, Not verified, Bản đồ tới code, Chứng cứ (đo thật, chi tiết ở docs/adr/0010-phase4b2-deviations.md) (+11 more)
+Cohesion: 0.23
+Nodes (4): Not verified, Not verified, WireEdgeTest, Reply
 
-### Community 17 - "SimulatedPeerTestBase"
-Cohesion: 0.20
-Nodes (6): Ba lớp SIMULATED: nói bằng chữ cho rõ, Số đo (measured), SimulatedAttentionTest, SimulatedExpiredHoldRefundTest, SimulatedPaymentTimeoutTest, SimulatedPeerTestBase
+### Community 17 - "ReplyKafkaTest"
+Cohesion: 0.19
+Nodes (8): Chưa kiểm (Task 4), Chưa kiểm (Task 7a), Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Số đo (measured, `bash /tmp/tp-4b2/bg.sh t4full2 -pl services/booking -am test`, chạy SAU mọi đột biến và sau khi `git diff` rỗng; `t4full1` trước các đột biến ra cùng các con số trừ một test thêm sau đó: booking 337, không 338), Task 4 – Nhận trả lời: listener, handler, topic và sự kiện cuối (2026-12-27), BookingApplication, BookingKafkaTest, ReplyKafkaTest
 
 ### Community 18 - "BookingPage.test.tsx"
-Cohesion: 0.04
-Nodes (53): Task 13: "Xem vé" on the booking page, bookingBody(), HEADERS, instant(), OTHER_SEATS, pact, STATES, BOOKING_ID (+45 more)
+Cohesion: 0.05
+Nodes (50): Task 13: "Xem vé" on the booking page, createBookingApi(), bookingUrl(), api(), bookingBody(), HEADERS, instant(), OTHER_SEATS (+42 more)
 
 ### Community 19 - "compilerOptions"
 Cohesion: 0.10
 Nodes (19): compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, erasableSyntaxOnly, jsx, lib, module, moduleDetection (+11 more)
 
-### Community 21 - "org.junit.jupiter.api.AfterEach"
-Cohesion: 0.06
-Nodes (4): BookingView, ProblemAdviceLoggingTest, Throwing, Capture
+### Community 20 - "org.springframework.http.ProblemDetail"
+Cohesion: 0.08
+Nodes (10): ProblemAdvice, InvalidReferenceException, NotFoundException, ProblemAdvice, TicketNotFoundException, ProblemAdvice, InvalidEventIdException, ProblemAdvice (+2 more)
 
 ### Community 22 - "compilerOptions"
 Cohesion: 0.12
@@ -390,12 +391,8 @@ Cohesion: 0.20
 Nodes (9): Bối cảnh, Ghi chú vận hành, Quyết định bổ sung, Quyết định đã chốt, Thiết kế phần 1 – kiến trúc (đã duyệt), Thiết kế phần 2 – nghiệp vụ (đã duyệt 2026-12-17), Thiết kế phần 3 – vận hành (đã duyệt), TicketPool – memo thiết kế (cập nhật 2026-12-20) (+1 more)
 
 ### Community 26 - "booking/config/SecurityConfig.java"
-Cohesion: 0.16
+Cohesion: 0.18
 Nodes (5): SecurityConfig, SecurityConfig, SecurityConfig, SecurityConfig, SecurityConfig
-
-### Community 27 - "java.util.regex.Pattern"
-Cohesion: 0.15
-Nodes (3): LogText, StreamClosedLog, StreamLogTest
 
 ### Community 28 - "spring"
 Cohesion: 0.05
@@ -414,28 +411,32 @@ Cohesion: 0.40
 Nodes (4): ADR 0002 – Định danh ghế (seat key), Bối cảnh, Hệ quả, Quyết định
 
 ### Community 32 - "Saga.java"
-Cohesion: 0.07
-Nodes (15): BookingState, CANCELLED, CONFIRMED, CONFIRMING, EXPIRED, FAILED, PAYMENT_PENDING, PENDING (+7 more)
+Cohesion: 0.05
+Nodes (33): Mở và đề xuất cho task sau, Sau review đối kháng PR A (2026-12-27), Số đo của lượt sửa này (measured), Điều đã được kiểm và xanh (reported, người xem xét A, chạy ở `cc362f2`, không chạy lại ở đây), Bản đồ tới code, Chứng cứ (đo thật, chi tiết ở docs/adr/0010-phase4b2-deviations.md), Giai đoạn 4b-2: booking service, Giới hạn đã biết (+25 more)
 
 ### Community 33 - "idempotencyKeys.ts"
-Cohesion: 0.16
-Nodes (17): Task 0: Baseline and ADR 0011 skeleton (S), Task 1: Expose `holdExpiresAt` (S, Java), Task 4: Booking flow logic (L), Task 6: Pact, web consumer and booking provider (M), Task 8: Docs, ADR 0011, final gate (M), Tasks, bodyOf(), createIdempotencyStore() (+9 more)
+Cohesion: 0.12
+Nodes (17): Task 4: Booking flow logic (L), CreateBookingBody, bodyOf(), createIdempotencyStore(), read(), without(), write(), draftFingerprint() (+9 more)
 
 ### Community 36 - "DeliveryPolicyTest.java"
-Cohesion: 0.17
-Nodes (17): Task 2: pure domain, DeliveryPolicy, Attempt, ClaimDecision, GiveUp, ResultDecision, RetryAfter, Sent (+9 more)
+Cohesion: 0.15
+Nodes (16): Task 2: pure domain, DeliveryPolicy, Attempt, ClaimDecision, GiveUp, ResultDecision, RetryAfter, Sent (+8 more)
 
 ### Community 41 - "File structure"
 Cohesion: 0.12
 Nodes (16): File structure, Self-review, Task 0: Chuẩn bị, Task 10: E2E trạng thái ghế (fixture hiển thị), Task 11: CI cho seat-inventory, Task 12: Chốt giai đoạn, Task 1: Spike jOOQ codegen + khung module + sửa Dockerfile hiện có, Task 2: Kiểu miền, repository, hold (TDD) (+8 more)
 
 ### Community 42 - ".openEvent"
-Cohesion: 0.12
-Nodes (8): Task 7 – Sweeper và race với confirm, Red and green (measured), Task 5: seat-inventory nối vào thư viện: hạ tầng, cổng sự kiện ghế, facts, Hold, ConfirmSweeperRaceTest, HoldServiceTest, InventoryIntegrationTest, SweeperTest
+Cohesion: 0.15
+Nodes (6): Task 5 – seat-inventory nối vào thư viện, facts, Hold, ConfirmSweeperRaceTest, HoldServiceTest, InventoryIntegrationTest, SeatFactsTest
 
 ### Community 43 - "realtime"
 Cohesion: 0.11
 Nodes (24): build, mem_limit, ports, profiles, restart, context, dockerfile, build (+16 more)
+
+### Community 44 - "SmtpMailSenderTest.java"
+Cohesion: 0.08
+Nodes (3): DeliverySchedulerTest, RecordingSender, PrivacyTest
 
 ### Community 45 - "dev.ticketpool:messaging"
 Cohesion: 0.33
@@ -470,40 +471,40 @@ Cohesion: 0.40
 Nodes (5): depends_on, mem_limit, ports, profiles, event-catalog
 
 ### Community 53 - "seatStream.test.ts"
-Cohesion: 0.06
-Nodes (39): ADR-0010, Deviations from the plan, and decisions where it is silent, Handoff to Task 8 (requirements the hook must meet; nothing here is built yet), Not verified in Task 7, Red run (measured), Requirements carried from Tasks 5 and 6, and where they are enforced, Task 7, Teeth (measured; the new files were `git add`ed first, because `git diff` of an untracked file is always empty; after every mutation the file was written back from the text read before and `git diff --stat` on it was empty) (+31 more)
+Cohesion: 0.08
+Nodes (23): ADR-0010, GOLDEN_PATH, goldenFrames, goldenText, REASONS, ResyncReason, resyncReason(), SeatStreamOptions (+15 more)
 
 ### Community 54 - "verify-phase4a.sh"
 Cohesion: 0.28
 Nodes (15): dlt_end(), envelope(), facts_count(), facts_of(), fail(), json(), read_topic(), replies_of() (+7 more)
 
 ### Community 55 - "Booking"
-Cohesion: 0.12
-Nodes (30): ArchUnit: luật `app` nay kiểm lớp thật (yêu cầu của người điều phối), Chưa kiểm, Các quyết định khác về mã (không có trong kế hoạch, hoặc kế hoạch để ngỏ), Hình dạng `Transition`: ba chỗ kế hoạch không chạy được hoặc để ngỏ, sửa nhỏ nhất, Răng (measured, chạy trên cây cuối sau khi sửa lỗ hổng; đã `git add` mọi tệp mới trước khi đột biến; mỗi đột biến chạy xong khôi phục tệp và `git diff --stat` rồi `git status --short | grep -v '^[AM]  '` đều rỗng), Số đo (measured, `bash /tmp/tp-4b2/bg.sh t2g -pl services/booking -am test`, trên cây đã sửa lỗ hổng bên dưới), Task 2 – Saga là hàm thuần và bảng mọi cặp (2026-12-27), Test đỏ trước (measured) (+22 more)
+Cohesion: 0.11
+Nodes (32): ArchUnit: luật `app` nay kiểm lớp thật (yêu cầu của người điều phối), Chuyển giao cho Task sau, Chưa kiểm, Các quyết định khác về mã (không có trong kế hoạch, hoặc kế hoạch để ngỏ), Hình dạng `Transition`: ba chỗ kế hoạch không chạy được hoặc để ngỏ, sửa nhỏ nhất, Răng (measured, chạy trên cây cuối sau khi sửa lỗ hổng; đã `git add` mọi tệp mới trước khi đột biến; mỗi đột biến chạy xong khôi phục tệp và `git diff --stat` rồi `git status --short | grep -v '^[AM]  '` đều rỗng), Số đo (measured, `bash /tmp/tp-4b2/bg.sh t2g -pl services/booking -am test`, trên cây đã sửa lỗ hổng bên dưới), Task 2 – Saga là hàm thuần và bảng mọi cặp (2026-12-27) (+24 more)
 
 ### Community 56 - "org.junit.jupiter.api.Test"
-Cohesion: 0.07
-Nodes (9): Task 7: web layer, security, ArchUnit, Teeth evidence, JwtRoleWiringTest, KeycloakLikeTokens, SecurityTest, SecurityTest, InventoryApiTest, JwtRoleWiringTest (+1 more)
+Cohesion: 0.09
+Nodes (8): Task 1: Khung module booking và đóng gói cho CI (M, PR A), MessagingSchemaDriftTest, SecurityTest, JwtRoleWiringTest, FakeKeycloak, SecurityTest, InventoryApiTest, MessagingSchemaDriftTest
 
 ### Community 57 - "properties"
 Cohesion: 0.20
 Nodes (10): producer, acks, batch-size, buffer-memory, properties, delivery.timeout.ms, enable.idempotence, linger.ms (+2 more)
 
 ### Community 59 - "StreamHubTest"
-Cohesion: 0.24
-Nodes (4): Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards; runs with `-Dtest=... -Dsurefire.failIfNoSpecifiedTests=false`; the stress rows are the final test, the others of the final unit tests), SeatChange, Seats, StreamHubTest
+Cohesion: 0.11
+Nodes (12): Design as built, Not verified in Task 3, Red run (measured), Task 3, Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards; runs with `-Dtest=... -Dsurefire.failIfNoSpecifiedTests=false`; the stress rows are the final test, the others of the final unit tests), SeatChange, StreamClosed, Seats (+4 more)
 
 ### Community 60 - "DeadlineServiceTest"
-Cohesion: 0.21
-Nodes (8): Chưa kiểm (Task 6), Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Răng (measured; tệp đã `git add` trước, khôi phục từ bản chép trong bộ nhớ, `git diff` rỗng sau mỗi lô; tên test là của lớp được chạy), Sau vòng xem xét (một vòng, do người xem xét độc lập đọc toàn bộ lượt này), Task 6 – Job hạn, cô lập dòng lỗi và các đường SIMULATED (2026-12-27), Test đỏ trước (measured), DeadlineSchedulerWiringTest, DeadlineServiceTest
+Cohesion: 0.11
+Nodes (14): Ba lớp SIMULATED: nói bằng chữ cho rõ, Chưa kiểm (Task 6), Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Răng (measured; tệp đã `git add` trước, khôi phục từ bản chép trong bộ nhớ, `git diff` rỗng sau mỗi lô; tên test là của lớp được chạy), Sau vòng xem xét (một vòng, do người xem xét độc lập đọc toàn bộ lượt này), Số đo (measured), Task 6 – Job hạn, cô lập dòng lỗi và các đường SIMULATED (2026-12-27), Test đỏ trước (measured) (+6 more)
 
 ### Community 62 - "HoldService"
-Cohesion: 0.36
+Cohesion: 0.43
 Nodes (4): SeatSnapshot, Row, Section, SeatSnapshotServiceTest
 
 ### Community 63 - "BookingRepositoryTest"
-Cohesion: 0.10
-Nodes (5): Răng (measured; mỗi đột biến chạy xong khôi phục tệp, `git diff --stat` rỗng và `git status --short | grep -v '^[AM]  '` rỗng sau mỗi lô; mọi tệp mới đã `git add` trước khi đột biến), Java (services/booking), BookingRepository, Seed, BookingRepositoryTest
+Cohesion: 0.12
+Nodes (3): Răng (measured; mỗi đột biến chạy xong khôi phục tệp, `git diff --stat` rỗng và `git status --short | grep -v '^[AM]  '` rỗng sau mỗi lô; mọi tệp mới đã `git add` trước khi đột biến), Java (services/booking), BookingRepositoryTest
 
 ### Community 64 - "verify-phase5a.sh"
 Cohesion: 0.12
@@ -513,57 +514,65 @@ Nodes (40): abandon_booking(), alice_ready(), alive_pids(), auth(), call(), cap_
 Cohesion: 0.30
 Nodes (14): charge(), dlt_end(), envelope(), expect_replies(), fail(), joined(), read_topic(), refs_of() (+6 more)
 
+### Community 67 - "Sau Task 5: danh tính của người gọi bị chặn ở biên, và hai quyết định của người điều phối (commit `fix(booking): bound the caller identity taken from the token`)"
+Cohesion: 0.23
+Nodes (4): Sau Task 5: danh tính của người gọi bị chặn ở biên, và hai quyết định của người điều phối (commit `fix(booking): bound the caller identity taken from the token`), Caller, RequestLimits, Tokens
+
 ### Community 68 - "verify-phase3.sh"
 Cohesion: 0.60
 Nodes (5): code(), fail(), json(), verify-phase3.sh script, token()
 
 ### Community 69 - "types.ts"
-Cohesion: 0.09
-Nodes (30): Lint (oxlint), Other review fixes (no deviation from the plan), Pact check in web.yml, Review fixes, Chưa kiểm (Task 3), Kiểm tra trên trình duyệt thật (measured, không commit), Lệch so với kế hoạch (Task 3), Task 3 – Chọn ghế: reducer, SeatMap thao tác được bằng bàn phím, SelectionSummary (2026-12-27, nhánh feat/phase4c-ui) (+22 more)
+Cohesion: 0.07
+Nodes (36): 3. Decisions for 5a (full detail in the 5a plan), Decisions, Not verified, Phase 5a – Realtime (SSE) Implementation Plan, PR split, Self-review, Stream contract (golden frames, Task 2 writes the file), Types and files (+28 more)
 
 ### Community 70 - "sse-connections.mjs"
 Cohesion: 0.12
 Nodes (13): agent, bump(), count, [countArg, holdArg, eventArg], gateway, holdSeconds, left, live (+5 more)
 
 ### Community 71 - "duration"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (3): NotReadyException, RealtimeMessages, FactJson
 
-### Community 72 - "SagaTableTest"
-Cohesion: 0.12
-Nodes (8): Mở và đề xuất cho task sau, Sau review đối kháng PR A (2026-12-27), Số đo của lượt sửa này (measured), Điều đã được kiểm và xanh (reported, người xem xét A, chạy ở `cc362f2`, không chạy lại ở đây), SagaTableTest, Exp, Pair, Row
+### Community 72 - "org.junit.jupiter.params.ParameterizedTest"
+Cohesion: 0.18
+Nodes (3): BookingPropertiesTest, ReplyMappingTest, FailureType
 
 ### Community 73 - "File structure"
 Cohesion: 0.13
 Nodes (14): Bằng chứng đã có trước khi viết kế hoạch (2026-12-20), File structure, Self-review, Task 0: Chuẩn bị, Task 10: Chốt giai đoạn, Task 1: SPIKE savepoint (làm đầu tiên, trước mọi thứ khác), Task 2: Khung module libs/messaging, đóng gói, envelope, Task 3: OutboxWriter và Inbox (TDD) (+6 more)
 
-### Community 74 - "ADR 0007 – Phase 4a deviations and measured results"
-Cohesion: 0.24
-Nodes (6): ADR 0007 – Phase 4a deviations and measured results, CI findings after first GitHub run, Task 0 – Mốc test (2026-12-20, JDK 25.0.5, `mvn -B test`), Task 1 – Spike savepoint, Task 3 – OutboxWriter và Inbox, InboxTest
+### Community 74 - ".write"
+Cohesion: 0.15
+Nodes (5): Task 3 – OutboxWriter và Inbox, Task 5b – DLT de bản ghi lớn và traceId, Envelope, InboxTest, OutboxWriterTest
 
 ### Community 75 - "Giai đoạn 3: seat-inventory"
 Cohesion: 0.22
 Nodes (9): Bằng chứng test, Còn hoãn (có chủ ý), Cốt lõi: hold chạy thế nào, Giai đoạn 3: seat-inventory, Máy trạng thái ghế, Mở bán và đọc trạng thái, Phân tầng, Phía UI (+1 more)
 
 ### Community 76 - "PeerSimulator"
-Cohesion: 0.19
-Nodes (4): PeerSimulator, Reply, Script, Seen
+Cohesion: 0.13
+Nodes (7): PeerSimulator, Reply, Script, Seen, SimulatedAttentionTest, SimulatedExpiredHoldRefundTest, SimulatedPeerTestBase
 
-### Community 77 - "useBookingFeed.ts"
-Cohesion: 0.04
-Nodes (67): Chưa kiểm (sau phản biện), Chưa kiểm (Task 2), Cổng sau sửa (measured, cây `feat/phase4c-ui` sau commit `1be0374`), Lệch so với kế hoạch (Task 2), Nhóm 1 – yêu cầu tạo chưa biết kết quả không bao giờ dẫn tới booking thứ hai (`587b4cc`), Nhóm 2 – poll (`1c83a54`), Nhóm 3 – REFUNDING (`403fc1d`), Nhóm 4 – nút ghế (`811c526`) (+59 more)
+### Community 77 - "ADR 0011 – Phase 4c deviations and measured results"
+Cohesion: 0.07
+Nodes (30): ADR 0011 – Phase 4c deviations and measured results, Baseline (Task 0, 2026-12-27, nhánh feat/phase4c-ui, HEAD 15bca16), Bộ test và verify, Chưa kiểm hoặc đã biết nhưng không sửa, Chưa kiểm (sau phản biện), Chưa kiểm (Task 2), Chưa kiểm (Task 3), Cổng sau sửa (measured, cây `feat/phase4c-ui` sau commit `1be0374`) (+22 more)
 
 ### Community 78 - "properties"
 Cohesion: 0.20
 Nodes (10): producer, acks, batch-size, buffer-memory, properties, delivery.timeout.ms, enable.idempotence, linger.ms (+2 more)
 
 ### Community 79 - "SeatCommandKafkaTest"
-Cohesion: 0.23
+Cohesion: 0.19
 Nodes (4): Task 6 – Handler, listener, retry chặn, DLT, Task 1: Nâng bộ xử lý lỗi Kafka lên libs/messaging, KafkaTestSupport, SeatCommandKafkaTest
 
+### Community 80 - "RealtimeStreamingTest"
+Cohesion: 0.15
+Nodes (3): Built (measured unless marked), RealtimeStreamingTest, AnyBearerIsAJwt
+
 ### Community 81 - ".outboxRows"
-Cohesion: 0.24
-Nodes (4): Chưa kiểm (Task 5), Lệch so với kế hoạch (Task 1), AccessTest, BookingRestTest
+Cohesion: 0.16
+Nodes (10): Bộ test và verify, Chưa kiểm hoặc đã biết nhưng không sửa, Chưa kiểm (Task 5), Cập nhật cho mục "Chưa kiểm khi viết kế hoạch" (mục đó giữ nguyên văn bản), Kết luận phase 4b-2 (2026-12-27), Lệch so với ADR 0008 (đã ghi ở từng Task, tóm tắt; khối `## Errata 4b-2` của ADR 0008 là bản đầy đủ), Lệch so với kế hoạch (Task 1), Task 1: Expose `holdExpiresAt` (S, Java) (+2 more)
 
 ### Community 82 - "seat-inventory/src/main/resources/application.yaml"
 Cohesion: 0.25
@@ -581,37 +590,33 @@ Nodes (29): auth(), booking_db(), booking_events(), booking_ready(), booking_run
 Cohesion: 0.29
 Nodes (7): name, password, url, username, spring, application, datasource
 
-### Community 86 - "FactConsumer"
-Cohesion: 0.12
-Nodes (4): Sửa sau phản biện 5a (vòng ba), FactConsumer, Escalate, FactConsumerPartitionCountTest
-
 ### Community 87 - "FactConsumerKafkaTest"
-Cohesion: 0.20
-Nodes (5): J3: wire text in log lines goes through `LogText.oneLine` (B-F2), J4: a topic that gains partitions closes the streams (B-F3), Teeth (measured; the mutated file was restored each time and `git diff -- <file>` was empty afterwards, bytes 0), SimpleMeterRegistry, FactConsumerKafkaTest
+Cohesion: 0.24
+Nodes (4): J3: wire text in log lines goes through `LogText.oneLine` (B-F2), Teeth (measured; the mutated file was restored each time and `git diff -- <file>` was empty afterwards, bytes 0), SimpleMeterRegistry, FactConsumerKafkaTest
 
 ### Community 88 - "ADR 0010 – Phase 4b-2 deviations and measured results"
-Cohesion: 0.11
-Nodes (19): ADR 0010 – Phase 4b-2 deviations and measured results, Bằng chứng spike của kế hoạch (chép từ `/tmp/tp-4b2/spikes.md`; do người viết kế hoạch đo trong bản sao tạm `/tmp/tp-4b2/scratch` hoặc đọc từ stack đang chạy; không đo lại trong cây này), Bộ test cuối (measured, `bash /tmp/tp-4b2/bg.sh t10all test`, toàn reactor, chạy nền, sau commit `.gitattributes`), Chạy lại các script verify trên stack thật (measured), Commit riêng: `.gitattributes` ép LF cho `*.sh` (measured), Helper môi trường (ngoài repo), Kiểm chéo tài liệu (measured), Lần chạy CI đầu tiên của PR A (2026-12-27) (+11 more)
+Cohesion: 0.07
+Nodes (28): ADR 0010 – Phase 4b-2 deviations and measured results, Bằng chứng spike của kế hoạch (chép từ `/tmp/tp-4b2/spikes.md`; do người viết kế hoạch đo trong bản sao tạm `/tmp/tp-4b2/scratch` hoặc đọc từ stack đang chạy; không đo lại trong cây này), Bộ test cuối (measured, `bash /tmp/tp-4b2/bg.sh t10all test`, toàn reactor, chạy nền, sau commit `.gitattributes`), Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại), Chưa kiểm (Task 7b), Chạy lại các script verify trên stack thật (measured), Chạy pact nhiều lần (measured), Commit riêng: `.gitattributes` ép LF cho `*.sh` (measured) (+20 more)
 
 ### Community 89 - ".run"
-Cohesion: 0.08
-Nodes (18): Chuyển giao cho Task sau, Chưa kiểm, Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Giới hạn đã biết (ghi theo yêu cầu của kế hoạch và các điều tôi thấy), Task 3 – BookingRepository, LockedBooking và cổng outbox duy nhất (2026-12-27), Test đỏ trước (measured), BookingProperties, Deadline (+10 more)
-
-### Community 90 - "types.ts"
 Cohesion: 0.06
-Nodes (49): UI: hold and pay flow, [beforeClock = '', afterClock = ''], COUNTDOWN, COUNTDOWN_NEAR_TWO_MINUTES, countdownShowing(), escapeRegExp(), BookingStatus(), BookingStatusProps (+41 more)
+Nodes (18): Chưa kiểm, Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Giới hạn đã biết (ghi theo yêu cầu của kế hoạch và các điều tôi thấy), Số đo (measured, `bash /tmp/tp-4b2/bg.sh t3full2 -pl services/booking -am test`, chạy SAU mọi đột biến và sau khi `git status --short` và `git diff --stat` đều rỗng; một lần chạy `t3full1` trước các đột biến ra cùng các con số), Task 3 – BookingRepository, LockedBooking và cổng outbox duy nhất (2026-12-27), Test đỏ trước (measured), BookingProperties, Deadline (+10 more)
+
+### Community 90 - "presentBooking.test.ts"
+Cohesion: 0.04
+Nodes (82): Chưa kiểm (Task 4), Lệch so với kế hoạch (Task 4), Task 4 – Logic luồng đặt chỗ: presenter, kho khóa idempotency, đếm ngược, hook polling (2026-12-27, nhánh feat/phase4c-ui), Teeth (measured), Xanh (measured), Đỏ trước (measured), Các quyết định đáng biết, Decisions (ADR 0011 material) (+74 more)
 
 ### Community 91 - "instant"
-Cohesion: 0.08
-Nodes (3): SecurityTest, Tokens, StubTokens
+Cohesion: 0.06
+Nodes (8): KeycloakLikeTokens, AcceptAnyToken, SecurityTest, Tokens, RestCatalogClient, FakeCatalogConfig, FakeCatalogClient, KeycloakLikeTokens
 
 ### Community 92 - "inventory"
 Cohesion: 0.29
 Nodes (7): inventory, catalog-timeout, catalog-url, hold-ttl, max-seats-per-hold, sweeper, interval
 
 ### Community 93 - "Tasks"
-Cohesion: 0.16
-Nodes (9): Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards), Task 9: Message pact seat-inventory to realtime (M), SeatEventPublisher, ReleaseReason, EXPIRED, RELEASED, OutboxSeatEventPublisher, SeatFact (+1 more)
+Cohesion: 0.09
+Nodes (18): Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards), Task 0: Baselines and ADR 0013 skeleton (S), Task 10: Playwright flows (M), Task 11: verify-phase5a.sh (S), Task 12: Memory gate, docs, ADR 0013, final gate (M), Task 1: Module skeleton (M), Task 2: Fact mapping and SSE frames (M), Task 3: Subscription and StreamHub (M) (+10 more)
 
 ### Community 94 - "kafka"
 Cohesion: 0.29
@@ -626,28 +631,28 @@ Cohesion: 0.22
 Nodes (9): health, web, include, probes, management, endpoint, endpoints, enabled (+1 more)
 
 ### Community 97 - "Giai đoạn 2: event-catalog và giao diện"
-Cohesion: 0.16
+Cohesion: 0.14
 Nodes (10): Giai đoạn 2: event-catalog và giao diện, Kiểm chứng, Luồng xem sơ đồ ghế, Mô hình ghế: ghế không phải là một dòng DB, Phân tầng trong event-catalog, Tầng UI, Bản đồ nhanh tới code, Cách tự khám phá bằng graphify (+2 more)
 
 ### Community 98 - ".require"
-Cohesion: 0.09
-Nodes (7): Open questions of the plan, resolved by tests, Teeth (measured; each file restored from the text read before the mutation, `git diff --stat` of the file empty afterwards; run with `-Dtest=<class>`), Golden, SseClient, Frame, StreamClosingTest, StreamEndpointTest
+Cohesion: 0.08
+Nodes (6): Open questions of the plan, resolved by tests, Golden, SseClient, Frame, StreamClosingTest, StreamIT
 
 ### Community 99 - "OutboxRelayTest"
-Cohesion: 0.33
-Nodes (3): Task 4 – Relay, OutboxRelayTest, Recording
+Cohesion: 0.16
+Nodes (5): Task 4 – Relay, KafkaOutboxPublisherTest, OutboxRelayTest, Recording, TestInfra
 
 ### Community 100 - "org.junit.jupiter.params.provider.ValueSource"
-Cohesion: 0.20
-Nodes (7): Deviations from the plan, and decisions where it is silent, Not verified in Task 2, Red run (measured), Task 2, Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards; the runs used `-Dtest=<class> -Dsurefire.failIfNoSpecifiedTests=false`), FactMapper, FactMapperTest
+Cohesion: 0.23
+Nodes (4): Design as built, Teeth (measured; each file restored from a saved copy, `git diff -- <file>` empty afterwards; the runs used `-Dtest=<class> -Dsurefire.failIfNoSpecifiedTests=false`), FactMapper, FactMapperTest
 
 ### Community 101 - "payment/src/main/resources/application.yaml"
 Cohesion: 0.25
 Nodes (7): messaging, relay, ack-timeout, batch-size, poll-interval, server, port
 
-### Community 102 - "org.junit.jupiter.api.BeforeEach"
-Cohesion: 0.11
-Nodes (7): BookingIntegrationTest, IntegrationTest, HttpTest, NotificationIntegrationTest, CompleterSchedulerTest, PaymentIntegrationTest, IdleStreamTest
+### Community 102 - "JwtRoleWiringTest"
+Cohesion: 0.09
+Nodes (17): ADR 0005: Phase 3 deviations from the plan, Adversarial review fixes (post phase 3), Known, deferred (not fixed here), Rendered hold statement (evidence for the CTE FOR UPDATE form), SeatRepository.unavailable takes holdId, Task 12: close-out, Task 2: hold, Task 5: concurrency tests (+9 more)
 
 ### Community 103 - "consumer"
 Cohesion: 0.25
@@ -658,8 +663,8 @@ Cohesion: 0.29
 Nodes (7): fail-fast, operation-timeout, admin, bootstrap-servers, listener, ack-mode, kafka
 
 ### Community 105 - "BookingOutboxTest"
-Cohesion: 0.15
-Nodes (17): Chưa kiểm (Task 7b), Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 10 tham chiếu), Hai file cùng provider `booking` trong một `@PactFolder` (measured; chỗ kế hoạch ghi "chưa đo"), Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout`, `git diff` của tệp đó rỗng), Số đo (measured), Task 7b – Message Pact: seat-inventory và payment đọc lệnh của booking (2026-12-27), Test đỏ trước (measured), BookingOutbox (+9 more)
+Cohesion: 0.18
+Nodes (14): Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 10 tham chiếu), Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout`, `git diff` của tệp đó rỗng), Confirmed, Expired, BookingOutbox, LockedBooking, BookingMessages, ChargePayment (+6 more)
 
 ### Community 106 - "spring"
 Cohesion: 0.29
@@ -670,12 +675,12 @@ Cohesion: 0.10
 Nodes (20): runs-on, steps, jobs, build, name, on, pull_request, push (+12 more)
 
 ### Community 109 - "org.springframework.boot.autoconfigure.SpringBootApplication"
-Cohesion: 0.14
-Nodes (9): Cập nhật cho mục "Chưa kiểm khi viết kế hoạch" (mục đó giữ nguyên văn bản), Teeth (measured; each file was restored from a saved copy; for the tracked files `git diff -- <file>` was empty afterwards, for the untracked provider test (the `wrong-topic` row) and the untracked pact the restore was checked by the later green runs and by `cmp` against a saved copy), BookingApplication, EventCatalogApplication, GatewayApplication, NotificationApplication, PaymentApplication, RealtimeApplication (+1 more)
+Cohesion: 0.17
+Nodes (6): EventCatalogApplication, GatewayApplication, NotificationApplication, PaymentApplication, RealtimeApplication, SeatInventoryApplication
 
 ### Community 110 - "InventoryException"
-Cohesion: 0.05
-Nodes (14): CatalogEventNotFoundException, CatalogUnavailableException, EventNotOpenException, HoldAlreadyConfirmedException, HoldExpiredException, HoldIdReusedException, HoldNotFoundException, InvalidSeatRequestException (+6 more)
+Cohesion: 0.07
+Nodes (11): CatalogEventNotFoundException, CatalogUnavailableException, EventNotOpenException, HoldAlreadyConfirmedException, HoldExpiredException, HoldIdReusedException, HoldNotFoundException, InvalidSeatRequestException (+3 more)
 
 ### Community 111 - "payment"
 Cohesion: 0.29
@@ -686,28 +691,36 @@ Cohesion: 0.21
 Nodes (11): Cổng kiểm image từ cây sạch đã commit (measured), Hai commit cho một task, Lệch so với kế hoạch (Task 1), Răng (a): bỏ `unique (owner, idempotency_key)` khỏi V1 (measured), Răng (b): bỏ dòng `COPY services/booking/pom.xml` khỏi Dockerfile của gateway (measured, chỉ trong `/tmp/tp-4b2/gate`), Số đo (measured, `bash /tmp/tp-4b2/bg.sh t1 -pl services/booking -am test`), Task 1 – Khung module booking và đóng gói cho CI (2026-12-27), Test đỏ trước (measured) (+3 more)
 
 ### Community 113 - "ADR 0009 – Phase 4b-1 deviations and measured results"
-Cohesion: 0.12
-Nodes (16): ADR 0009 – Phase 4b-1 deviations and measured results, Bộ test và verify (Task 8 Step 5), Chưa kiểm hoặc đã biết nhưng không sửa, Kết luận phase 4b-1 (2026-12-26), Lần chạy CI đầu tiên của PR #3 (2026-12-26), Lệch so với ADR 0008 (đã ghi ở từng Task, tóm tắt), Lệch so với kế hoạch ở Task 8 (đã sửa tại chỗ, thay đổi nhỏ nhất), Task 0 – Mốc test và môi trường (2026-12-26, JDK 25.0.5, mvn -B test) (+8 more)
+Cohesion: 0.11
+Nodes (19): ADR 0009 – Phase 4b-1 deviations and measured results, F1 – amountMinor không phải số nguyên bị cắt hoặc ép kiểu thay vì bị từ chối, F2 – trường chẩn đoán sai kiểu JSON làm chết cả lệnh, F3 – một dòng PENDING hỏng chặn completer cho mọi dòng sau nó, F4 – lệnh vào DLT không để lại dòng WARN hay ERROR nào, F5 – bản sao Bounded.text của payment cắt giữa cặp surrogate, Lần chạy CI đầu tiên của PR #3 (2026-12-26), Những gì reviewer KHÔNG thử, và lần sửa này cũng không thử (+11 more)
+
+### Community 114 - "Subscription"
+Cohesion: 0.13
+Nodes (7): Deviations from the plan, and decisions where it is silent, Stress test (`StreamHubStressTest`, 20 repetitions per run, each on a new hub), StreamEvent, Resync, Subscription, MutableClock, SubscriptionTest
 
 ### Community 115 - "package.json"
 Cohesion: 0.09
 Nodes (29): jsdom, oxlint, @pact-foundation/pact, @testing-library/jest-dom, @testing-library/user-event, @types/node, @types/react, @types/react-dom (+21 more)
 
 ### Community 116 - ".create"
-Cohesion: 0.29
-Nodes (3): CreateEventCommand, EventDetail, VenueRef
+Cohesion: 0.18
+Nodes (5): CreateEventCommand, EventDetail, VenueRef, CreateEventRequest, EventServiceTest
 
 ### Community 117 - "StreamIT"
-Cohesion: 0.11
-Nodes (12): Counts and logs (measured), J1: only GET opens a stream (B-F4), J2: a client that stops reading loses its thread and connection within 10 s (B-F5), J5: documentation (B-F6, B-F7, B-F8), J6: gitleaks (B-F1, CI), Live check (the one authorised controller action; measured, one run), Not verified in Fix J, Sửa sau phản biện 5a (Java) (+4 more)
+Cohesion: 0.10
+Nodes (13): Counts and logs (measured), J1: only GET opens a stream (B-F4), J2: a client that stops reading loses its thread and connection within 10 s (B-F5), J5: documentation (B-F6, B-F7, B-F8), J6: gitleaks (B-F1, CI), Live check (the one authorised controller action; measured, one run), Not verified in Fix J, Sửa sau phản biện 5a (Java) (+5 more)
+
+### Community 118 - "autowired"
+Cohesion: 0.04
+Nodes (5): Capture, HttpTest, NotificationIntegrationTest, CompleterSchedulerTest, Capture
 
 ### Community 120 - "MailSender"
-Cohesion: 0.13
-Nodes (5): MailSender, TicketMail, FailingMailSender, LoggingMailSender, SendersTest
+Cohesion: 0.12
+Nodes (13): MailSender, FailMode, ALWAYS, EVERY_NTH, NONE, SendResult, Delivered, Refused (+5 more)
 
 ### Community 121 - "EventDetailPage.test.tsx"
-Cohesion: 0.06
-Nodes (58): Task 5: Booking page, panel, cancel control, routes (L), oidc-client-ts, react, react-dom, react-router, dependencies, oidc-client-ts@^3.5.0, react@^19.3.1 (+50 more)
+Cohesion: 0.05
+Nodes (71): Decisions, Lệch so với kế hoạch (bảng tổng hợp; chi tiết ở mục từng Task), Task 5: Booking page, panel, cancel control, routes (L), Types and files, Task 8: Seat state, useSeatMap, EventDetailPage (L), oidc-client-ts, react, react-dom (+63 more)
 
 ### Community 122 - "SagaRunnerLoggingTest"
 Cohesion: 0.19
@@ -717,17 +730,13 @@ Nodes (3): SagaRunnerLoggingTest, LockedBooking, SagaSamples
 Cohesion: 0.12
 Nodes (16): Conventions for every task, Task 0: ADR 0014 skeleton and baseline, Task 10: Message pact booking to notification, Task 12: Compose, the first start and mailpit, Task 14: scripts/verify-phase5b.sh, Task 15: Documents and the final gate, Task 16: Review gates before the merge, Task 1: Module skeleton (+8 more)
 
-### Community 125 - "org.junit.jupiter.params.ParameterizedTest"
-Cohesion: 0.08
-Nodes (13): Chưa kiểm (Task 4), Các chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout` từ index, `git diff --stat` của tệp đó rỗng; mọi tệp mới đã `git add` trước khi đột biến; không có đột biến d), Số đo (measured, `bash /tmp/tp-4b2/bg.sh t4full2 -pl services/booking -am test`, chạy SAU mọi đột biến và sau khi `git diff` rỗng; `t4full1` trước các đột biến ra cùng các con số trừ một test thêm sau đó: booking 337, không 338), Task 4 – Nhận trả lời: listener, handler, topic và sự kiện cuối (2026-12-27), Test đỏ trước (measured), FailureReply, BookingKafkaTest (+5 more)
-
-### Community 126 - "PaymentCommandHandlerTest"
-Cohesion: 0.16
-Nodes (5): Sự kiện khác (từ đọc code, ngoài spike), PaymentCommandHandler, PaymentCommandHandlerTest, SeatsConfirmedReply, SeatsReleasedReply
+### Community 125 - "ReplyHandlerTest"
+Cohesion: 0.20
+Nodes (3): Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout` từ index, `git diff --stat` của tệp đó rỗng; mọi tệp mới đã `git add` trước khi đột biến; không có đột biến d), Test đỏ trước (measured), ReplyHandlerTest
 
 ### Community 128 - "realtime.spec.ts"
 Cohesion: 0.03
-Nodes (49): Bộ đếm ngược so với hạn thanh toán thật (measured, một lần chạy thăm dò; tệp thăm dò đã xóa), Chưa kiểm (Task 7), Hành vi thật của trình duyệt (measured; lần đầu các đường này chạy trên stack thật), Lệch so với kế hoạch (Task 7), Task 7 – Luồng Playwright (xác nhận, từ chối, hủy) và ba ảnh bằng chứng (2026-12-27, nhánh feat/phase4c-ui), Xanh (measured), Đỏ trước (measured), Ảnh bằng chứng (measured; đã mở từng ảnh bằng công cụ Read) (+41 more)
+Nodes (48): Bộ đếm ngược so với hạn thanh toán thật (measured, một lần chạy thăm dò; tệp thăm dò đã xóa), Chưa kiểm (Task 7), Hành vi thật của trình duyệt (measured; lần đầu các đường này chạy trên stack thật), Lệch so với kế hoạch (Task 7), Task 7 – Luồng Playwright (xác nhận, từ chối, hủy) và ba ảnh bằng chứng (2026-12-27, nhánh feat/phase4c-ui), Teeth (measured), Xanh (measured), Đỏ trước (measured) (+40 more)
 
 ### Community 129 - ".await"
 Cohesion: 0.22
@@ -738,44 +747,44 @@ Cohesion: 0.20
 Nodes (10): name, enabled, filter, enabled, formcontent, multipart, spring, application (+2 more)
 
 ### Community 131 - "TicketWireTest"
-Cohesion: 0.19
+Cohesion: 0.20
 Nodes (3): RawHttp, Reply, TicketWireTest
 
-### Community 132 - "Reason"
-Cohesion: 0.13
-Nodes (13): InvalidRequest, Reason, BODY_NOT_OBJECT, EVENT_ID, KEY_MISSING, KEY_VALUE, MALFORMED, SEAT_COUNT (+5 more)
+### Community 132 - "com.tngtech.archunit.lang.ArchRule"
+Cohesion: 0.22
+Nodes (5): ArchitectureTest, ArchitectureTest, ArchitectureTest, ArchitectureTest, ArchitectureTest
 
 ### Community 133 - "SeatCommandHandlerTest"
-Cohesion: 0.26
-Nodes (6): Chưa kiểm (Task 7a), Chạy pact nhiều lần (measured), Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 7b và Task 10 tham chiếu), Task 7a – Message Pact: booking đọc trả lời của seat-inventory và payment (2026-12-27), Test đỏ trước (measured), SeatCommandHandlerTest
-
-### Community 134 - "booking/ArchitectureTest.java"
-Cohesion: 0.08
-Nodes (7): ArchitectureTest, ArchitectureTest, ArchitectureTest, ArchitectureTest, ArchitectureTest, ArchitectureTest, ArchitectureTest
+Cohesion: 0.33
+Nodes (3): Chỗ kế hoạch không chạy được hoặc để ngỏ; sửa nhỏ nhất (đánh số để Task 7b và Task 10 tham chiếu), BookingRef, SeatCommandHandlerTest
 
 ### Community 136 - "booking"
 Cohesion: 0.20
 Nodes (10): booking, confirm-reply-timeout, currency, hold-reply-timeout, max-attempts, max-seats, payment-margin, payment-timeout (+2 more)
 
 ### Community 137 - "SagaInput"
-Cohesion: 0.06
-Nodes (52): 1. Chia kế hoạch, 2. Ngân sách bộ nhớ (đo 2026-12-22), 3. Quyết định mở của ADR 0006, 4. payment (4b-1), 5. booking (4b-2): saga, 6. Khởi động và topic của service khác, 7. Message Pact (4b-2), 8. Đưa phần dùng chung lên libs/messaging (4b-1) (+44 more)
+Cohesion: 0.11
+Nodes (34): 4. payment (4b-1), Errata 4b-2, Bộ nhớ (measured; bảng đầy đủ ở `docs/runbooks/resource-baseline.md`, mục `## booking (phase 4b-2)`), Chưa kiểm (Task 9), Hai lần chạy liên tiếp của bản cuối (measured), Lần khởi động đầu của booking (measured; chụp một lần, không lặp lại được vì group `booking` đã commit offset), Lệch so với kế hoạch (Task 9), Phát hiện, việc đã làm, việc còn mở (+26 more)
 
 ### Community 138 - "org.testcontainers.postgresql.PostgreSQLContainer"
-Cohesion: 0.13
-Nodes (8): TestcontainersConfig, TestcontainersConfig, AnyBearerIsAJwt, RecordingSender, TestcontainersConfig, TestcontainersConfig, SmallSendBuffer, TestcontainersConfig
+Cohesion: 0.14
+Nodes (5): TestcontainersConfig, TestcontainersConfig, TestcontainersConfig, TestcontainersConfig, TestcontainersConfig
 
-### Community 139 - "inventory/web/ProblemAdvice.java"
-Cohesion: 0.17
-Nodes (4): InvalidReferenceException, NotFoundException, ProblemAdvice, ProblemAdvice
+### Community 139 - "openSeatStream"
+Cohesion: 0.19
+Nodes (17): Deviations from the plan, and decisions where it is silent, Handoff to Task 8 (requirements the hook must meet; nothing here is built yet), Not verified in Task 7, Red run (measured), Requirements carried from Tasks 5 and 6, and where they are enforced, Task 7, Teeth (measured; the new files were `git add`ed first, because `git diff` of an untracked file is always empty; after every mutation the file was written back from the text read before and `git diff --stat` on it was empty), Phía web (+9 more)
+
+### Community 140 - ".create"
+Cohesion: 0.23
+Nodes (3): BookingController, BookingView, CreateBookingRequest
 
 ### Community 141 - "properties"
 Cohesion: 0.20
 Nodes (10): producer, acks, batch-size, buffer-memory, properties, delivery.timeout.ms, enable.idempotence, linger.ms (+2 more)
 
 ### Community 143 - "DeadlineService"
-Cohesion: 0.17
-Nodes (7): DeadlineScheduler, DeliveryService, DeliveryScheduler, PaymentCompleter, PaymentReplyPublisher, CompleterScheduler, SweeperScheduler
+Cohesion: 0.19
+Nodes (6): DeadlineScheduler, MessagingWiring, CompleterScheduler, MessagingWiring, MessagingWiring, SweeperScheduler
 
 ### Community 144 - "management"
 Cohesion: 0.22
@@ -786,16 +795,16 @@ Cohesion: 0.25
 Nodes (7): messaging, relay, ack-timeout, batch-size, poll-interval, server, port
 
 ### Community 146 - "org.jooq.DSLContext"
-Cohesion: 0.09
-Nodes (16): ADR 0005: Phase 3 deviations from the plan, Adversarial review fixes (post phase 3), Known, deferred (not fixed here), Rendered hold statement (evidence for the CTE FOR UPDATE form), SeatRepository.unavailable takes holdId, Task 12: close-out, Task 2: hold, Task 5: concurrency tests (+8 more)
+Cohesion: 0.12
+Nodes (4): Task 5: seat-inventory nối vào thư viện: hạ tầng, cổng sự kiện ghế, facts, HoldRepository, SeatRepository, SeatRow
 
 ### Community 147 - "consumer"
 Cohesion: 0.25
 Nodes (8): auto-offset-reset, enable-auto-commit, group-id, max-poll-records, properties, consumer, fetch.max.bytes, max.partition.fetch.bytes
 
 ### Community 148 - "PrivacyTest"
-Cohesion: 0.15
-Nodes (11): NotificationProperties, Delivery, FailMode, ALWAYS, EVERY_NTH, NONE, Mail, MailSenderConfig (+3 more)
+Cohesion: 0.19
+Nodes (7): Task 7: SMTP sender, NotificationProperties, Delivery, Mail, MailSenderConfig, NotificationPropertiesTest, TestProperties
 
 ### Community 149 - "kafka"
 Cohesion: 0.29
@@ -814,56 +823,48 @@ Cohesion: 0.40
 Nodes (5): deadline, batch, enabled, interval, retry-delay
 
 ### Community 153 - "org.springframework.web.bind.annotation.GetMapping"
-Cohesion: 0.07
-Nodes (7): BookingController, CreateBookingRequest, EventController, TicketService, TicketController, TicketView, InventoryController
+Cohesion: 0.11
+Nodes (5): EventController, TicketService, TicketController, TicketView, InventoryController
 
 ### Community 154 - "Task 4"
-Cohesion: 0.16
-Nodes (15): Design as built, Deviations from the plan, and decisions where it is silent, Deviations from the plan and findings, Findings that are not fixed (for the controller), Not verified in Task 1, Not verified in Task 4, Notes for Task 5, Red run (measured) (+7 more)
-
-### Community 155 - "StreamHub"
-Cohesion: 0.14
-Nodes (9): Design as built, Deviations from the plan, and decisions where it is silent, Not verified in Task 3, Red run (measured), Stress test (`StreamHubStressTest`, 20 repetitions per run, each on a new hub), Task 3, StreamClosed, StreamHub (+1 more)
+Cohesion: 0.11
+Nodes (23): ADR 0013 – Phase 5a deviations and measured results, Deviations from the plan, and decisions where it is silent, Deviations from the plan and findings, Deviations from the plan and the brief, and decisions where they were silent, Findings that are not fixed (for the controller), J4: a topic that gains partitions closes the streams (B-F3), Not verified, Not verified in Task 1 (+15 more)
 
 ### Community 156 - "StreamAuthTest"
-Cohesion: 0.18
-Nodes (10): Behaviour as built, Deviations from the plan, and decisions where it is silent, Measured numbers (one machine, loopback, heartbeat 300 ms, one subscriber; not production figures), Red runs (measured), Task 5, Phía server, StreamClosedLogTest, FailureTest (+2 more)
+Cohesion: 0.13
+Nodes (14): Behaviour as built, Deviations from the plan, and decisions where it is silent, Measured numbers (one machine, loopback, heartbeat 300 ms, one subscriber; not production figures), Red runs (measured), Task 5, Teeth (measured; each file restored from the text read before the mutation, `git diff --stat` of the file empty afterwards; run with `-Dtest=<class>`), Phía server, KafkaConsumerConfig (+6 more)
 
 ### Community 157 - "BookingEventHandlerTest"
 Cohesion: 0.23
 Nodes (4): Task 4: consumer of booking.events, BookingEventHandlerTest, BookingEventsKafkaTest, EventJson
 
-### Community 160 - ".json"
-Cohesion: 0.25
-Nodes (3): Số đo (measured, `bash /tmp/tp-4b2/bg.sh t5full3 -pl services/booking -am test`, chạy SAU mọi đột biến (kể cả p và r) và sau khi sửa hai test bearer, mọi tệp đã `git add`, không có thay đổi chưa stage; `t5full1` và `t5full2` trước đó ra 62 và 451, 62 và 452), InputLimitsTest, Case
+### Community 158 - "README.md"
+Cohesion: 0.17
+Nodes (7): Bản đồ tới code, Chứng cứ, Giai đoạn 5a: ghế đổi theo thời gian thực qua SSE, Giới hạn trung thực, Hợp đồng của luồng, Luồng: mở luồng, snapshot, delta, Vị trí trong hệ thống
 
 ### Community 161 - "NotificationRepository.java"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (5): Claimed, NotificationRepository, DueNotification, OwnedTicket, NotificationRepositoryTest
 
 ### Community 162 - "useSeatMap.ts"
-Cohesion: 0.06
-Nodes (59): Behaviour as built, Consequences and what was not verified, Deviations from the brief and decisions where it was silent, Deviations from the plan, and decisions where it is silent, Handoff to Task 10 and Task 12, Live check (optional, measured, one run, one machine), Not verified in Task 8, Red runs (measured) (+51 more)
+Cohesion: 0.07
+Nodes (62): Task 9: UI seat status and polling, Behaviour as built, Consequences and what was not verified, Deviations from the brief and decisions where it was silent, Deviations from the plan, and decisions where it is silent, Gates (measured, final tree, 2026-12-28), Handoff to Task 10 and Task 12, Live check (optional, measured, one run, one machine) (+54 more)
 
-### Community 164 - "ADR 0013 – Phase 5a deviations and measured results"
-Cohesion: 0.09
-Nodes (22): ADR 0013 – Phase 5a deviations and measured results, Counts (measured), Deviations from the plan, Deviations from the plan and the brief, and decisions where it was silent, Deviations from the plan and the brief, and decisions where they were silent, Disk (measured, `df -h`), Latency (measured, same host, ms, UI path through the gateway), Memory baseline (measured, one `docker stats --no-stream` sample, the Task 12 "before") (+14 more)
+### Community 164 - "Task 0"
+Cohesion: 0.29
+Nodes (7): Counts (measured), Deviations from the plan, Disk (measured, `df -h`), Memory baseline (measured, one `docker stats --no-stream` sample, the Task 12 "before"), Polling baseline (measured, n = 3, F7 repeated in this tree), Ports and containers (measured, `docker ps`), Task 0
 
 ### Community 165 - "ADR 0003: Phase 2 deviations from the plan"
-Cohesion: 0.15
-Nodes (12): ADR 0003: Phase 2 deviations from the plan, Checked "unverified" items (no change needed), Hoãn có chủ ý sau review, Task 10: testing-library cleanup, Task 12: ApiError without parameter properties, Task 15: workflow branch filter, Task 16: Pact, Task 17: event-catalog heap cap (+4 more)
+Cohesion: 0.12
+Nodes (16): ADR 0003: Phase 2 deviations from the plan, Checked "unverified" items (no change needed), Hoãn có chủ ý sau review, Lint (oxlint), Other review fixes (no deviation from the plan), Pact check in web.yml, Review fixes, Task 10: testing-library cleanup (+8 more)
 
 ### Community 166 - "Mode"
 Cohesion: 0.18
 Nodes (7): FakeSmtpServer, Mode, ACCEPT, DATA_UNCONFIRMED, QUIT_SILENT, REJECT_RECIPIENT, SILENT
 
-### Community 167 - "BookingEventsPactVerificationTest"
-Cohesion: 0.20
-Nodes (3): Confirmed, OutboxBookingOutbox, BookingEventsPactVerificationTest
-
-### Community 168 - "dev.ticketpool.realtime.app.StreamHub"
+### Community 169 - "PaymentMessages"
 Cohesion: 0.16
-Nodes (3): RealtimeProperties, StreamConfig, StreamShutdown
+Nodes (6): Bounded, PaymentMessages, BookingRef, Failure, PaymentRefundedReply, PaymentSucceededReply
 
 ### Community 171 - "TicketPool"
 Cohesion: 0.17
@@ -877,45 +878,45 @@ Nodes (3): RawHttp, Reply, WireEdgeTest
 Cohesion: 0.22
 Nodes (8): Bản đồ tới code, Chứng cứ và giới hạn (đo thật, ADR 0007), Giai đoạn 4a: nền thông điệp và seat-inventory qua Kafka, Khởi động và bộ nhớ, Một lệnh đi qua hệ thống, Phân tầng trong seat-inventory, Relay: lệch có chủ ý khỏi spec 4.5, Sweeper
 
-### Community 174 - ".send"
-Cohesion: 0.19
-Nodes (5): Task 7: SMTP sender, Task 9: the address leaves by mail and by nothing else (C6), Delivered, Refused, SmtpMailSenderTest
-
 ### Community 175 - "BookingException"
-Cohesion: 0.11
-Nodes (5): BookingException, InvalidToken, KeyReused, NotCancellable, NotFound
+Cohesion: 0.07
+Nodes (18): BookingException, InvalidRequest, InvalidToken, KeyReused, NotCancellable, NotFound, Reason, BODY_NOT_OBJECT (+10 more)
 
 ### Community 176 - "org.springframework.context.annotation.Bean"
-Cohesion: 0.19
+Cohesion: 0.25
 Nodes (3): BookingTopicsConfig, PaymentTopicsConfig, SeatTopicsConfig
 
 ### Community 177 - "Task 6"
-Cohesion: 0.16
-Nodes (10): Lệch so với kế hoạch (Task 8), Controller action: build and recreate (measured), Live check through the gateway (measured, one run; event id masked), Not verified in Task 6, Red run (measured), Task 5 concerns, as seen through the gateway, Task 6, Teeth (measured; the changed files were staged first, so `git diff` proves the restore; `git status` shows only the intended files afterwards) (+2 more)
+Cohesion: 0.21
+Nodes (8): Controller action: build and recreate (measured), Live check through the gateway (measured, one run; event id masked), Not verified in Task 6, Red run (measured), Task 5 concerns, as seen through the gateway, Task 6, Teeth (measured; the changed files were staged first, so `git diff` proves the restore; `git status` shows only the intended files afterwards), RealtimeRouteSecurityTest
 
 ### Community 178 - "notification.yml"
 Cohesion: 0.05
 Nodes (41): runs-on, steps, jobs, build, name, on, pull_request, push (+33 more)
 
+### Community 179 - "PaymentIntegrationTest"
+Cohesion: 0.40
+Nodes (3): Task 3: BookingRepository, LockedBooking và cổng outbox duy nhất (L, PR A), MessagingSchemaDriftTest, PaymentIntegrationTest
+
 ### Community 180 - "au.com.dius.pact.consumer.junit5.PactTestFor"
 Cohesion: 0.06
 Nodes (10): Chạy pact nhiều lần (measured), Số đo (measured), PaymentReplyPactTest, ReplyPacts, SeatInventoryReplyPactTest, BookingEventsPactTest, BookingCommandsPactTest, SeatFactsPactTest (+2 more)
 
+### Community 182 - ".sweepOnce"
+Cohesion: 0.38
+Nodes (3): Task 7 – Sweeper và race với confirm, Red and green (measured), SweeperTest
+
 ### Community 183 - "EmailAddress"
-Cohesion: 0.11
-Nodes (11): ConfirmedBooking, DeliveryState, FAILED, NO_RECIPIENT, PENDING, SENT, EmailAddress, Ticket (+3 more)
+Cohesion: 0.13
+Nodes (10): ConfirmedBooking, DeliveryState, FAILED, NO_RECIPIENT, PENDING, SENT, EmailAddress, Ticket (+2 more)
 
 ### Community 184 - "MessagingConfiguration"
-Cohesion: 0.13
-Nodes (7): Inbox, KafkaOutboxPublisher, MessagingConfiguration, OutboxPublisher, PublishFailedException, OutboxRelay, Row
+Cohesion: 0.08
+Nodes (11): 8. Đưa phần dùng chung lên libs/messaging (4b-1), EnvelopeCodec, Inbox, KafkaOutboxPublisher, MessagingConfiguration, OutboxPublisher, PublishFailedException, OutboxRelay (+3 more)
 
 ### Community 185 - "EventService"
-Cohesion: 0.16
-Nodes (4): EventService, EventRepository, SectionRepository, VenueRepository
-
-### Community 186 - "PaymentService.java"
-Cohesion: 0.09
-Nodes (7): LenientTextDeserializer, Text, Bounded, OutboxPaymentReplyPublisher, Failure, PaymentRefundedReply, PaymentSucceededReply
+Cohesion: 0.14
+Nodes (5): EventService, EventRepository, SectionRepository, VenueRepository, IntegrationTest
 
 ### Community 187 - "Tự rà soát"
 Cohesion: 0.20
@@ -925,89 +926,69 @@ Nodes (9): 1. Phủ ADR 0008 (mỗi yêu cầu có task và bằng chứng), 2. 
 Cohesion: 0.12
 Nodes (15): image, mem_limit, ports, profiles, user, name, image, mem_limit (+7 more)
 
-### Community 189 - "PaymentRepository"
-Cohesion: 0.09
-Nodes (13): Vì sao đúng một lần và vì sao không tính tiền hai lần, ChargeRequest, Payment, PaymentOutcome, Failed, Pending, Refunded, Succeeded (+5 more)
+### Community 189 - ".charge"
+Cohesion: 0.27
+Nodes (7): Vì sao đúng một lần và vì sao không tính tiền hai lần, ChargeRequest, Payment, PaymentOutcome, Failed, Pending, PaymentConcurrencyTest
 
 ### Community 190 - "Resource baseline (phase 1)"
 Cohesion: 0.22
 Nodes (9): booking (phase 4b-2), Concurrency test timing (not a throughput measurement), event-catalog memory (phase 2), Full core stack after phase 2 (measured), payment (phase 4b-1), realtime and gateway under 1000 streams (phase 5a), Resource baseline (phase 1), seat-inventory memory (phase 3) (+1 more)
 
 ### Community 191 - "PaymentFailure"
-Cohesion: 0.09
-Nodes (13): PaymentDecision, Verdict, PaymentFailure, CARD_DECLINED, INVALID_PAYMENT_REQUEST, INVALID_PAYMENT_TOKEN, PAYMENT_ID_REUSED, PAYMENT_VOIDED (+5 more)
+Cohesion: 0.12
+Nodes (11): PaymentDecision, Verdict, PaymentFailure, CARD_DECLINED, INVALID_PAYMENT_REQUEST, INVALID_PAYMENT_TOKEN, PAYMENT_ID_REUSED, PAYMENT_VOIDED (+3 more)
 
 ### Community 192 - "RoutesTest"
-Cohesion: 0.13
-Nodes (14): Bộ nhớ (measured một mẫu, chưa phải phép đo của Task 9), Chưa kiểm khi viết kế hoạch (chép từ mục cuối của kế hoạch; nhãn plan (not re-run here) cho tới khi một mục Task ở trên đo lại), Chưa kiểm (Task 8), Cấu hình Compose (measured; chạy trong shell mới, không in `config` vì có giá trị từ `.env`), Image (measured), Mã trạng thái khi upstream từ chối kết nối (measured), Qua gateway (measured, `curl`, token `alice` từ Keycloak, id ngẫu nhiên `242d3f51-0650-4e72-8a53-a2054f472b37`), Răng (measured) (+6 more)
-
-### Community 193 - "SeatFactsTest"
-Cohesion: 0.30
-Nodes (3): Task 5 – seat-inventory nối vào thư viện, facts, MessagingSchemaDriftTest, SeatFactsTest
+Cohesion: 0.11
+Nodes (16): Bộ nhớ (measured một mẫu, chưa phải phép đo của Task 9), Chưa kiểm (Task 8), Cấu hình Compose (measured; chạy trong shell mới, không in `config` vì có giá trị từ `.env`), Image (measured), Lệch so với kế hoạch (Task 8), Mã trạng thái khi upstream từ chối kết nối (measured), Qua gateway (measured, `curl`, token `alice` từ Keycloak, id ngẫu nhiên `242d3f51-0650-4e72-8a53-a2054f472b37`), Răng (measured) (+8 more)
 
 ### Community 194 - "Giai đoạn 4c: giao diện giữ ghế và thanh toán"
 Cohesion: 0.12
 Nodes (13): Bản đồ component và hook, Bản đồ tới code, Chứng cứ, Giai đoạn 4c: giao diện giữ ghế và thanh toán, Giới hạn trung thực, Hủy, Luồng thẻ bị từ chối, Luồng đường vui: chọn ghế tới "Đặt chỗ thành công" (+5 more)
 
 ### Community 196 - "org.apache.kafka.clients.consumer.ConsumerRecord"
-Cohesion: 0.22
+Cohesion: 0.27
 Nodes (3): Not verified in Task 5, DegradingDeadLetterRecoverer, Degraded
 
 ### Community 197 - "BookingViewTest"
 Cohesion: 0.23
 Nodes (8): Chưa kiểm và ghi chú cho task sau (Task 1), Lỗi và chỗ lệch của kế hoạch, chỉ báo cáo (không sửa kế hoạch), Số đo toàn module (measured, `bash /tmp/tp-4b2/bg.sh t4c1 -pl services/booking -am verify`), Task 1 – Lộ `holdExpiresAt` trong view booking (2026-12-27, JDK 25.0.5.1, nhánh feat/phase4c-ui), Teeth (measured), Test đỏ trước (measured, `t4c1-red`), Xanh (measured, `t4c1-green`), BookingViewTest
 
-### Community 198 - "JwtRoleWiringTest"
-Cohesion: 0.33
-Nodes (3): Task 1: Khung module booking và đóng gói cho CI (M, PR A), JwtRoleWiringTest, FakeKeycloak
-
-### Community 199 - "SagaInvariantsTest"
-Cohesion: 0.28
-Nodes (3): Lỗ hổng của chính test này, đo trước khi sửa (measured), SagaInvariantsTest, Step
-
 ### Community 200 - "Event"
-Cohesion: 0.21
-Nodes (5): Event, EventStatus, DRAFT, PUBLISHED, Venue
+Cohesion: 0.12
+Nodes (8): EventLayout, RowLayout, SectionLayout, Event, EventStatus, DRAFT, PUBLISHED, Venue
 
-### Community 203 - "Tasks"
-Cohesion: 0.18
-Nodes (11): Task 0: Baselines and ADR 0013 skeleton (S), Task 10: Playwright flows (M), Task 11: verify-phase5a.sh (S), Task 12: Memory gate, docs, ADR 0013, final gate (M), Task 1: Module skeleton (M), Task 2: Fact mapping and SSE frames (M), Task 3: Subscription and StreamHub (M), Task 4: Kafka fact consumer (L) (+3 more)
+### Community 203 - "ADR 0007 – Phase 4a deviations and measured results"
+Cohesion: 0.20
+Nodes (8): ADR 0007 – Phase 4a deviations and measured results, CI findings after first GitHub run, Sau review đối kháng (2026-12-21), Task 0 – Mốc test (2026-12-20, JDK 25.0.5, `mvn -B test`), Task 1 – Spike savepoint, Task 2 – Khung libs/messaging, đóng gói, envelope, Task 8 – Compose, chạy thật, đo bộ nhớ, SeatKey
 
 ### Community 204 - "BookingIntegrationTest"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (17): Chưa kiểm (Task 6), Chưa kiểm (Task 7b), Consumer (measured, `npm run test:pact`), Cổng (measured), Cổng web (measured), e2e và số đo trên trình duyệt, Lệch so với kế hoạch (Task 6), Lệch so với yêu cầu của người điều phối và kế hoạch (+9 more)
 
-### Community 206 - "Giai đoạn 4b-2 – booking service Implementation Plan"
-Cohesion: 0.06
-Nodes (46): Sau review đối kháng (2026-12-21), Task 8 – Compose, chạy thật, đo bộ nhớ, Vị trí trong hệ thống, Bảng phủ spec (ADR 0008 mục 5 đến 9 và phần đề bài yêu cầu), Cấu hình `booking.*` (from-ADR 0008 mục 3 và 5; tên khóa là plan), Cấu trúc file (package gốc `dev.ticketpool.booking`; mọi đường dẫn từ gốc repo), Danh sách task và kích thước, Giai đoạn 4b-2 – booking service Implementation Plan (+38 more)
-
-### Community 209 - "PactVerificationTest"
+### Community 205 - "ADR 0008 – Giai đoạn 4b: payment và booking saga (thiết kế chi tiết)"
 Cohesion: 0.18
-Nodes (8): Byte-for-byte regeneration (measured), Counts (measured), Existing provider verifications do not see the new pact (measured), Finding: the existing comment on topics is wrong in this tree (measured), Not verified in Task 9, Task 9, PactVerificationTest, AcceptAnyToken
+Nodes (11): 1. Chia kế hoạch, 2. Ngân sách bộ nhớ (đo 2026-12-22), 3. Quyết định mở của ADR 0006, 5. booking (4b-2): saga, 6. Khởi động và topic của service khác, 7. Message Pact (4b-2), 9. Kiểm chứng, ADR 0008 – Giai đoạn 4b: payment và booking saga (thiết kế chi tiết) (+3 more)
 
-### Community 210 - "Giai đoạn 5a: ghế đổi theo thời gian thực qua SSE"
-Cohesion: 0.29
-Nodes (7): Bản đồ tới code, Chứng cứ, Giai đoạn 5a: ghế đổi theo thời gian thực qua SSE, Giới hạn trung thực, Hợp đồng của luồng, Luồng: mở luồng, snapshot, delta, Vị trí trong hệ thống
+### Community 206 - "Giai đoạn 4b-2 – booking service Implementation Plan"
+Cohesion: 0.07
+Nodes (43): Vị trí trong hệ thống, Bảng phủ spec (ADR 0008 mục 5 đến 9 và phần đề bài yêu cầu), Cấu hình `booking.*` (from-ADR 0008 mục 3 và 5; tên khóa là plan), Cấu trúc file (package gốc `dev.ticketpool.booking`; mọi đường dẫn từ gốc repo), Danh sách task và kích thước, Giai đoạn 4b-2 – booking service Implementation Plan, Hợp đồng dữ liệu dùng chung (từ ADR 0008 mục 5 trừ khi ghi khác; mọi đoạn code dưới đây là **plan, chưa biên dịch**), `LockedBooking` – cách duy nhất để ghi outbox (plan) (+35 more)
+
+### Community 209 - "SeatFactsPactVerificationTest"
+Cohesion: 0.23
+Nodes (7): Byte-for-byte regeneration (measured), Counts (measured), Existing provider verifications do not see the new pact (measured), Finding: the existing comment on topics is wrong in this tree (measured), Not verified in Task 9, Task 9, SeatFactsPactVerificationTest
 
 ### Community 211 - "SeatStatus"
 Cohesion: 0.40
 Nodes (4): SeatStatus, AVAILABLE, HELD, SOLD
 
-### Community 212 - "Sau Task 5: danh tính của người gọi bị chặn ở biên, và hai quyết định của người điều phối (commit `fix(booking): bound the caller identity taken from the token`)"
-Cohesion: 0.15
-Nodes (5): Sau Task 5: danh tính của người gọi bị chặn ở biên, và hai quyết định của người điều phối (commit `fix(booking): bound the caller identity taken from the token`), Caller, RequestHash, RequestLimits, RequestHashTest
-
 ### Community 215 - "SseFramesTest"
-Cohesion: 0.11
-Nodes (12): Decisions where the plan is silent, and deviations, CloseReason, CLIENT, ERROR, OVERFLOW, RESTART, SHUTDOWN, TOKEN_EXPIRED (+4 more)
+Cohesion: 0.10
+Nodes (15): Decisions where the plan is silent, and deviations, Not verified in Task 2, Red run (measured), Task 2, CloseReason, CLIENT, ERROR, OVERFLOW (+7 more)
 
 ### Community 217 - "Tasks"
-Cohesion: 0.18
-Nodes (9): Task 0, Task 10: message pact booking -> notification, Task 11: gateway route, Task 12: Compose, the first start and mailpit, Task 1: module skeleton, Task 3: table and repository, Tasks, BookingEvents (+1 more)
-
-### Community 218 - "org.springframework.context.annotation.Configuration"
-Cohesion: 0.20
-Nodes (4): MessagingWiring, MessagingWiring, MessagingWiring, MessagingWiring
+Cohesion: 0.15
+Nodes (11): Task 0, Task 10: message pact booking -> notification, Task 11: gateway route, Task 12: Compose, the first start and mailpit, Task 13: "Xem vé" on the booking page, Task 1: module skeleton, Task 3: table and repository, Task 9: the address leaves by mail and by nothing else (C6) (+3 more)
 
 ### Community 220 - ".listPublished"
 Cohesion: 0.27
@@ -1018,36 +999,36 @@ Cohesion: 0.40
 Nodes (5): mem_limit, ports, profiles, restart, seat-inventory
 
 ### Community 222 - "Cấu trúc file"
-Cohesion: 0.22
-Nodes (9): Cấu trúc file, Task 0: Chuẩn bị và ADR 0009, Task 2: Khung module payment, Task 3: Miền thanh toán: quyết định, repository, service, Task 4: Nửa trả lời của messaging và PaymentCompleter, Task 5: Nửa nhận lệnh: handler, listener, test Kafka thật, Task 6: Đóng gói: Dockerfile, compose, workflow, Task 7: verify-phase4b1.sh và đo bộ nhớ (+1 more)
+Cohesion: 0.18
+Nodes (10): Cấu trúc file, Task 0: Chuẩn bị và ADR 0009, Task 2: Khung module payment, Task 3: Miền thanh toán: quyết định, repository, service, Task 4: Nửa trả lời của messaging và PaymentCompleter, Task 5: Nửa nhận lệnh: handler, listener, test Kafka thật, Task 6: Đóng gói: Dockerfile, compose, workflow, Task 7: verify-phase4b1.sh và đo bộ nhớ (+2 more)
 
-### Community 223 - "Sau review đối kháng 4b-1"
-Cohesion: 0.25
-Nodes (8): F1 – amountMinor không phải số nguyên bị cắt hoặc ép kiểu thay vì bị từ chối, F2 – trường chẩn đoán sai kiểu JSON làm chết cả lệnh, F3 – một dòng PENDING hỏng chặn completer cho mọi dòng sau nó, F4 – lệnh vào DLT không để lại dòng WARN hay ERROR nào, F5 – bản sao Bounded.text của payment cắt giữa cặp surrogate, Những gì reviewer KHÔNG thử, và lần sửa này cũng không thử, Sau review đối kháng 4b-1, Số đo cuối
+### Community 224 - "Task 10"
+Cohesion: 0.29
+Nodes (7): Deviations from the plan and the brief, and decisions where it was silent, Latency (measured, same host, ms, UI path through the gateway), Not verified, Per-test times (measured, list reporter, three full runs), Task 10, Teeth (measured; each mutation applied with an exact-string edit, the file restored with `git checkout --`, and `git diff -- <file>` empty afterwards: "diff lines: 0" was printed after every restore), What the spec does
 
 ### Community 225 - "Phase 5b – Notification Service Implementation Plan"
 Cohesion: 0.33
 Nodes (5): Decisions the implementer needs, Deviations found while planning, File structure, Phase 5b – Notification Service Implementation Plan, Spec sentences served
 
 ### Community 226 - ".open"
-Cohesion: 0.20
-Nodes (6): CatalogLayout, Row, Section, OpenSaleResult, OpenSaleService, OpenSaleServiceTest
+Cohesion: 0.22
+Nodes (4): Task 6: open sale, CatalogClient, Pact, OpenSaleResult, NewSeat, OpenSaleServiceTest
 
 ### Community 227 - "Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy)"
-Cohesion: 0.25
+Cohesion: 0.23
 Nodes (7): Lệch so với kế hoạch và ADR 0008; sửa nhỏ nhất (đánh số để Task sau và Task 10 tham chiếu), Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy), Task 5 – REST: tạo, đọc, hủy (2026-12-27), Test đỏ trước (measured), CreateBooking, BookingExceptionTest, CreateBookingTest
 
 ### Community 228 - ".read"
 Cohesion: 0.11
-Nodes (9): Task 2 – Khung libs/messaging, đóng gói, envelope, Task 5b – DLT de bản ghi lớn và traceId, Envelope, EnvelopeCodec, OutboxWriter, EnvelopeCodecTest, Money, Sample (+1 more)
+Nodes (4): EnvelopeCodecTest, Money, Sample, SeatsReleasedReply
 
 ### Community 229 - "CatalogClient"
-Cohesion: 0.26
+Cohesion: 0.29
 Nodes (3): CatalogClient, ClientConfigAccess, ClientConfig
 
 ### Community 230 - "org.slf4j.Logger"
-Cohesion: 0.07
-Nodes (14): MalformedMessageException, DeadlineService, ReplyService, SagaRunner, ReplyHandler, ReplyListener, BookingEventHandler, BookingEventListener (+6 more)
+Cohesion: 0.05
+Nodes (26): MalformedMessageException, DeadlineService, ReplyService, SagaRunner, OutboxBookingOutbox, ReplyHandler, ReplyListener, DeliveryService (+18 more)
 
 ### Community 232 - "ADR 0006 – Hợp đồng thông điệp và saga (giai đoạn 4)"
 Cohesion: 0.13
@@ -1061,9 +1042,9 @@ Nodes (12): auto-offset-reset, enable-auto-commit, group-id, max-poll-records, p
 Cohesion: 0.29
 Nodes (6): PaymentStatus, CHARGED, DECLINED, PENDING, REFUNDED, VOIDED
 
-### Community 235 - "OutboxRelayLoop"
-Cohesion: 0.36
-Nodes (3): Số đo (measured, `bash /tmp/tp-4b2/bg.sh t3full2 -pl services/booking -am test`, chạy SAU mọi đột biến và sau khi `git status --short` và `git diff --stat` đều rỗng; một lần chạy `t3full1` trước các đột biến ra cùng các con số), Spike B – topic của service khác chưa có lúc booking khởi động (measured-in-scratch), OutboxRelayLoop
+### Community 235 - "Giai đoạn 4b-1: payment service"
+Cohesion: 0.29
+Nodes (7): Bản đồ tới code, Chứng cứ (đo thật, chi tiết ở docs/adr/0009-phase4b1-deviations.md), Giai đoạn 4b-1: payment service, Giới hạn đã biết, Khởi động và bộ nhớ, Một lệnh Charge đi qua hệ thống, Vòng đời một dòng payment
 
 ### Community 237 - "Giai đoạn 1: nền tảng"
 Cohesion: 0.33
@@ -1074,8 +1055,8 @@ Cohesion: 0.20
 Nodes (10): name, enabled, filter, enabled, formcontent, multipart, spring, application (+2 more)
 
 ### Community 241 - "Tasks"
-Cohesion: 0.13
-Nodes (14): ADR 0014 – Phase 5b: deviations, measurements, limits, Baseline (Task 0, measured 2026-12-30, branch feat/phase5b-notification at 42ac76d, core profile up), Deviations from ADR 0012 and the spec, Known limits, Measured numbers, Not verified, Review rounds, Test counts (measured, `mvnq` output; `-pl services/notification -am`) (+6 more)
+Cohesion: 0.12
+Nodes (15): ADR 0014 – Phase 5b: deviations, measurements, limits, Baseline (Task 0, measured 2026-12-30, branch feat/phase5b-notification at 42ac76d, core profile up), Deviations from ADR 0012 and the spec, Known limits, Measured numbers, Not verified, Review rounds, Test counts (measured, `mvnq` output; `-pl services/notification -am`) (+7 more)
 
 ### Community 243 - "delivery"
 Cohesion: 0.22
@@ -1093,13 +1074,17 @@ Nodes (9): connect-timeout, fail-every-nth, fail-mode, from, read-timeout, smtp-
 Cohesion: 0.29
 Nodes (7): logServerErrorDetail, hikari, password, url, username, data-source-properties, datasource
 
-### Community 248 - "usePolling"
+### Community 248 - "useCreateBooking.test.tsx"
 Cohesion: 0.05
-Nodes (69): Task 9: UI seat status and polling, ADR 0011 – Phase 4c deviations and measured results, Baseline (Task 0, 2026-12-27, nhánh feat/phase4c-ui, HEAD 15bca16), Bundle sản xuất (bàn giao 6, measured, `grep -F` trên `dist/assets/index-*.js`), Bàn giao từ Task 4 (trạng thái), Bộ test và verify, Chưa kiểm hoặc đã biết nhưng không sửa, Chưa kiểm (Task 4) (+61 more)
+Nodes (40): Bundle sản xuất (bàn giao 6, measured, `grep -F` trên `dist/assets/index-*.js`), Bàn giao từ Task 4 (trạng thái), Chưa kiểm (Task 5), Chưa kiểm (Task 8), Cổng cuối (measured, cây `feat/phase4c-ui`, HEAD `e10318a` cộng các tệp tài liệu chưa commit), Kiểm tra trên trình duyệt thật (measured, không commit), Kiểm tài liệu (measured), Lệch so với kế hoạch (Task 5) (+32 more)
 
 ### Community 249 - "jwt"
 Cohesion: 0.33
 Nodes (6): issuer-uri, jwk-set-uri, resourceserver, jwt, oauth2, security
+
+### Community 250 - "Kết luận phase 4b-1 (2026-12-26)"
+Cohesion: 0.40
+Nodes (5): Bộ test và verify (Task 8 Step 5), Chưa kiểm hoặc đã biết nhưng không sửa, Kết luận phase 4b-1 (2026-12-26), Lệch so với ADR 0008 (đã ghi ở từng Task, tóm tắt), Lệch so với kế hoạch ở Task 8 (đã sửa tại chỗ, thay đổi nhỏ nhất)
 
 ### Community 251 - "ADR 0004 – Thiết kế seat-inventory (giai đoạn 3)"
 Cohesion: 0.50
@@ -1108,10 +1093,6 @@ Nodes (3): ADR 0004 – Thiết kế seat-inventory (giai đoạn 3), Hoãn có 
 ### Community 255 - "HoldStatus"
 Cohesion: 0.40
 Nodes (4): HoldStatus, ACTIVE, CONFIRMED, RELEASED
-
-### Community 257 - ".realmRoleConverter"
-Cohesion: 0.39
-Nodes (3): Task 4: FACTOR_BEARER authority, SecurityConfig, RealmRoleConverterTest
 
 ### Community 261 - "scripts"
 Cohesion: 0.25
@@ -1122,24 +1103,24 @@ Cohesion: 0.33
 Nodes (3): Răng (measured; mỗi đột biến chạy xong khôi phục tệp bằng `git checkout`, `git diff` của tệp đó rỗng), SeatsHeldReply, PaymentReplyPactVerificationTest
 
 ## Knowledge Gaps
-- **81 isolated node(s):** `CHARGED`, `DECLINED`, `NONE`, `PENDING`, `REFUNDED` (+76 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1396 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **58 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **81 isolated node(s):** `ADR-0012`, `ADR-0012`, `ADR-0012`, `CHARGED`, `DECLINED` (+76 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1400 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **61 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `useSessionGuard()` connect `usePolling` to `useSeatMap.ts`, `Giai đoạn 4c: giao diện giữ ghế và thanh toán`, `SagaInput`, `useBookingFeed.ts`, `BookingPage.test.tsx`, `seatStream.test.ts`, `EventDetailPage.test.tsx`?**
-  _High betweenness centrality (0.047) - this node is a cross-community bridge._
-- **What connects `CHARGED`, `DECLINED`, `NONE` to the rest of the system?**
+- **Why does `useSessionGuard()` connect `EventDetailPage.test.tsx` to `useSeatMap.ts`, `Giai đoạn 4c: giao diện giữ ghế và thanh toán`, `types.ts`, `SagaInput`, `openSeatStream`, `BookingPage.test.tsx`, `useCreateBooking.test.tsx`, `Tasks`, `presentBooking.test.ts`?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
+- **What connects `ADR-0012`, `ADR-0012`, `ADR-0012` to the rest of the system?**
   _81 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PaymentServiceTest` be split into smaller, more focused modules?**
   _Cohesion score 0.14492753623188406 - nodes in this community are weakly interconnected._
-- **Why does `usePolling()` connect `usePolling` to `idempotencyKeys.ts`, `useSeatMap.ts`, `EventDetailPage.realtime.test.tsx`, `ADR 0013 – Phase 5a deviations and measured results`, `SagaInput`, `Tasks`, `useBookingFeed.ts`, `BookingPanel.tsx`, `org.jooq.DSLContext`, `seatStream.test.ts`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
+- **Why does `Final gate (measured, 2026-12-27)` connect `EventDetailPage.realtime.test.tsx` to `useCreateBooking.test.tsx`, `realtime.spec.ts`, `au.com.dius.pact.consumer.junit5.PactTestFor`, `StreamIT`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `ADR 0013 – Phase 5a deviations and measured results` connect `ADR 0013 – Phase 5a deviations and measured results` to `realtime.spec.ts`, `useSeatMap.ts`, `org.junit.jupiter.params.provider.ValueSource`, `Task 6`, `PactVerificationTest`, `StreamIT`, `FactConsumer`, `seatStream.test.ts`, `Task 4`, `StreamHub`, `StreamAuthTest`, `README.md`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+- **Why does `Verified facts` connect `presentBooking.test.ts` to `Răng (measured; mỗi đột biến chạy xong khôi phục tệp từ bản chép đọc trước đột biến, `git diff` của tệp so với index rỗng; mọi tệp mới đã `git add` trước khi đột biến; tên test là của lớp được chạy)`, `au.com.dius.pact.provider.MessageAndMetadata`, `WireEdgeTest`, `Booking`, `EventDetailPage.test.tsx`, `DeadlineServiceTest`, `BookingRepositoryTest`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Should `event-catalog` be split into smaller, more focused modules?**
   _Cohesion score 0.12280701754385964 - nodes in this community are weakly interconnected._

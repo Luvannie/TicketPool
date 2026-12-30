@@ -52,10 +52,13 @@ import {
   problemText,
   sessionText,
   stateText,
+  ticketText,
 } from '../booking/text';
 import { BookingPage } from './BookingPage';
 
 const NOW = Date.parse('2026-12-27T03:58:18.000Z');
+const TICKET_WIRE =
+  '{"bookingId":"a04a11f9-a58f-4f5c-9976-56403dcdfc7e","eventId":"e0000000-0000-4000-8000-000000000001","ticketCode":"TP-A04A11F9","seats":["C:4:13"]}';
 const view = (overrides: Partial<BookingView> = {}) => JSON.stringify(bookingView(overrides));
 const countdownLabel = (content: string) => content.startsWith(countdownText.remaining(''));
 
@@ -754,6 +757,53 @@ describe('BookingPage under StrictMode', () => {
 
     await headline(stateText.CANCELLED.headline);
     expect(server.calls.cancel).toBe(1);
+    expectLiveRegions(0);
+  });
+});
+
+describe('BookingPage ticket', () => {
+  it('offers the ticket on a confirmed booking only', async () => {
+    serve({ get: [CONFIRMED_WIRE] });
+    renderPage();
+    await headline(stateText.CONFIRMED.headline);
+    expect(screen.getByRole('button', { name: ticketText.open })).toBeInTheDocument();
+  });
+
+  it('offers no ticket on a failed booking', async () => {
+    serve({ get: [FAILED_WIRE] });
+    renderPage();
+    await headline(stateText.FAILED.headline);
+    expect(screen.queryByRole('button', { name: ticketText.open })).toBeNull();
+  });
+
+  it('keeps the ticket panel last on the page, so no link can move under a double click on its buttons', async () => {
+    serve({ get: [CONFIRMED_WIRE] });
+    renderPage();
+    await headline(stateText.CONFIRMED.headline);
+    const lastControl = () => [...document.querySelectorAll('a, button')].at(-1);
+    expect(lastControl()).toBe(screen.getByRole('button', { name: ticketText.open }));
+
+    await clicker().click(screen.getByRole('button', { name: ticketText.open }));
+    await advance(30_000);
+
+    expect(lastControl()).toBe(screen.getByRole('button', { name: ticketText.retry }));
+  });
+
+  it('opens the ticket of this booking on click, asks for nothing before, and adds no live region', async () => {
+    const server = serve({ get: [CONFIRMED_WIRE] });
+    const original = server.fetchMock.getMockImplementation()!;
+    server.fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      url.includes('/api/notifications/') ? Promise.resolve(new Response(TICKET_WIRE, { status: 200 })) : original(url, init),
+    );
+    renderPage();
+    await headline(stateText.CONFIRMED.headline);
+    const ticketCalls = () => server.fetchMock.mock.calls.filter(([url]) => url.includes('/api/notifications/'));
+    expect(ticketCalls()).toHaveLength(0);
+
+    await clicker().click(screen.getByRole('button', { name: ticketText.open }));
+
+    expect(await screen.findByText('TP-A04A11F9')).toBeInTheDocument();
+    expect(ticketCalls().map(([url]) => url)).toEqual(['/api/notifications/' + BOOKING_ID + '/ticket']);
     expectLiveRegions(0);
   });
 });
