@@ -60,9 +60,16 @@ case_hup() { # E-4: un hangup in check 6 must not end with an OK line
   [[ $(last_line) == "FAIL interrupted"* ]] || bad "HUP: the last line is [$(last_line)], expected FAIL interrupted"
   on_defaults "after HUP"
 }
+case_smtp() { # E-3: un container ngoài mặc định khi script thất bại sớm không được mất địa chỉ SMTP
+  fresh smtp mailpit
+  node -e 'const f=process.argv[1],fs=require("fs"),s=JSON.parse(fs.readFileSync(f));s.mode="ALWAYS";s.health="starting";fs.writeFileSync(f,JSON.stringify(s))' "$FAKE_STATE"
+  verify
+  [ "$(st smtp)" = mailpit ] || bad "the container lost its SMTP host: [$(st smtp)] after a run that started on mode ALWAYS"
+  on_defaults "after a run that started off its defaults"
+}
 
 CASES=("$@")
-[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup)
+[ "${#CASES[@]}" -gt 0 ] || CASES=(clean hup smtp)
 FAILED=0
 for CASE in "${CASES[@]}"; do
   if (CASE=$CASE; "case_$CASE"); then echo "PASS $CASE"; else FAILED=1; fi

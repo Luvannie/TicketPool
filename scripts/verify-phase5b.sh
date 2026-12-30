@@ -136,13 +136,13 @@ book() { # bán ghế trống cuối cùng; đặt ID và SEAT
   [ "$STATE" = CONFIRMED ] || fail "booking $ID ended as $STATE"
 }
 
+SMTP=$(box_env NOTIFICATION_MAIL_SMTP_HOST || true)
+export NOTIFICATION_MAIL_SMTP_HOST=$SMTP # tạo lại container không được bật hay tắt thư thật, kể cả khi script thất bại ngay dòng sau
 for tool in curl node docker; do command -v "$tool" > /dev/null || fail "$tool is not installed"; done
 healthy || fail "$BOX is not healthy: start the core profile first"
 START=$(docker exec "$BOX" date -u +%Y-%m-%dT%H:%M:%SZ | tr -d '\r')
 ALICE=$(token alice); [ -n "$ALICE" ] || fail "no token for alice"
 OLIVIA=$(token olivia); [ -n "$OLIVIA" ] || fail "no token for olivia"
-SMTP=$(box_env NOTIFICATION_MAIL_SMTP_HOST)
-export NOTIFICATION_MAIL_SMTP_HOST=$SMTP # tạo lại container không được bật hay tắt thư thật
 call -X POST -H "Authorization: Bearer $OLIVIA" "$GW/api/inventory/events/$EVENT/open"; expect 200 "open the demo event"
 
 NONE=$(uuid)
