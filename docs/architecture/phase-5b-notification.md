@@ -122,7 +122,7 @@ Mục 5 và 6 chạy với khoảng chờ 1 giây; lịch mặc định 1 giây 
 10. **Role `admin`** chỉ được thử bằng token giả trong test: realm dev không có người dùng nào mang role đó.
 11. **Gateway trả 500, không phải 502 hay 503, khi không nối được tới notification**, và ghi stack trace (measured một lần: "Connection refused" ngay sau khi tạo lại container; nguyên nhân inferred: gateway còn giữ địa chỉ cũ; ADR 0014 V12). Trang đặt chỗ coi 5xx là "chưa có" và hỏi lại tới 30 giây.
 12. **`verify-phase5b.sh` bật chế độ hỏng cho cả service** trong mục 6: booking của người khác xác nhận đúng lúc đó cũng mất thư. Chỉ chạy trên stack dev.
-13. **Thêm partition cho `booking.events` khi notification đang chạy làm mất vé** của các bản ghi vào partition mới trước khi consumer thấy nó (measured bởi reviewer; mặc định tới 5 phút). Topic cố định 3 partition, hiện không gì thêm. Thứ tự an toàn (inferred, chưa chạy): [add-booking-events-partitions.md](../runbooks/add-booking-events-partitions.md).
+13. **Thêm partition cho `booking.events` khi notification đang chạy làm mất vé** của các bản ghi vào partition mới trước khi consumer thấy nó (measured bởi reviewer; mặc định tới 5 phút). Topic có 3 partition và hiện không gì thêm; tăng số trong `BookingTopicsConfig` của booking thì sẽ thêm khi booking khởi động (inferred). Thứ tự an toàn (inferred, chưa chạy): [add-booking-events-partitions.md](../runbooks/add-booking-events-partitions.md).
 14. **Các service khác vẫn ghi nguyên dòng header bị từ chối vào log**, kể cả token (measured với realtime và booking; inferred với payment, seat-inventory, event-catalog và gateway). Không sửa trong PR này.
 
 ## 8. Bản đồ từ câu hỏi tới file
